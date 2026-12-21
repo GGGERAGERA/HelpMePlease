@@ -32,7 +32,12 @@ public sealed class EnemyHealthPresentation : MonoBehaviour
         deathFxPool = deathPool;
     }
     private void OnEnable() { health.HitFeedback += OnHit; health.DeathFeedback += OnDeath; }
-    private void OnDisable() { health.HitFeedback -= OnHit; health.DeathFeedback -= OnDeath; }
+    private void OnDisable()
+    {
+        health.HitFeedback -= OnHit;
+        health.DeathFeedback -= OnDeath;
+        popupIndex = 0;
+    }
     private void OnHit(float damage, Vector2 point, bool critical)
     {
         whiteFlash?.Flash(); SpawnBlood(point,critical); PlayHitSound(critical); ShowDamagePopup(Mathf.RoundToInt(damage),critical);
@@ -79,12 +84,24 @@ public sealed class EnemyHealthPresentation : MonoBehaviour
         var emission = blood.emission;
         emission.rateOverTimeMultiplier *= 1.5f;
     }
-    void ShowDamagePopup(int damage, bool isCritical)
+    private int popupIndex;
+    private float popupGroupUntil;
+    private void ShowDamagePopup(int damage, bool isCritical)
     {
         if (damagePopupPrefab == null)
             return;
 
+        // Keep close hits (pellets, LINK) readable without delaying damage or combining values.
+        if (popupIndex == 0 || Time.time >= popupGroupUntil)
+        {
+            popupGroupUntil = Time.time + .35f;
+            popupIndex = 0;
+        }
+        int column = popupIndex % 3;
         Vector3 spawnPos = transform.position + popupOffset;
+        spawnPos.x += column == 0 ? 0 : column == 1 ? .78f : -.78f;
+        spawnPos.y += (popupIndex / 3) * .55f;
+        popupIndex++;
         PooledGameObject pooledPopup = damagePopupPool?.Get(
             spawnPos,
             Quaternion.identity);

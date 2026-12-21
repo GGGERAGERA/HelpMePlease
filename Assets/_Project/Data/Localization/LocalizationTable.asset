@@ -29,17 +29,17 @@ MonoBehaviour:
     ru: "Нет контактного оружия"
     en: "No contact weapon"
   - key: reward.rig.card.Pistol
-    ru: "Быстрый одиночный огонь"
-    en: "Fast single shots"
+    ru: "Частые выстрелы по прямой"
+    en: "Rapid fire straight ahead"
   - key: reward.rig.card.Shotgun
-    ru: "Выпускает {0} снаряда за раз"
-    en: "Fires {0} projectiles at once"
+    ru: "Веер из {0} дробин с отталкиванием"
+    en: "{0}-pellet spread with knockback"
   - key: reward.rig.card.Sniper
-    ru: "Дальний выстрел сквозь щит"
-    en: "Long-range shot through shields"
+    ru: "Редкий мощный выстрел сквозь щит"
+    en: "Heavy shots bypass shields. Long reload"
   - key: reward.rig.card.Saw
-    ru: "Наносит урон при контакте"
-    en: "Deals damage on contact"
+    ru: "Диск режет врагов при касании"
+    en: "The blade cuts enemies on contact"
   - key: reward.rig.card.DMG
     ru: "Урон атак +{0:0}%"
     en: "Attack damage +{0:0}%"
@@ -50,8 +50,8 @@ MonoBehaviour:
     ru: "Двойной выстрел"
     en: "Double shot"
   - key: reward.rig.card.RIC
-    ru: "Снаряд отскакивает к другой цели"
-    en: "Shots bounce to another target"
+    ru: "Отскок к новой цели. Пробитие идёт первым"
+    en: "Shots bounce to a new target. Piercing comes first"
   - key: reward.rig.card.Energy
     ru: "Усиливает числовые эффекты соседних модулей в {0:0.##} раза"
     en: "Multiplies numerical effects of adjacent modules by {0:0.##}"
@@ -59,26 +59,29 @@ MonoBehaviour:
     ru: "Снаряд пробивает ещё {0} цели"
     en: "Shots pierce {0} more targets"
   - key: reward.rig.card.Splash
-    ru: "Урон по соседним целям {0:0}%"
-    en: "{0:0}% damage to nearby targets"
+    ru: "Первое попадание залпа наносит {0:0}% урона соседям цели"
+    en: "First hit per volley deals {0:0}% damage to nearby enemies"
   - key: reward.rig.card.Chain
-    ru: "Дуга прыгает при добивании. До {0} прыжков за залп"
-    en: "An arc jumps on each kill. Up to {0} jumps per volley"
+    ru: "Первое добивание за залп даёт дугу. До {0} прыжков по {1:0}% урона"
+    en: "First kill per volley arcs up to {0} times for {1:0}% damage"
   - key: reward.rig.card.Crit
     ru: "Урон каждой атаки ×{0:0.##}"
     en: "Each attack deals ×{0:0.##} damage"
   - key: reward.rig.card.Slow
-    ru: "Замедляет цель на {0:0.##} с"
-    en: "Slows the target for {0:0.##} s"
+    ru: "Замедление на {1:0}% длится {0:0.##} с"
+    en: "Slows each target by {1:0}% for {0:0.##} s"
   - key: reward.rig.card.Shred
     ru: "Атаки обходят щиты"
     en: "Attacks bypass shields"
   - key: reward.rig.card.Knock
-    ru: "Атаки сильнее отталкивают"
-    en: "Attacks knock targets back farther"
+    ru: "Отталкивает каждую цель один раз за залп"
+    en: "Knocks each target back once per volley"
   - key: reward.rig.card.Echo
-    ru: "Повторяет атаку через {0:0.##} секунды"
-    en: "Repeats the attack after {0:0.##} seconds"
+    ru: "Через {0:0.##} с повторяет атаку из прежней точки с {1:0}% урона"
+    en: "Repeats from the same spot after {0:0.##} s for {1:0}% damage"
+  - key: reward.rig.card.Link
+    ru: "Попади в цель двумя стволами за {0:0.##} с. +{1:0}% первого удара"
+    en: "Hit one enemy with two weapons in {0:0.##} s. +{1:0}% of the first hit"
   - key: reward.rig.card.health
     ru: "+{0:0} к макс. здоровью"
     en: "+{0:0} max health"
@@ -328,18 +331,6 @@ MonoBehaviour:
   - key: bunker.radius
     ru: "РАДИУС"
     en: "RADIUS"
-  - key: bunker.interval_auto
-    ru: "0.55 С"
-    en: "0.55 S"
-  - key: bunker.interval_shotgun
-    ru: "1.05 С"
-    en: "1.05 S"
-  - key: bunker.interval_sniper
-    ru: "1.8 С"
-    en: "1.8 S"
-  - key: bunker.interval_contact
-    ru: "0.32 С"
-    en: "0.32 S"
   - key: bunker.upgrades
     ru: "УЛУЧШЕНИЯ БУНКЕРА"
     en: "BUNKER UPGRADES"
@@ -448,9 +439,9 @@ MonoBehaviour:
   - key: bunker.slot_250
     ru: "+250 ЗОЛОТА"
     en: "+250 GOLD"
-  - key: bunker.slot_ring
-    ru: "+1 КОЛЬЦО"
-    en: "+1 RING"
+  - key: bunker.slot_expansion
+    ru: "ПОЛЕ 7×7"
+    en: "GRID 7×7"
   - key: bunker.slot_pending
     ru: "БОНУС СЛЕДУЮЩЕГО ВЫХОДА:  "
     en: "NEXT RUN BONUS:  "
@@ -472,12 +463,6 @@ MonoBehaviour:
   - key: bunker.slot_stake_returned
     ru: "ВОЗВРАТ СТАВКИ: +50 ЗОЛОТА"
     en: "STAKE REFUNDED: +50 GOLD"
-  - key: bunker.slot_link
-    ru: "ПАРА УЗЛОВ СВЯЗИ"
-    en: "LINK PAIR"
-  - key: bunker.slot_new_ring
-    ru: "НОВОЕ КОЛЬЦО"
-    en: "NEW RING"
   - key: bunker.run_transition_unavailable
     ru: "Запуск недоступен."
     en: "Launch unavailable."
@@ -617,8 +602,8 @@ MonoBehaviour:
     ru: "ПОЛУЧЕНО ЗОЛОТА: +{0}"
     en: "GOLD ACQUIRED: +{0}"
   - key: bunker.slot_bonus
-    ru: "НАГРАДА: +1 {0} В СЛЕДУЮЩЕМ ВЫХОДЕ"
-    en: "REWARD: +1 {0} IN THE NEXT RUN"
+    ru: "НАГРАДА: {0} В СЛЕДУЮЩЕМ ВЫХОДЕ"
+    en: "REWARD: {0} IN THE NEXT RUN"
   - key: bunker.station_badge
     ru: "УР.{0}"
     en: "LV.{0}"
@@ -629,11 +614,8 @@ MonoBehaviour:
     ru: "НЕТ"
     en: "NONE"
   - key: bunker.slot_symbol.Gun
-    ru: "ОРУДИЕ"
+    ru: "GUN"
     en: "GUN"
-  - key: bunker.slot_symbol.Arc
-    ru: "ДУГОВОЙ ИЗЛУЧАТЕЛЬ"
-    en: "ARC EMITTER"
   - key: bunker.slot_symbol.Gold
     ru: "ЗОЛОТО"
     en: "GOLD"
@@ -1420,6 +1402,9 @@ MonoBehaviour:
   - key: onboarding.experience
     ru: "Собирай опыт и усиливай сборку"
     en: "Collect XP and strengthen your build"
+  - key: onboarding.orbitalControls
+    ru: "Q / E — ПОВОРОТ ЗА ЭНЕРГИЮ\nПКМ — ЦЕНТР К КУРСОРУ\nSHIFT — ЗАМЕДЛЕНИЕ"
+    en: "Q / E — ROTATE (USES ENERGY)\nRMB — STEER TOWARD CURSOR\nSHIFT — SLOW TIME"
   - key: onboarding.slowField
     ru: "ПКМ — вести станцию к курсору; Shift — замедлить время"
     en: "Hold RMB to steer the station; Shift slows time"
@@ -2464,29 +2449,29 @@ MonoBehaviour:
     ru: "Оружие движется по орбите в форме восьмёрки."
     en: "Weapons follow a figure-eight orbit."
   - key: station.module.pistol
-    ru: "ИМПУЛЬС"
-    en: "PULSE"
+    ru: "GUN"
+    en: "GUN"
   - key: station.module.sniper
-    ru: "ЛУЧ"
-    en: "BEAM"
+    ru: "СНАЙПЕРКА"
+    en: "SNIPER"
   - key: station.module.shotgun
-    ru: "ЗАЛП"
-    en: "BURST"
+    ru: "ДРОБОВИК"
+    en: "SHOTGUN"
   - key: station.module.saw
     ru: "ПИЛА"
     en: "SAW"
   - key: station.effect.pistol
-    ru: "Точные выстрелы по ближайшей цели."
-    en: "Precise shots at the nearest target."
+    ru: "Занимает одну клетку. Часто стреляет по прямой."
+    en: "Fits in one cell. Fires rapidly in the direction it faces."
   - key: station.effect.sniper
-    ru: "Мощный дальний выстрел."
-    en: "Powerful long range shot."
+    ru: "Бьёт издалека сквозь щит. Долго перезаряжается."
+    en: "Bypasses shields at long range. Slow to reload."
   - key: station.effect.shotgun
-    ru: "Залп по близким целям."
-    en: "A burst at nearby targets."
+    ru: "Отталкивает врагов. Стреляйте в упор, чтобы попали все дробины."
+    en: "Knocks enemies back. Get close to land every pellet."
   - key: station.effect.saw
-    ru: "Контактный урон на орбите."
-    en: "Contact damage along the orbit."
+    ru: "Диск режет при касании. Чем дальше от ядра, тем шире дуга."
+    en: "Cuts on contact. Place it farther from the core for a wider sweep."
   - key: station.damage_bonus
     ru: "УРОН ×{0:0.0}"
     en: "DAMAGE ×{0:0.0}"

@@ -33,7 +33,8 @@ namespace Subject42.Combat.OrbitalStation
         ExtraShotLink = 24,
         RicochetLink = 25,
         RigExpansion = 26, RigEnergy = 27, RigPierce = 29, RigSplash = 30,
-        RigChain = 31, RigCrit = 32, RigSlow = 33, RigShred = 34, RigKnock = 35, RigEcho = 36
+        RigChain = 31, RigCrit = 32, RigSlow = 33, RigShred = 34, RigKnock = 35, RigEcho = 36,
+        RigLink = 37
     }
 
     internal enum RigRewardCardType { None, Weapon, Module, Upgrade, Construction }
@@ -131,13 +132,14 @@ namespace Subject42.Combat.OrbitalStation
         private static bool IsInActivePool(OrbitalRewardData reward, OrbitalRunState state)
         {
             if (!reward.InNormalPool && reward.RewardKind != OrbitalRewardKind.NewRing) return false;
-            return IsSupportedByState(reward.RewardKind, state);
+            return IsSupportedByState(reward.RewardKind, state) &&
+                (state?.UsesTelekineticRig != true || IsUsefulRigReward(reward.RewardKind, state.Telekinetic));
         }
 
         internal static bool IsSupportedByState(OrbitalRewardKind kind, OrbitalRunState state) =>
             Enum.IsDefined(typeof(OrbitalRewardKind), kind) &&
             (state?.UsesTelekineticRig==true ? RigSupported(kind) : kind<OrbitalRewardKind.RigExpansion) &&
-            (GetModuleKind(kind) is not OrbitalModuleKind module || state == null || state.IsWeaponRewardAvailable(module)) &&
+            (GetModuleKind(kind) is not OrbitalModuleKind module || state == null || state.IsWeaponAvailable(module)) &&
             (state?.UsesSegmentedOrbit == true
                 ? kind is not (OrbitalRewardKind.RingSpeed or OrbitalRewardKind.RingPower or OrbitalRewardKind.RingCapacity or
                     OrbitalRewardKind.ArcEmitter or OrbitalRewardKind.LinkPair or OrbitalRewardKind.LinkMatrix or OrbitalRewardKind.ModuleDamage)
@@ -207,8 +209,7 @@ namespace Subject42.Combat.OrbitalStation
             for (int i = 0; i < definitions.Count; i++)
             {
                 OrbitalRewardData reward = definitions[i];
-                if (!IsSupportedByState(reward.RewardKind, state)) continue;
-                if (demoOnly && !IsInActivePool(reward, state)) continue;
+                if (demoOnly ? !IsInActivePool(reward, state) : !IsSupportedByState(reward.RewardKind, state)) continue;
                 OrbitalModuleKind? moduleKind = GetModuleKind(reward.RewardKind);
                 bool eligible = state.UsesTelekineticRig && GetRigPart(reward.RewardKind).HasValue ? true :
                     state.UsesTelekineticRig && reward.RewardKind==OrbitalRewardKind.RigExpansion ? state.Telekinetic.AvailableRadius<Subject42.Combat.Telekinetic.TelekineticBuild.Radius : GetSegmentedLinkKind(reward.RewardKind).HasValue ? state.UsesSegmentedOrbit : moduleKind.HasValue

@@ -31,7 +31,7 @@ public sealed class BunkerOrbitalSlotPanel : MonoBehaviour
     private static readonly Color Violet = new Color(.72f, .38f, 1f);
     private static readonly Color IdleBorder = new Color(.12f, .36f, .42f);
     private readonly OrbitalRewardIconResolver.Icon[] icons = new OrbitalRewardIconResolver.Icon[12];
-    private OrbitalSlotSymbol[] result = { OrbitalSlotSymbol.Gun, OrbitalSlotSymbol.Ring, OrbitalSlotSymbol.Gold };
+    private OrbitalSlotSymbol[] result = { OrbitalSlotSymbol.Gun, OrbitalSlotSymbol.Expansion, OrbitalSlotSymbol.Gold };
     private readonly float[] nextChange = new float[3];
     private readonly bool[] stopped = new bool[3];
     private Vector2 bodyPosition;
@@ -42,12 +42,11 @@ public sealed class BunkerOrbitalSlotPanel : MonoBehaviour
 
     private void Awake()
     {
-        foreach (var symbol in OrbitalSlotMachine.Symbols)
-            if (symbol is not (OrbitalSlotSymbol.Ring or OrbitalSlotSymbol.Gold or OrbitalSlotSymbol.Skull))
-                icons[(int)symbol] = OrbitalRewardIconResolver.ResolveBunkerModule(OrbitalSlotMachine.ModuleKind(symbol));
-        // An existing profile may still hold a SAW payout earned before it left the reels.
-        icons[(int)OrbitalSlotSymbol.Saw] = OrbitalRewardIconResolver.ResolveBunkerModule(OrbitalModuleKind.Saw);
-        icons[(int)OrbitalSlotSymbol.Ring] = OrbitalRewardIconResolver.Resolve(OrbitalRewardKind.NewRing);
+        // Include previously earned SAW even while it is absent from the reels.
+        foreach (OrbitalSlotSymbol symbol in System.Enum.GetValues(typeof(OrbitalSlotSymbol)))
+            if (OrbitalSlotMachine.Part(symbol) is { } part)
+                icons[(int)symbol] = OrbitalRewardIconResolver.Resolve(part);
+        icons[(int)OrbitalSlotSymbol.Expansion] = OrbitalRewardIconResolver.Resolve(OrbitalRewardKind.RigExpansion);
         icons[(int)OrbitalSlotSymbol.Gold] = new OrbitalRewardIconResolver.Icon(goldIcon, Color.white);
         icons[(int)OrbitalSlotSymbol.Skull] = new OrbitalRewardIconResolver.Icon(skullIcon, Color.white);
         bodyPosition = panelBody.anchoredPosition;
@@ -176,7 +175,7 @@ public sealed class BunkerOrbitalSlotPanel : MonoBehaviour
 
     private static string RewardLabel(OrbitalSlotSymbol symbol) =>
         symbol == OrbitalSlotSymbol.Gold ? LocalizationService.Instance.Get("bunker.slot_250") :
-        symbol == OrbitalSlotSymbol.Ring ? LocalizationService.Instance.Get("bunker.slot_ring") : "+1 " + OrbitalSlotMachine.Label(symbol);
+        OrbitalSlotMachine.Label(symbol);
 
     private void ShowResult()
     {

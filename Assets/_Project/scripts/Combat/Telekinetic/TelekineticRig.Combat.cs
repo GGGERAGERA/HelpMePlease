@@ -7,15 +7,43 @@ namespace Subject42.Combat.Telekinetic
 {
     public sealed partial class TelekineticRig
     {
-        private readonly List<Collider2D> overlaps=new();
-        private readonly HashSet<EnemyHealth> contactTargets=new();
         private long volleyId;
-        public OrbitalWeaponSettings Settings(TelekineticItem c) => c.Kind==TelekineticPart.Pistol ? Pistol : c.Kind==TelekineticPart.Shotgun ? Shotgun : c.Kind==TelekineticPart.Sniper ? Sniper : Saw;
+        public OrbitalWeaponSettings Settings(TelekineticItem item) => WeaponProfile(item.Kind);
+        internal OrbitalWeaponSettings WeaponProfile(TelekineticPart kind) => kind switch
+        {
+            TelekineticPart.Pistol => Pistol,
+            TelekineticPart.Shotgun => Shotgun,
+            TelekineticPart.Sniper => Sniper,
+            TelekineticPart.Saw => Saw,
+            _ => throw new System.ArgumentOutOfRangeException(nameof(kind))
+        };
         public float DamageFactor(TelekineticItem item) => ActiveModifiers(item).DamageMultiplier;
-        public float RateFactor(TelekineticItem item) => ActiveModifiers(item).RateMultiplier;
+        // A cooldown only needs FR. Don't allocate snapshots for ECHO or LINK each frame.
+        public float RateFactor(TelekineticItem item)
+        {
+            var rate = new WeaponModifiers();
+            if (!Suppressed && Build.IsInstalled(item))
+                for (int i = 0; i < Build.Items.Count; i++)
+                {
+                    var module = Build.Items[i];
+                    if (module.Kind == TelekineticPart.FR && TelekineticBuild.Adjacent(module, item))
+                        ApplyModule(ref rate, module, Build);
+                }
+            return rate.RateMultiplier;
+        }
         public int ExtraShots(TelekineticItem item) => ActiveModifiers(item).ExtraAttacks;
         public int Ricochets(TelekineticItem item) => ActiveModifiers(item).Ricochets;
-        public int LinkedWeapons(TelekineticItem module) => Build.Neighbours(module).Count(weapon => FeedsWeapon(module, weapon));
+        public int LinkedWeapons(TelekineticItem module) => CountWeapons(module, Build);
+        private static int CountWeapons(TelekineticItem module, TelekineticBuild layout)
+        {
+            int count = 0;
+            for (int i = 0; i < layout.Items.Count; i++)
+            {
+                var weapon = layout.Items[i];
+                if (FeedsWeapon(module, weapon) && TelekineticBuild.Adjacent(module, weapon)) count++;
+            }
+            return count;
+        }
 
         private float BaseAttackInterval(TelekineticItem item) => item.Kind == TelekineticPart.Saw
             ? Saw.ContactHitInterval : Settings(item).FireInterval / station.State.ShootingRateMultiplier;
@@ -24,23 +52,27 @@ namespace Subject42.Combat.Telekinetic
             module.IsModule && Affects(module.Kind, weapon);
 
         private static bool EnergyAffects(TelekineticItem module) => module.IsModule &&
-            module.Kind is not (TelekineticPart.Double or TelekineticPart.Shred or TelekineticPart.Echo);
+            module.Kind is not (TelekineticPart.Double or TelekineticPart.Shred or TelekineticPart.Echo or TelekineticPart.Link);
 
-        private float ModuleEnergyBonus(TelekineticItem module) => EnergyAffects(module) && Build.Items.Contains(module)
-            ? Build.Neighbours(module).Where(item => item.Kind == TelekineticPart.Energy).Sum(item => Modules.EnergyBonus * item.Level)
-            : 0f;
+        private float ModuleEnergyBonus(TelekineticItem module, TelekineticBuild layout) =>
+            EnergyAffects(module) && layout.IsInstalled(module)
+                ? layout.Neighbours(module).Where(item => item.Kind == TelekineticPart.Energy).Sum(item => Modules.EnergyBonus * item.Level)
+                : 0f;
 
-        private IEnumerable<TelekineticItem> LinkedModules(TelekineticItem weapon)
+        private static IEnumerable<TelekineticItem> LinkedModules(TelekineticItem weapon, TelekineticBuild layout)
         {
-            if (!Build.Items.Contains(weapon)) yield break;
-            foreach (var module in Build.Neighbours(weapon))
-                if (FeedsWeapon(module, weapon)) yield return module;
+            if (!layout.IsInstalled(weapon)) yield break;
+            foreach (var module in layout.Neighbours(weapon))
+                if (FeedsWeapon(module, weapon) && (module.Kind != TelekineticPart.Link || CountWeapons(module, layout) >= 2))
+                    yield return module;
         }
 
         private struct WeaponModifiers
         {
             public float DamageBonus, RateBonus, CritBonus, PierceStrength, SplashFraction, ChainFraction, SlowReduction, Knockback;
-            public int ExtraAttacks, Ricochets, Echoes;
+            public int ExtraAttacks, Ricochets;
+            public List<float> EchoFractions;
+            public List<(TelekineticItem Module, float Fraction)> Links;
             public bool BypassShields;
             public float DamageMultiplier => 1 + DamageBonus;
             public float RateMultiplier => 1 + RateBonus;
@@ -48,19 +80,20 @@ namespace Subject42.Combat.Telekinetic
         }
 
         // The current layout is the source of both weapon stats and constructor information.
-        private WeaponModifiers ActiveModifiers(TelekineticItem weapon)
+        private WeaponModifiers ActiveModifiers(TelekineticItem weapon, TelekineticBuild layout = null)
         {
+            layout ??= Build;
             var result = new WeaponModifiers();
             if (!Suppressed)
-                foreach (var module in LinkedModules(weapon))
-                    ApplyModule(ref result, module);
+                foreach (var module in LinkedModules(weapon, layout))
+                    ApplyModule(ref result, module, layout);
             return result;
         }
 
-        private void ApplyModule(ref WeaponModifiers result, TelekineticItem module)
+        private void ApplyModule(ref WeaponModifiers result, TelekineticItem module, TelekineticBuild layout)
         {
             float strength = (module.Kind == TelekineticPart.RIC ? module.Level : Modules.Strength(module))
-                * (1 + ModuleEnergyBonus(module));
+                * (1 + ModuleEnergyBonus(module, layout));
             switch (module.Kind)
             {
                 case TelekineticPart.DMG: result.DamageBonus += (Modules.DamageMultiplier - 1) * strength; break;
@@ -74,32 +107,60 @@ namespace Subject42.Combat.Telekinetic
                 case TelekineticPart.Slow: result.SlowReduction += (1 - Modules.SlowMultiplier) * strength; break;
                 case TelekineticPart.Shred: result.BypassShields = true; break;
                 case TelekineticPart.Knock: result.Knockback += Modules.KnockBonus * strength; break;
-                case TelekineticPart.Echo: result.Echoes++; break;
+                case TelekineticPart.Echo:
+                    (result.EchoFractions ??= new()).Add(TelekineticModuleTuning.EchoFraction(module.Level));
+                    break;
+                case TelekineticPart.Link:
+                    (result.Links ??= new()).Add((module, TelekineticModuleTuning.LinkFraction(module.Level)));
+                    break;
             }
         }
 
         private void TickWeapons(float dt)
         {
+            for (int i = diskCooldowns.Count - 1; i >= 0; i--)
+            {
+                var hit = diskCooldowns[i];
+                if (hit.Until <= CombatSeconds || hit.Target == null || hit.Target.IsDead || !hit.Target.isActiveAndEnabled)
+                    diskCooldowns.RemoveAt(i);
+            }
             foreach (var item in Build.Items)
             {
                 if (!item.IsWeapon) continue;
-                var view=views[item.Id].transform;
-                if (item.Kind==TelekineticPart.Saw) view.localScale=Vector3.one*station.State.ContactSizeMultiplier;
-                if (item.Kind==TelekineticPart.Saw) view.GetChild(0).Rotate(0,0,Saw.SpinDegreesPerSecond*dt,Space.Self);
-                item.ShotRemaining-=dt*RateFactor(item);
-                if (item.ShotRemaining>0) continue;
-                bool saw=item.Kind==TelekineticPart.Saw;
+                var view = views[item.Id].transform;
+                var art = view.GetChild(0);
                 Vector2 point = view.position;
                 Vector2 direction = view.right;
-                if (saw && !GatherContactTargets(point)) continue;
-                var attack=CaptureAttack(item);
-                if (!EmitCaptured(attack,attack.Volleys,point,direction,saw)) continue;
-                if (!saw) TriggerWeaponEffects(item);
-                item.ShotRemaining = BaseAttackInterval(item);
+                bool saw = item.Kind == TelekineticPart.Saw;
+                if (saw)
+                {
+                    view.localScale = Vector3.one * station.State.ContactSizeMultiplier;
+                    art.Rotate(0, 0, Saw.SpinDegreesPerSecond * dt, Space.Self);
+                    if (!SweepDisk(item, point)) continue;
+                }
+                else
+                {
+                    // Only the artwork recoils. Aim and muzzle coordinates stay on the grid.
+                    art.localPosition = Vector3.MoveTowards(art.localPosition, Vector3.zero, dt * 1.5f);
+                    if (item.ShotRemaining > 0) item.ShotRemaining -= dt * RateFactor(item);
+                    if (item.ShotRemaining > 0) continue;
+                }
+                var attack = CaptureAttack(item);
+                if (saw) attack.KnockOrigin = station.Owner.Transform.position;
+                if (!EmitCaptured(attack, attack.Volleys, ref point, direction, saw)) continue;
+                if (!saw)
+                {
+                    TriggerWeaponEffects(item);
+                    art.localPosition = Vector3.left * Settings(item).Recoil;
+                    item.ShotRemaining = BaseAttackInterval(item);
+                }
                 item.Shots+=attack.Volleys; ShotsFired+=attack.Volleys;
-                for (int i=0;i<attack.Echoes;i++)
-                    echoes.Add(new DelayedEcho { Attack=attack,Point=point,Direction=direction,Due=CombatSeconds+Modules.EchoDelay+i*.04f });
+                if (attack.EchoFractions != null)
+                    foreach (float fraction in attack.EchoFractions)
+                        echoes.Add(new DelayedEcho { Attack = attack.Repeat(fraction), Point = point, Direction = direction,
+                            Due = CombatSeconds + Modules.EchoDelay });
             }
+            previousDiskPose = (Construction.position, Angle);
         }
     }
 }

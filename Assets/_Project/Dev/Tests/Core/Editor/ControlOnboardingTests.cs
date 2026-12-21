@@ -64,6 +64,19 @@ public sealed class ControlOnboardingTests
                 Assert.That(hint.GetComponent<SpriteRenderer>().sprite, Is.Not.Null);
             }
         }
+
+        var orbital = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/prefabs/Onboarding/OrbitalControls.prefab");
+        var shift = orbital.GetComponentInChildren<OnboardingHint>();
+        var label = new SerializedObject(shift).FindProperty("label").objectReferenceValue as TMPro.TMP_Text;
+        Assert.That(label, Is.Not.Null);
+        var localized = label.GetComponent<LocalizedText>();
+        Assert.That(localized, Is.Not.Null);
+        var key = new SerializedObject(localized).FindProperty("localizationKey").stringValue;
+        var table = AssetDatabase.LoadAssetAtPath<LocalizationTable>("Assets/_Project/Data/Localization/LocalizationTable.asset");
+        Assert.That(table.TryGet(key, GameLanguage.Russian, out var ru), Is.True);
+        Assert.That(table.TryGet(key, GameLanguage.English, out var en), Is.True);
+        Assert.That(ru, Does.Contain("ПКМ"));
+        Assert.That(en, Does.Contain("RMB"));
     }
 }
 #endif

@@ -11,16 +11,17 @@ namespace Subject42.Combat.Telekinetic
         public IReadOnlyList<TelekineticItem> Reserve => reserve;
         public bool ValidateInventory()
         {
-            if (AvailableRadius<1 || AvailableRadius>Radius) return false;
-            var ids=new HashSet<int>();
-            foreach (var item in items)
-                if (item==null || item.Id<=0 || item.Id>nextId || !ids.Add(item.Id) || !Enum.IsDefined(typeof(TelekineticPart),item.Kind) || item.Level<1) return false;
-            foreach (var item in reserve)
-                if (item==null || item.Id<=0 || item.Id>nextId || !ids.Add(item.Id) || !Enum.IsDefined(typeof(TelekineticPart),item.Kind) || item.Level<1) return false;
+            if (AvailableRadius < 2 || AvailableRadius > Radius) return false;
+            var ids = new HashSet<int>();
+            // Old earned parts are still readable. New rewards are filtered at their source.
+            foreach (var item in items.Concat(reserve))
+                if (item == null || item.Id <= 0 || item.Id > nextId || !ids.Add(item.Id) ||
+                    !Enum.IsDefined(typeof(TelekineticPart), item.Kind) || item.Level < 1) return false;
             return Validate();
         }
         public TelekineticItem Grant(TelekineticPart kind)
         {
+            if (!Enum.IsDefined(typeof(TelekineticPart), kind)) throw new ArgumentOutOfRangeException(nameof(kind));
             var item = new TelekineticItem(++nextId, kind, Vector2Int.zero);
             reserve.Add(item);
             return item;
@@ -42,10 +43,7 @@ namespace Subject42.Combat.Telekinetic
         {
             if (item == null || !reserve.Contains(item)) return false;
             if (!CanPlace(item.Kind, anchor, turns, out string reason)) return Reject(reason);
-            item.Position = anchor; item.QuarterTurns = (turns % 4 + 4) % 4;
-            reserve.Remove(item); items.Add(item); Disconnected.Clear();
-            Message = "Предмет установлен из запаса.";
-            return true;
+            return Drop(item, anchor, turns, item.AimSteps);
         }
         public bool Stow(TelekineticItem item)
         {

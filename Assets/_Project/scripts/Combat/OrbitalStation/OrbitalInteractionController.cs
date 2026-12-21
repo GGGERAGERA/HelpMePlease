@@ -40,7 +40,7 @@ namespace Subject42.Combat.OrbitalStation
         public bool BeginConstructor()
         {
             if (!CanOpenConstructor) return false;
-            station.ResetOrbitAnomaly();
+            if (!station.UsesTelekineticRig) station.ResetOrbitAnomaly();
             constructorOwnsPause = !IsChoosingReward;
             if (constructorOwnsPause)
             {
@@ -170,7 +170,7 @@ namespace Subject42.Combat.OrbitalStation
         }
         public void PrepareForExternalPause()
         {
-            station?.ResetOrbitAnomaly();
+            if (station != null && !station.UsesTelekineticRig) station.ResetOrbitAnomaly();
             if (IsConstructing) station.Interaction.CloseConstructor();
             ReleaseBulletTime();
             station?.GetComponent<OrbitalRelocationController>()?.CancelDrag("external pause");

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Subject42.Combat.OrbitalStation;
+using Subject42.Combat.Telekinetic;
 using UnityEngine;
 
 public sealed class BunkerSelectionSourceHub : MonoBehaviour
@@ -426,31 +427,20 @@ public sealed class BunkerSelectionSourceHub : MonoBehaviour
         MetaProgressionManager progression,
         OrbitalModuleKind kind)
     {
+        if (OrbitalRewardProvider.GetRigPart(kind) is not TelekineticPart part) return;
+        var profile = OrbitalPresentationConfig.Active.TelekineticRigPrefab.WeaponProfile(part);
+        var localization = LocalizationService.Instance;
         int level = progression.GetOrbitalModuleLevel(kind);
-        float multiplier = MetaProgressionManager
-            .GetOrbitalModuleDamageMultiplier(level);
-        float damage = OrbitalModuleRuntime.GetBaseDamage(kind) * multiplier;
+        float damage = profile.Damage * MetaProgressionManager.GetOrbitalModuleDamageMultiplier(level);
+        bool contact = part == TelekineticPart.Saw;
+        float reach = contact ? profile.ContactRadius : profile.Range;
+        float interval = contact ? profile.ContactHitInterval : profile.FireInterval;
         entry.Stats.Add(new BunkerSelectionStatModel(
-            LocalizationService.Instance.Get("bunker.damage"), damage.ToString("0.#")));
-        switch (kind)
-        {
-            case OrbitalModuleKind.Pistol:
-                entry.Stats.Add(new BunkerSelectionStatModel(LocalizationService.Instance.Get("bunker.range"), "8"));
-                entry.Stats.Add(new BunkerSelectionStatModel(LocalizationService.Instance.Get("bunker.interval"), LocalizationService.Instance.Get("bunker.interval_auto")));
-                break;
-            case OrbitalModuleKind.Saw:
-                entry.Stats.Add(new BunkerSelectionStatModel(LocalizationService.Instance.Get("bunker.radius"), "0.65"));
-                entry.Stats.Add(new BunkerSelectionStatModel(LocalizationService.Instance.Get("bunker.interval"), LocalizationService.Instance.Get("bunker.interval_contact")));
-                break;
-            case OrbitalModuleKind.Shotgun:
-                entry.Stats.Add(new BunkerSelectionStatModel(LocalizationService.Instance.Get("bunker.range"), "4.5"));
-                entry.Stats.Add(new BunkerSelectionStatModel(LocalizationService.Instance.Get("bunker.interval"), LocalizationService.Instance.Get("bunker.interval_shotgun")));
-                break;
-            case OrbitalModuleKind.Sniper:
-                entry.Stats.Add(new BunkerSelectionStatModel(LocalizationService.Instance.Get("bunker.range"), "12"));
-                entry.Stats.Add(new BunkerSelectionStatModel(LocalizationService.Instance.Get("bunker.interval"), LocalizationService.Instance.Get("bunker.interval_sniper")));
-                break;
-        }
+            localization.Get("bunker.damage"), profile.Pellets > 1 ? $"{profile.Pellets} × {damage:0.#}" : damage.ToString("0.#")));
+        entry.Stats.Add(new BunkerSelectionStatModel(
+            localization.Get(contact ? "bunker.radius" : "bunker.range"), reach.ToString("0.##")));
+        entry.Stats.Add(new BunkerSelectionStatModel(
+            localization.Get("bunker.interval"), $"{interval:0.##} {localization.Get("mechanic.seconds")}"));
     }
 
     private BunkerSelectionWindowModel BuildUpgrades()

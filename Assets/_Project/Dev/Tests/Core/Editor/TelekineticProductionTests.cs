@@ -1,6 +1,7 @@
 #if UNITY_EDITOR
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
@@ -27,6 +28,72 @@ public sealed class TelekineticWeaponTooltipTests
         var rig = Object.Instantiate(prefab, owner.transform).GetComponent<TelekineticRig>();
         typeof(TelekineticRig).GetField("station", InstanceFields).SetValue(rig, station);
         return rig;
+    }
+
+    [TestCase(TelekineticPart.Pistol)]
+    [TestCase(TelekineticPart.Shotgun)]
+    [TestCase(TelekineticPart.Sniper)]
+    [TestCase(TelekineticPart.Saw)]
+    public void LinkCountsDistinctWeaponsAndScalesAfterMerging(TelekineticPart kind)
+    {
+        var owner = new GameObject("LINK levels");
+        try
+        {
+            var rig = CreateRig(owner);
+            var build = rig.Build;
+            var link = build.Grant(TelekineticPart.Link);
+            var weapon = build.Grant(kind);
+            var second = build.Grant(TelekineticPart.Pistol);
+            Assert.That(build.Install(link, Vector2Int.right, 1), Is.True);
+            Assert.That(build.Install(weapon, new Vector2Int(1, 1), kind == TelekineticPart.Saw ? 0 : 1), Is.True);
+            string Tooltip(TelekineticItem item) => (string)typeof(TelekineticRig).GetMethod("CompactEffect", InstanceFields)
+                .Invoke(rig, new object[] { item });
+            Assert.That(rig.LinkedWeapons(link), Is.EqualTo(1));
+            Assert.That(Tooltip(link), Does.Contain("1/2"));
+            Assert.That(Tooltip(weapon), Does.Not.Contain("LINK"));
+            Assert.That(build.Install(second, new Vector2Int(1, -1)), Is.True);
+            for (int level = 1; level <= 3; level++)
+            {
+                if (level > 1)
+                {
+                    var duplicate = build.Grant(TelekineticPart.Link);
+                    duplicate.Level = level - 1;
+                    Assert.That(build.Merge(link, duplicate), Is.True);
+                }
+                Assert.That(rig.LinkedWeapons(link), Is.EqualTo(2));
+                float expected = rig.BaseDamage(weapon) * (level + 1) / 4;
+                Assert.That(Tooltip(weapon), Does.Contain($"LINK: до +{expected:0.##},"));
+            }
+            Assert.That(build.Stow(second), Is.True);
+            Assert.That(Tooltip(weapon), Does.Not.Contain("LINK"));
+        }
+        finally { Object.DestroyImmediate(owner); }
+    }
+
+    [Test]
+    public void MultipleSlowsAndImpulsesRespectCaps()
+    {
+        var owner = new GameObject("Effect caps");
+        try
+        {
+            var rig = CreateRig(owner);
+            var gun = rig.Build.Grant(TelekineticPart.Shotgun);
+            Assert.That(rig.Build.Install(gun, Vector2Int.right, 1), Is.True);
+            foreach (int side in new[] { -1, 1 })
+            {
+                var slow = rig.Build.Grant(TelekineticPart.Slow);
+                var knock = rig.Build.Grant(TelekineticPart.Knock);
+                slow.Level = knock.Level = 3;
+                Assert.That(rig.Build.Install(slow, new Vector2Int(1, side)), Is.True);
+                Assert.That(rig.Build.Install(knock, new Vector2Int(2, side)), Is.True);
+            }
+            var attack = typeof(TelekineticRig).GetMethod("CaptureAttack", InstanceFields).Invoke(rig, new object[] { gun });
+            var impact = attack.GetType().GetField("Impact", InstanceFields).GetValue(attack);
+            var profile = (OrbitalWeaponSettings)attack.GetType().GetField("Profile", InstanceFields).GetValue(attack);
+            Assert.That(profile.Knockback, Is.EqualTo(5));
+            Assert.That(impact.GetType().GetField("Slow", InstanceFields).GetValue(impact), Is.EqualTo(.1f));
+        }
+        finally { Object.DestroyImmediate(owner); }
     }
 
     [Test]
@@ -59,6 +126,81 @@ public sealed class TelekineticWeaponTooltipTests
             AssertDamage(1.5f, 1);
             Assert.That(rig.Build.Move(above, new Vector2Int(-1, -1), 0), Is.True);
             AssertDamage(2f, 2);
+        }
+        finally { Object.DestroyImmediate(owner); }
+    }
+
+    [TestCase(TelekineticPart.Pistol)]
+    [TestCase(TelekineticPart.Shotgun)]
+    [TestCase(TelekineticPart.Sniper)]
+    [TestCase(TelekineticPart.Saw)]
+    public void NineModulesScaleAcrossThreeLevels(TelekineticPart kind)
+    {
+        var owner = new GameObject("Attack profile matrix");
+        try
+        {
+            var rig = CreateRig(owner);
+            var weapon = rig.Build.Grant(kind);
+            Assert.That(rig.Build.Install(weapon, Vector2Int.right), Is.True);
+            var settings = rig.Settings(weapon);
+            var capture = typeof(TelekineticRig).GetMethod("CaptureAttack", InstanceFields);
+            T Read<T>(object source, string name) => (T)source.GetType().GetField(name, InstanceFields).GetValue(source);
+            float damage = rig.BaseDamage(weapon);
+            float interval = kind == TelekineticPart.Saw ? settings.ContactHitInterval : settings.FireInterval;
+            Vector2Int anchor = new(1, kind == TelekineticPart.Pistol ? 1 : 2);
+            foreach (var part in new[] { TelekineticPart.DMG, TelekineticPart.FR, TelekineticPart.Pierce,
+                         TelekineticPart.RIC, TelekineticPart.Splash, TelekineticPart.Chain, TelekineticPart.Slow,
+                         TelekineticPart.Knock, TelekineticPart.Echo })
+            {
+                var module = rig.Build.Grant(part);
+                Assert.That(rig.Build.Install(module, anchor), Is.True, rig.Build.Message);
+                bool compatible = kind != TelekineticPart.Saw || part is not (TelekineticPart.Pierce or TelekineticPart.RIC);
+                Assert.That(rig.LinkedWeapons(module), Is.EqualTo(compatible ? 1 : 0), part.ToString());
+                for (int level = 1; level <= 3; level++)
+                {
+                    module.Level = level;
+                    string context = $"{kind}, {part} {level}";
+                    float strength = 1f + .5f * (level - 1);
+                    var attack = capture.Invoke(rig, new object[] { weapon });
+                    var profile = Read<OrbitalWeaponSettings>(attack, "Profile");
+                    var impact = Read<object>(attack, "Impact");
+                    void Check(float actual, float expected) =>
+                        Assert.That(actual, Is.EqualTo(expected).Within(.001f), context);
+                    switch (part)
+                    {
+                        case TelekineticPart.DMG:
+                            Check(Read<float>(attack, "Damage"), damage * (1f + .5f * strength));
+                            break;
+                        case TelekineticPart.FR:
+                            Check(Read<float>(attack, "AttacksPerSecond"), (1f + .5f * strength) / interval);
+                            break;
+                        case TelekineticPart.Pierce:
+                            Check(profile.BodyPierces, settings.BodyPierces + (compatible ? 2 * strength : 0));
+                            break;
+                        case TelekineticPart.RIC:
+                            Check(Read<int>(attack, "Ricochets"), compatible ? level : 0);
+                            break;
+                        case TelekineticPart.Splash:
+                            Check(Read<float>(impact, "SplashDamage"), damage * .3f * strength);
+                            break;
+                        case TelekineticPart.Chain:
+                            Check(Read<float>(impact, "ChainDamage"), damage * .65f * strength);
+                            break;
+                        case TelekineticPart.Slow:
+                            Check(Read<float>(impact, "Slow"), 1f - .35f * strength);
+                            Check(Read<float>(impact, "SlowSeconds"), 2f);
+                            break;
+                        case TelekineticPart.Knock:
+                            Check(profile.Knockback, Mathf.Lerp(settings.Knockback, 5f, .5f * strength));
+                            break;
+                        case TelekineticPart.Echo:
+                            Check(Read<List<float>>(attack, "EchoFractions").Single(), .5f * strength);
+                            Check(rig.Modules.EchoDelay, 2f);
+                            break;
+                    }
+                }
+                Assert.That(rig.Build.Stow(module), Is.True);
+            }
         }
         finally { Object.DestroyImmediate(owner); }
     }
@@ -118,7 +260,7 @@ public sealed class TelekineticWeaponTooltipTests
                 TelekineticPart.Slow => $"Замедление: {1 - Read<float>(impact, "Slow"):P0}",
                 TelekineticPart.Shred when profile.BypassShields => "Обход щитов",
                 TelekineticPart.Knock => $"Отталкивание: {profile.Knockback:0.##}",
-                TelekineticPart.Echo => $"Повторов: {Read<int>(attack, "Echoes")}",
+                TelekineticPart.Echo => $"Повторов: {Read<List<float>>(attack, "EchoFractions").Count}",
                 _ => throw new InvalidOperationException($"Missing effect for {kind}")
             };
             Assert.That(linked, Does.Contain(effect), "Tooltip must describe the current attack");
@@ -126,6 +268,8 @@ public sealed class TelekineticWeaponTooltipTests
             Assert.That(linked, Does.Not.Contain("КД").And.Not.Contain("заряд"));
 
             Assert.That(rig.Build.Move(module, Vector2Int.left, 2), Is.True);
+            Assert.That((string)typeof(TelekineticRig).GetMethod("CompactEffect", instance)
+                .Invoke(rig, new object[] { module }), Does.Contain("Неактивен"));
             Assert.That(Tooltip(), Is.EqualTo(baseline), "A module across the core no longer buffs this weapon");
             Assert.That(rig.DamageFactor(weapon), Is.EqualTo(1));
             Assert.That(rig.RateFactor(weapon), Is.EqualTo(1));
@@ -136,6 +280,51 @@ public sealed class TelekineticWeaponTooltipTests
 
 public sealed class TelekineticProductionTests
 {
+    [Test]
+    public void WholeItemDropsAndMergesPreserveBranchesAndIdentity()
+    {
+        var build = new TelekineticBuild { AvailableRadius = 2 };
+        var support = build.Grant(TelekineticPart.FR);
+        var gun = build.Grant(TelekineticPart.Pistol);
+        var spare = build.Grant(TelekineticPart.FR);
+        var peer = build.Grant(TelekineticPart.FR);
+        var bar = build.Grant(TelekineticPart.DMG);
+        gun.ShotRemaining = .41f;
+        gun.AimSteps = 3;
+        Assert.That(build.Install(support, Vector2Int.right), Is.True);
+        Assert.That(build.Install(gun, Vector2Int.right * 2), Is.True);
+        Assert.That(build.Install(peer, Vector2Int.up), Is.True);
+        var before = JsonUtility.ToJson(build);
+        Assert.That(build.Stow(support), Is.False);
+        Assert.That(build.Merge(peer, support), Is.False);
+        Assert.That(build.Drop(bar, Vector2Int.right, 1, 0), Is.False, "Cannot displace two items");
+        Assert.That(build.Drop(gun, Vector2Int.left * 2, 1, 5), Is.False);
+        Assert.That(build.Drop(support, Vector2Int.left, 1, 0), Is.False);
+        Assert.That(build.Disconnected, Does.Contain(gun.Position));
+        Assert.That(build.CanMove(gun, Vector2Int.up, 0), Is.True);
+        Assert.That(JsonUtility.ToJson(build), Is.EqualTo(before));
+        Assert.That(build.Drop(spare, Vector2Int.right, 0, 0), Is.True);
+        Assert.That(build.At(Vector2Int.right), Is.SameAs(spare));
+        Assert.That(build.Reserve, Does.Contain(support));
+        Assert.That(build.Move(gun, Vector2Int.up), Is.True);
+        Assert.That(build.At(Vector2Int.right * 2), Is.SameAs(peer));
+        Assert.That(build.Merge(spare, support), Is.True);
+        Assert.That(spare.Level, Is.EqualTo(2));
+        Assert.That(build.Merge(spare, peer), Is.False);
+        Assert.That(build.Merge(peer, build.Grant(TelekineticPart.FR)), Is.True);
+        Assert.That(build.Merge(spare, peer), Is.True);
+        Assert.That(spare.Level, Is.EqualTo(3));
+        Assert.That(build.At(Vector2Int.right), Is.SameAs(spare));
+        Assert.That(gun.ShotRemaining, Is.EqualTo(.41f));
+        Assert.That(gun.AimSteps, Is.EqualTo(3));
+        Assert.That(build.ValidateInventory(), Is.True);
+        Assert.That(build.Reserve.Single(), Is.SameAs(bar));
+        Assert.Throws<ArgumentOutOfRangeException>(() => build.Grant((TelekineticPart)99));
+        Assert.That(build.Place((TelekineticPart)99, Vector2Int.down), Is.False);
+        build.AvailableRadius = 1;
+        Assert.That(build.ValidateInventory(), Is.False);
+    }
+
     [Test] public void WholeItemGlitchPreservesValidLayoutAndRejectsInvalidPairs()
     {
         var build=new TelekineticBuild { AvailableRadius=2 };
@@ -263,6 +452,7 @@ public sealed class TelekineticProductionTests
         Assert.That(spawner,Is.Not.Null,$"Player spawner after transition: scene={SceneManager.GetActiveScene().name}, transition={SceneTransitionOverlay.IsTransitioning}");
         var station=spawner.Station;
         Assert.That(station,Is.Not.Null,"Spawner must finish station binding");
+        yield return CoreTestSupport.SelectInitialRouteNode();
         Debug.Log($"[RigSmoke] scene={SceneManager.GetActiveScene().name}; spawner={spawner}; station={station}; rig={station?.Rig}; initialized={station?.IsInitialized}");
         var rig=station.Rig;
         Assert.That(rig,Is.Not.Null); Assert.That(station.Rings,Is.Empty); Assert.That(station.Modules,Is.Empty,"Legacy combat has no live modules");
@@ -356,11 +546,25 @@ public sealed class TelekineticProductionTests
             if(type==LocalAnomalyType.Glitch)
             {
                 rig.Tick(9.1f,false,false,true); Assert.That(rig.GlitchWarning,Is.True);
+                Assert.That(station.Interaction.OpenConstructor(), Is.True);
+                rig.Tick(1, false, false, false);
+                station.Interaction.CloseConstructor();
+                Assert.That(rig.GlitchWarning, Is.True, "Tab must not restart the countdown");
                 rig.Tick(1,false,false,true); Assert.That(rig.Build.Validate(),Is.True);
+                Assert.That(rig.GlitchWarning, Is.False);
+                string scrambled = JsonUtility.ToJson(rig.Build);
+                Assert.That(station.Interaction.OpenConstructor(), Is.True);
+                station.Interaction.CloseConstructor();
+                Assert.That(JsonUtility.ToJson(rig.Build), Is.EqualTo(scrambled));
             }
             if(type==LocalAnomalyType.ExplosiveZone)
             {
                 Assert.That(rig.Suppressed,Is.True); Assert.That(rig.DamageFactor(weapon),Is.EqualTo(1));
+                Assert.That(station.Interaction.OpenConstructor(), Is.True);
+                var effect = typeof(TelekineticRig).GetMethod("CompactEffect", BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.That((string)effect.Invoke(rig, new object[] { dmg }), Does.Contain("Отключён"));
+                Assert.That((string)effect.Invoke(rig, new object[] { weapon }), Does.Contain("подавлены"));
+                station.Interaction.CloseConstructor();
                 int shots=rig.ShotsFired; weapon.ShotRemaining=0; rig.Tick(.02f,false,false,true);
                 Assert.That(rig.ShotsFired,Is.GreaterThan(shots),"Suppression preserves base shooting");
                 for(int frame=0;frame<8;frame++) yield return null;

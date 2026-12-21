@@ -6097,7 +6097,7 @@ MonoBehaviour:
   dashDuration: 0.15
   dashCooldown: 3
   dashKey: 32
-  visualRoot: {fileID: 2569303370909294026}
+  visualRoot: {fileID: 2152518500186405361}
 --- !u!114 &2422717427438589713
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -6315,6 +6315,7 @@ MonoBehaviour:
   flash: {fileID: 2209765555487325771}
   hitSound: {fileID: 2892277328585705665}
   renderers:
+  - {fileID: 8754043981611281475}
   - {fileID: 4136305243687478672}
   - {fileID: 2716799247645466852}
   - {fileID: 996494759091082472}

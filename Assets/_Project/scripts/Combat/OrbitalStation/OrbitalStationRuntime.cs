@@ -567,7 +567,6 @@ namespace Subject42.Combat.OrbitalStation
                         throw new System.InvalidOperationException("Pending ring module presentation failed.");
                 SelectRing(ring);
             });
-            runStateManager.CompletePendingOrbitalSlotBonus();
             drawingRingId = 0;
             drawnInBatch++;
             customDrawing.gameObject.SetActive(false);
@@ -1344,7 +1343,7 @@ namespace Subject42.Combat.OrbitalStation
             }
         }
 
-        private void UpdateFlashes()
+        internal void UpdateFlashes()
         {
             for (int i = flashes.Count - 1; i >= 0; i--)
             {

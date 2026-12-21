@@ -126,7 +126,7 @@ public static class TelekineticProductionAuthoring
             UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(go,labScene);
             var rig=go.AddComponent<TelekineticRig>();
             rig.SpriteMaterial=lab.SpriteMaterial;
-            rig.ItemIcons=new Sprite[lab.ItemIcons.Length]; rig.ShotClip=lab.ShotClip; rig.SawClip=lab.SawClip;
+            rig.ItemIcons=new Sprite[Enum.GetValues(typeof(TelekineticPart)).Length]; rig.ShotClip=lab.ShotClip; rig.SawClip=lab.SawClip;
             const string icons="Assets/_Project/art/UI/TelekineticIcons";
             Directory.CreateDirectory(icons); AssetDatabase.Refresh();
             for (int i=0;i<lab.ItemIcons.Length;i++)
@@ -141,8 +141,14 @@ public static class TelekineticProductionAuthoring
                 }
                 else rig.ItemIcons[i]=icon;
             }
+            rig.ItemIcons[(int)TelekineticPart.Link] = AssetDatabase.LoadAssetAtPath<Sprite>(icons + "/LINK.png");
             rig.Modules=JsonUtility.FromJson<TelekineticModuleTuning>(JsonUtility.ToJson(lab.Modules));
-            rig.Pistol=lab.Pistol; rig.Shotgun=lab.Shotgun; rig.Saw=lab.Saw; rig.Sniper=config.GetWeaponSettings(OrbitalModuleKind.Sniper);
+            // Rebuilding visuals must not restore the old lab's seven-pellet weapon profiles.
+            var production = config.TelekineticRigPrefab;
+            rig.Pistol = production != null ? production.Pistol : lab.Pistol;
+            rig.Shotgun = production != null ? production.Shotgun : lab.Shotgun;
+            rig.Saw = production != null ? production.Saw : lab.Saw;
+            rig.Sniper = production != null ? production.Sniper : config.GetWeaponSettings(OrbitalModuleKind.Sniper);
             GameObject Visual(OrbitalModuleKind kind)
             {
                 var art=(GameObject)PrefabUtility.InstantiatePrefab(config.GetPrefab(kind));
@@ -151,6 +157,7 @@ public static class TelekineticProductionAuthoring
             }
             rig.PistolVisual=Visual(OrbitalModuleKind.Pistol); rig.ShotgunVisual=Visual(OrbitalModuleKind.Shotgun);
             rig.SawVisual=Visual(OrbitalModuleKind.Saw); rig.SniperVisual=Visual(OrbitalModuleKind.Sniper);
+            if (production != null) rig.SawVisual.transform.localScale = production.SawVisual.transform.localScale;
             var rigData=new SerializedObject(rig);
             rigData.FindProperty("constructorPanelPrefab").objectReferenceValue=
                 AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/prefabs/UI/OrbitalWeaponPanel.prefab");

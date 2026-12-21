@@ -18,13 +18,15 @@ public sealed class CharacterIdentityConfigurationTests
         Assert.That(character.HasValidProductionIdentity, Is.True);
         Assert.That(character.Id, Is.EqualTo(id));
         Assert.That(character.orbitalPath, Is.EqualTo(path));
-        if (id != CharacterId.DiMag) return;
-
         var movement = character.ProductionPrefab.GetComponent<CharacterMovement2D>();
         Assert.That(movement, Is.Not.Null);
         Assert.That(movement.VisualRoot, Is.Not.Null);
         Assert.That(movement.VisualRoot.gameObject.activeSelf, Is.True);
-        Assert.That(movement.VisualRoot.GetComponentInChildren<SpriteRenderer>(), Is.Not.Null);
+        var body = movement.VisualRoot.GetComponentInChildren<SpriteRenderer>();
+        Assert.That(body, Is.Not.Null);
+        Assert.That(body.enabled, Is.True);
+        Assert.That(character.GameplayIcon, Is.SameAs(body.sprite),
+            "The map and the character must use the same starting frame.");
         var station = character.ProductionPrefab.GetComponentInChildren<OrbitalStationView>(true);
         Assert.That(station, Is.Not.Null);
         Assert.That(station.transform.IsChildOf(movement.VisualRoot), Is.False,

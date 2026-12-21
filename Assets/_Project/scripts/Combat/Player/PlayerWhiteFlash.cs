@@ -35,6 +35,7 @@ public class PlayerWhiteFlash : MonoBehaviour
             // One owned material per player; never tint the shared enemy flash.
             damageMaterial = new Material(flashMaterial) { name = "Player damage flash", hideFlags = HideFlags.DontSave };
             damageMaterial.SetColor(FlashColor, flashTint);
+            damageMaterial.SetFloat("_FlashBlend", .58f);
         }
         if (flashCoroutine != null)
             StopCoroutine(flashCoroutine);

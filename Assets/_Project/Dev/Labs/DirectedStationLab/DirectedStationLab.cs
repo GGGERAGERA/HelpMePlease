@@ -21,7 +21,7 @@ namespace Subject42.DebugLabs.Telekinetic
         [SerializeField, Min(0)] private int enemyCount = 12;
 
         private static readonly Part[] Catalogue = Enum.GetValues(typeof(Part)).Cast<Part>()
-            .Where(kind => kind is not (Part.Saw or Part.Frame)).ToArray();
+            .Where(kind => kind != Part.Frame).ToArray();
         private readonly List<EnemyHealth> enemies = new();
         private readonly List<Transform> sniperMounts = new();
         private RunStateManager run;
@@ -30,6 +30,7 @@ namespace Subject42.DebugLabs.Telekinetic
         private Rigidbody2D playerBody;
         private System.Random spawnRandom;
         private int preset;
+        private string loadoutHint;
         private bool ownsProfile, wasEditing;
         private Vector2 aimPoint;
         private int stockRevision = -1;
@@ -76,16 +77,17 @@ namespace Subject42.DebugLabs.Telekinetic
             station.enabled = view.Input.enabled = view.CenterShift.enabled = false;
             view.Presentation.enabled = view.Relocation.enabled = view.Rewards.enabled = false;
             view.Presentation.BindCamera(arenaCamera);
-            var combat = (ProductionOrbitalCombatAdapter)station.Combat;
-            combat.ProjectileVisualImpact = null;
-            combat.ChargedLineVisualImpact = null;
             RefreshMounts();
         }
 
         private void RefreshMounts()
         {
             sniperMounts.Clear();
-            foreach (var item in station.Rig.Build.Items)
+            var items = station.Rig.Build.Items;
+            loadoutHint = items.Count is > 0 and <= 3
+                ? string.Join("  +  ", items.Select(item => TelekineticBuild.Label(item.Kind)))
+                : "1–3   Геометрия     4–6   Связки     7–8   Пила     9   LINK";
+            foreach (var item in items)
             {
                 if (!item.IsWeapon) continue;
                 var mount = station.Rig.Construction.Find(TelekineticBuild.Label(item.Kind) + " #" + item.Id);
@@ -145,6 +147,7 @@ namespace Subject42.DebugLabs.Telekinetic
                 mount.right = direction.sqrMagnitude > .0001f ? direction : (Vector2)rig.Construction.right;
             }
             rig.Tick(deltaTime, false, false, true);
+            station.UpdateFlashes();
         }
 
         private void SetEditing(bool value)
@@ -241,6 +244,40 @@ namespace Subject42.DebugLabs.Telekinetic
                     Add(Part.Pistol, 1, 3);
                     Add(Part.Pistol, 2, 2);
                     Add(Part.Pistol, 2, -1);
+                    break;
+                // One gun, two direct neighbours, same arena seed. Keep the muzzle
+                // clear so a comparison doesn't depend on a hidden second gun.
+                case 3:
+                    Add(Part.Pistol, 1, 0);
+                    Add(Part.FR, 1, -1);
+                    Add(Part.RIC, 1, 1);
+                    break;
+                case 4:
+                    Add(Part.Shotgun, 1, 0, 1);
+                    Add(Part.Knock, 1, -1);
+                    Add(Part.Splash, 1, 1, 1);
+                    break;
+                case 5:
+                    Add(Part.Sniper, 1, 0, 1);
+                    Add(Part.Pierce, 1, -1, 1);
+                    Add(Part.Echo, 1, 1);
+                    break;
+                // Same two neighbours and seed, only the working radius changes.
+                case 6:
+                    Add(Part.Saw, 1, 0);
+                    Add(Part.DMG, 1, -1, 1);
+                    Add(Part.FR, 3, 0);
+                    break;
+                case 7:
+                    Add(Part.DMG, 1, 0, 1);
+                    Add(Part.Saw, 3, 0);
+                    Add(Part.FR, 3, -1);
+                    break;
+                case 8:
+                    // Both barrels fire along the same ray. The outer shot marks first.
+                    Add(Part.Pistol, 1, 0);
+                    Add(Part.Link, 2, 0, 1);
+                    Add(Part.Pistol, 4, 0);
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(index));

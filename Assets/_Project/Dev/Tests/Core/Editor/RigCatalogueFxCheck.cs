@@ -87,8 +87,20 @@ internal static class RigCatalogueFxCheck
         Assert.That(EnemyHealth.ActiveInstances, Is.Empty);
         yield return capture("f1-enemies");
         SectionHeader("Все враги").onClick.Invoke();
-        var all=Enum.GetValues(typeof(TelekineticPart)).Cast<TelekineticPart>()
-            .Where(part => part != TelekineticPart.Frame).ToArray();
+        // LINK becomes eligible when we have two weapons, including reserve.
+        if (rig.Build.Items.Concat(rig.Build.Reserve).Count(item => item.IsWeapon) < 2)
+        {
+            Assert.That(rewards.DebugRewardCatalogue.Any(card => card.RewardKind == OrbitalRewardKind.RigLink), Is.False);
+            Add(OrbitalRewardKind.Pistol);
+            yield return CoreTestSupport.Await(() => station.InputOwner.IsConstructing);
+            station.Interaction.CloseConstructor();
+            yield return CoreTestSupport.Await(() => rewards.IsRewardQueueIdle);
+            Open();
+            yield return CoreTestSupport.Await(() => Subject42DebugMenu.IsDebugMenuOpen);
+        }
+        var all = Enum.GetValues(typeof(TelekineticPart)).Cast<TelekineticPart>()
+            .Where(part => part is not (TelekineticPart.Frame or TelekineticPart.Crit or TelekineticPart.Double
+                or TelekineticPart.Energy or TelekineticPart.Shred)).ToArray();
         void AssertCompleteCatalogue()
         {
             foreach(var part in all)
@@ -189,9 +201,9 @@ internal static class RigCatalogueFxCheck
         var expected=new Dictionary<TelekineticPart,int>
         {
             [TelekineticPart.Pistol]=1,[TelekineticPart.Sniper]=2,[TelekineticPart.FR]=1,
-            [TelekineticPart.Crit]=1,[TelekineticPart.Slow]=1,[TelekineticPart.Knock]=1,
-            [TelekineticPart.Shotgun]=2,[TelekineticPart.DMG]=2,[TelekineticPart.Energy]=2,[TelekineticPart.Pierce]=2,[TelekineticPart.Splash]=2,[TelekineticPart.Shred]=2,
-            [TelekineticPart.RIC]=3,[TelekineticPart.Saw]=4,[TelekineticPart.Double]=4,[TelekineticPart.Chain]=4,[TelekineticPart.Echo]=4
+            [TelekineticPart.Slow]=1,[TelekineticPart.Knock]=1,
+            [TelekineticPart.Shotgun]=2,[TelekineticPart.DMG]=2,[TelekineticPart.Link]=2,[TelekineticPart.Pierce]=2,[TelekineticPart.Splash]=2,
+            [TelekineticPart.RIC]=3,[TelekineticPart.Saw]=4,[TelekineticPart.Chain]=4,[TelekineticPart.Echo]=4
         };
         foreach(var item in rig.Build.Items)
         {
@@ -204,11 +216,13 @@ internal static class RigCatalogueFxCheck
         keys.Invoke(rig,new object[]{new Event {type=EventType.KeyDown,keyCode=KeyCode.F},Vector2Int.zero,false});
         Assert.That(rig.AutoRotate,Is.EqualTo(!auto));
         keys.Invoke(rig,new object[]{new Event {type=EventType.KeyDown,keyCode=KeyCode.F},Vector2Int.zero,false});
-        typeof(TelekineticRig).GetField("selected",methods).SetValue(rig,rig.Build.Items.First(c=>c.Kind==TelekineticPart.Crit));
+        var selected = typeof(TelekineticRig).GetField("selected", methods);
+        var link = rig.Build.Items.Single(item => item.Kind == TelekineticPart.Link);
+        selected.SetValue(rig, link);
         keys.Invoke(rig,new object[]{new Event {type=EventType.KeyDown,keyCode=KeyCode.M},Vector2Int.zero,false});
         Assert.That((bool)typeof(TelekineticRig).GetField("merging",methods).GetValue(rig),Is.True);
         rig.CancelSelection();
-        typeof(TelekineticRig).GetField("selected",methods).SetValue(rig,rig.Build.Items.First(c=>c.Kind==TelekineticPart.Crit));
+        selected.SetValue(rig, link);
         yield return capture("all-items");
         foreach(var item in rig.Build.Items.Where(c=>c.IsWeapon)) item.ShotRemaining=10;
         station.Interaction.CloseConstructor();
@@ -225,11 +239,25 @@ internal static class RigCatalogueFxCheck
         Assert.That(rig.Construction.GetComponentsInChildren<OrbitalModuleView>().SelectMany(v=>v.Particles).All(p=>!p.isPlaying),Is.True,
             "Shot effects must be quiet between real attacks, not loop/playOnAwake");
         var pistol=rig.Build.Items.Single(c=>c.Kind==TelekineticPart.Pistol);
+        float previousStep = Time.captureDeltaTime;
+        try
+        {
+            Time.captureFramerate = 60;
+            yield return VerifyBursts(rig, pistol, capture);
+        }
+        finally { Time.captureDeltaTime = previousStep; }
+        File.WriteAllText(Output+"/completed.txt",$"All {all.Length} production parts granted through the F1 UI add handler. Footprints, M/F controls and shot effects validated.");
+    }
+
+    private static IEnumerator VerifyBursts(TelekineticRig rig, TelekineticItem pistol, Func<string,IEnumerator> capture)
+    {
         int shots=pistol.Shots; pistol.ShotRemaining=0;
         yield return null;
+        yield return null;
         Assert.That(pistol.Shots,Is.GreaterThan(shots));
-        var pistolView=rig.Construction.GetComponentsInChildren<OrbitalModuleView>().Single(v=>v.transform.parent.name.StartsWith("PISTOL #"));
-        Assert.That(pistolView.Particles.Any(p=>p.isPlaying),Is.True,"An actual shot emits its existing FX");
+        var pistolView = rig.Construction.GetComponentsInChildren<OrbitalModuleView>()
+            .Single(v => v.transform.parent.name == TelekineticBuild.Label(pistol.Kind) + " #" + pistol.Id);
+        Assert.That(pistolView.Particles.Any(p => p.particleCount > 0), Is.True, "An actual shot emits its existing FX");
         pistol.ShotRemaining=10;
         yield return capture("shot-pulse");
         float quietUntil=Time.time+.3f;
@@ -242,11 +270,11 @@ internal static class RigCatalogueFxCheck
         {
             int before=pistol.Shots; pistol.ShotRemaining=0; yield return null;
             Assert.That(pistol.Shots,Is.GreaterThan(before)); pistol.ShotRemaining=10;
-            Assert.That(pistolView.Particles.Any(p=>p.isPlaying),Is.True);
+            yield return null;
+            Assert.That(pistolView.Particles.Any(p => p.particleCount > 0), Is.True);
         }
         quietUntil=Time.time+.3f; yield return CoreTestSupport.Await(()=>Time.time>=quietUntil); yield return null;
         Assert.That(pistolView.Particles.All(p=>!p.isPlaying),Is.True,"Rapid repeated shots also return to idle");
-        File.WriteAllText(Output+"/completed.txt",$"All {all.Length} production parts granted through the F1 UI add handler; distinct complete footprints installed; M/F controls and quiet/single-shot FX validated.");
     }
 }
 #endif

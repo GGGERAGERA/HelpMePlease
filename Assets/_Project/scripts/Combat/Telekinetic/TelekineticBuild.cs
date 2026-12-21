@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Subject42.Combat.Telekinetic
 {
-    public enum TelekineticPart { Frame, Pistol, Shotgun, Saw, DMG, FR, Double, RIC, Energy, Pierce, Splash, Chain, Crit, Slow, Shred, Knock, Echo, Sniper }
+    public enum TelekineticPart { Frame, Pistol, Shotgun, Saw, DMG, FR, Double, RIC, Energy, Pierce, Splash, Chain, Crit, Slow, Shred, Knock, Echo, Sniper, Link }
 
     public readonly struct TelekineticCharge
     {
@@ -39,15 +39,19 @@ namespace Subject42.Combat.Telekinetic
         internal readonly Dictionary<int, int> Extra = new(), Ricochet = new();
         internal readonly Dictionary<int, float> RapidUntil = new();
         internal readonly Dictionary<int,TelekineticCharge> Effects=new();
+        // Layout projections only change placement and aim, never the combat dictionaries.
+        internal TelekineticItem CopyForPlacement() => (TelekineticItem)MemberwiseClone();
         public bool IsWeapon => Kind >= TelekineticPart.Pistol && Kind <= TelekineticPart.Saw || Kind==TelekineticPart.Sniper;
-        public bool IsModule => Kind >= TelekineticPart.DMG && Kind <= TelekineticPart.RIC || Kind>=TelekineticPart.Pierce && Kind<=TelekineticPart.Echo;
+        public bool IsModule => Kind is >= TelekineticPart.DMG and <= TelekineticPart.RIC
+            or >= TelekineticPart.Pierce and <= TelekineticPart.Echo or TelekineticPart.Link;
         public bool CanMerge => IsModule || Kind == TelekineticPart.Energy;
         private static readonly Vector2Int[] Single={new(0,0)}, Bar={new(0,0),new(0,1)},
             Square={new(0,0),new(1,0),new(0,1),new(1,1)}, Elbow={new(0,0),new(0,1),new(1,0)};
         public IReadOnlyList<Vector2Int> Footprint => Shape(Kind);
         public static IReadOnlyList<Vector2Int> Shape(TelekineticPart kind) => kind switch
         {
-            TelekineticPart.Shotgun or TelekineticPart.Sniper or TelekineticPart.DMG or TelekineticPart.Energy or TelekineticPart.Pierce or TelekineticPart.Splash or TelekineticPart.Shred => Bar,
+            TelekineticPart.Shotgun or TelekineticPart.Sniper or TelekineticPart.DMG or TelekineticPart.Energy or
+                TelekineticPart.Pierce or TelekineticPart.Splash or TelekineticPart.Shred or TelekineticPart.Link => Bar,
             TelekineticPart.Saw or TelekineticPart.Double or TelekineticPart.Chain or TelekineticPart.Echo => Square,
             TelekineticPart.RIC => Elbow, _ => Single
         };
@@ -73,9 +77,11 @@ namespace Subject42.Combat.Telekinetic
     public sealed partial class TelekineticBuild
     {
         public const int Radius = 4;
+        internal const string OutsideField = "Часть детали выходит за границу открытого поля.";
         public static readonly Vector2Int[] Sides = { Vector2Int.up, Vector2Int.right, Vector2Int.down, Vector2Int.left };
         [SerializeField] private List<TelekineticItem> items = new();
         public IReadOnlyList<TelekineticItem> Items => items;
+        internal bool IsInstalled(TelekineticItem item) => items.Contains(item);
         [SerializeField] private int nextId;
         public int AvailableRadius = Radius;
         public readonly HashSet<Vector2Int> Disconnected = new();
@@ -95,6 +101,7 @@ namespace Subject42.Combat.Telekinetic
         public bool CanPlace(TelekineticPart kind,Vector2Int p,int turns=0) => CanPlace(kind,p,turns,out _);
         private bool CanPlace(TelekineticPart kind,Vector2Int anchor,int turns,out string reason)
         {
+            if (!Enum.IsDefined(typeof(TelekineticPart), kind)) { reason="Неизвестная деталь."; return false; }
             bool connected=false; var shape=TelekineticItem.Shape(kind);
             for (int i=0;i<shape.Count;i++)
             {
@@ -112,34 +119,69 @@ namespace Subject42.Combat.Telekinetic
             var item=new TelekineticItem(++nextId,kind,p,turns);
             items.Add(item); Message="Установлено: "+Label(kind)+$" ({item.CellCount} кл.)"; return true;
         }
-        public bool Move(TelekineticItem item,Vector2Int p,int? turns=null) => item!=null && Transform(item,p,turns??item.QuarterTurns,true);
-        public bool Rotate(TelekineticItem item) => item!=null && Transform(item,item.Position,item.QuarterTurns+1,true);
-        public bool CanMove(TelekineticItem item,Vector2Int p,int turns) => Transform(item,p,turns,false);
-        private bool Transform(TelekineticItem item,Vector2Int p,int turns,bool commit)
+        public bool Move(TelekineticItem item, Vector2Int p, int? turns = null) =>
+            item != null && items.Contains(item) && Drop(item, p, turns ?? item.QuarterTurns, item.AimSteps);
+        public bool Rotate(TelekineticItem item) => item != null && Move(item, item.Position, item.QuarterTurns + 1);
+        public bool CanMove(TelekineticItem item, Vector2Int p, int turns) =>
+            item != null && items.Contains(item) && PreviewDrop(item, p, turns, item.AimSteps, out _);
+
+        // Only copy the board and the held item. A preview never modifies the live collection,
+        // consumes a new ID, or moves an attack timer.
+        internal bool PreviewDrop(TelekineticItem item, Vector2Int p, int turns, int aim, out TelekineticBuild layout)
         {
-            if (item==null || !items.Contains(item)) return false;
-            TelekineticItem other=null;
-            for (int i=0;i<item.CellCount;i++)
+            layout = new TelekineticBuild { AvailableRadius = AvailableRadius, nextId = nextId };
+            var copy = item.CopyForPlacement();
+            foreach (var current in items)
+                layout.items.Add(current == item ? copy : current.CopyForPlacement());
+            if (reserve.Contains(item)) layout.reserve.Add(copy);
+            return layout.Drop(copy, p, turns, aim);
+        }
+
+        // A drag may displace exactly one item. Automatic placement (Install) only uses free cells.
+        public bool Drop(TelekineticItem item, Vector2Int p, int turns, int aim)
+        {
+            Disconnected.Clear();
+            bool stock = reserve.Contains(item);
+            if (item == null || !stock && !items.Contains(item)) return Reject("Деталь недоступна.");
+            TelekineticItem other = null;
+            foreach (var offset in item.Footprint)
             {
-                var target=At(p+TelekineticItem.RotateOffset(item.Footprint[i],turns));
-                if (target==null || target==item) continue;
-                // A drag can exchange one overlapping item even when grabbed away from its anchor.
-                // In-place R never moves somebody else, and one drag cannot displace several items.
-                if (p==item.Position || other!=null && other!=target)
-                { if (commit) Reject("Для поворота нужно свободное место; обмен возможен только с одним предметом."); return false; }
-                other=target;
+                var target = At(p + TelekineticItem.RotateOffset(offset, turns));
+                if (target == null || target == item) continue;
+                if (!stock && p == item.Position) return Reject("Для поворота нужно свободное место.");
+                if (other != null && other != target) return Reject("Можно обменять только одну деталь.");
+                other = target;
             }
-            var before=item.Position; int rotation=item.QuarterTurns;
-            var otherBefore=other!=null ? other.Position : Vector2Int.zero;
-            item.Position=p; item.QuarterTurns=(turns%4+4)%4;
-            if (other!=null) other.Position=before;
-            bool valid=ValidateLayout(out string reason,out var problem);
-            if (!valid || !commit)
-            { item.Position=before; item.QuarterTurns=rotation; if (other!=null) other.Position=otherBefore; }
-            if (!commit) return valid;
-            Disconnected.Clear(); Disconnected.UnionWith(problem);
-            if (!valid) return Reject(reason+" Операция отменена целиком.");
-            Message=other!=null ? "Предметы обменены целиком." : "Положение и форма обновлены."; return true;
+
+            var before = item.Position;
+            int rotation = item.QuarterTurns;
+            var otherBefore = other?.Position ?? default;
+            int index = stock && other != null ? items.IndexOf(other) : -1;
+            item.Position = p;
+            item.QuarterTurns = (turns % 4 + 4) % 4;
+            if (index >= 0) items[index] = item;
+            else if (stock) items.Add(item);
+            else if (other != null) other.Position = before;
+
+            if (!ValidateLayout(out string reason, out var problem))
+            {
+                item.Position = before;
+                item.QuarterTurns = rotation;
+                if (index >= 0) items[index] = other;
+                else if (stock) items.RemoveAt(items.Count - 1);
+                else if (other != null) other.Position = otherBefore;
+                Disconnected.UnionWith(problem);
+                return Reject(reason);
+            }
+
+            if (stock)
+            {
+                if (other != null) reserve[reserve.IndexOf(item)] = other;
+                else reserve.Remove(item);
+            }
+            if (item.IsWeapon) item.AimSteps = (aim % 8 + 8) % 8;
+            Message = other != null ? "Предметы обменены целиком." : "Положение и форма обновлены.";
+            return true;
         }
         public bool CanRemove(TelekineticItem item) => item != null && items.Contains(item) &&
             ValidateLayout(out _, out _, item);
@@ -155,13 +197,19 @@ namespace Subject42.Combat.Telekinetic
             Message = $"Предмет удалён: освобождено {item.CellCount} кл.";
             return true;
         }
-        public bool Merge(TelekineticItem keep,TelekineticItem consume)
+        internal static bool IsMergePair(TelekineticItem keep, TelekineticItem consume) =>
+            keep != null && consume != null && keep != consume && keep.CanMerge &&
+            keep.Level is 1 or 2 && keep.Level == consume.Level && keep.Kind == consume.Kind;
+
+        public bool Merge(TelekineticItem keep, TelekineticItem consume)
         {
-            if (keep==null || consume==null || keep==consume || !items.Contains(keep) || !items.Contains(consume) ||
-                !keep.CanMerge || keep.Kind!=consume.Kind || keep.Level!=consume.Level || keep.Level>=3)
-                return Reject("Merge: выберите второй модуль того же типа и уровня I/II.");
-            if (!Remove(consume)) return false;
-            keep.Level++; Message=Label(keep.Kind)+" → "+Roman(keep.Level)+$". Освобождено {consume.CellCount} кл."; return true;
+            Disconnected.Clear();
+            if (!IsMergePair(keep, consume) || !items.Contains(keep) || !items.Contains(consume) && !reserve.Contains(consume))
+                return Reject("Выберите второй модуль того же типа и уровня I или II.");
+            if (!reserve.Remove(consume) && !Remove(consume)) return false;
+            keep.Level++;
+            Message = Label(keep.Kind) + " → " + Roman(keep.Level);
+            return true;
         }
         public void Clear() { items.Clear(); Disconnected.Clear(); Message="Конструкция сброшена; ядро закреплено."; }
         private bool Reject(string message) { Message=message; return false; }
@@ -172,17 +220,24 @@ namespace Subject42.Combat.Telekinetic
         private bool ValidateLayout(out string reason, out HashSet<Vector2Int> problem, TelekineticItem excluded = null)
         {
             problem=new HashSet<Vector2Int>(); var occupied=new HashSet<Vector2Int>();
+            reason = null;
             foreach (var item in items)
             {
                 if (item == excluded) continue;
                 for (int i = 0; i < item.CellCount; i++)
                 {
                     var p = item.Cell(i);
-                    if (!InBounds(p) || Math.Abs(p.x) > AvailableRadius || Math.Abs(p.y) > AvailableRadius || !occupied.Add(p))
-                        problem.Add(p);
+                    if (p == Vector2Int.zero)
+                        reason ??= "Центр занят ядром.";
+                    else if (!InBounds(p) || Math.Abs(p.x) > AvailableRadius || Math.Abs(p.y) > AvailableRadius)
+                        reason ??= OutsideField;
+                    else if (!occupied.Add(p))
+                        reason ??= "После обмена детали перекрывают друг друга.";
+                    else continue;
+                    problem.Add(p);
                 }
             }
-            if (problem.Count>0) { reason="Формы пересекаются, занимают ядро или выходят за границы."; return false; }
+            if (problem.Count > 0) return false;
             var visited=new HashSet<Vector2Int> { Vector2Int.zero }; var queue=new Queue<Vector2Int>();
             queue.Enqueue(Vector2Int.zero);
             while (queue.Count>0)
@@ -220,6 +275,9 @@ namespace Subject42.Combat.Telekinetic
         [Min(.1f)] public float SlowSeconds=2;
         [Min(0)] public float KnockBonus=2.5f;
         [Min(.05f)] public float EchoDelay=2f;
+        public const float LinkSeconds = 2f;
+        public static float LinkFraction(int level) => .5f + .25f * (level - 1);
+        public static float EchoFraction(int level) => .5f + .25f * (level - 1);
         public float Strength(TelekineticItem c) => 1+(c.Level-1)*LevelEffectBonus;
         public float Cooldown(TelekineticItem c,TelekineticBuild build)
         {

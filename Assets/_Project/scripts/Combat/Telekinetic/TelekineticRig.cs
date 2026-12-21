@@ -58,7 +58,8 @@ namespace Subject42.Combat.Telekinetic
         }
         public void SetConstructorVisible(bool visible)
         {
-            ResetAnomaly();
+            if (ActiveAnomaly == LocalAnomalyType.Glitch && visible != editingGlitch)
+                SwitchGlitchLayout(visible);
             CancelSelection();
             if (visible)
             {
@@ -73,6 +74,7 @@ namespace Subject42.Combat.Telekinetic
         {
             bool had = held != null || selected != null || merging;
             held = selected = null;
+            preview = null;
             merging = false;
             return had;
         }
@@ -99,19 +101,24 @@ namespace Subject42.Combat.Telekinetic
         private bool CanEdit => ready && station.InputOwner.CanEditConstructor;
         private bool Apply(bool changed)
         {
-            if (changed) { echoes.Clear(); SyncViews(); }
+            if (changed)
+            {
+                if (editingGlitch) originalPositions.Clear();
+                // A scheduled echo owns the original world point, direction and attack profile.
+                SyncViews();
+            }
             return changed;
         }
         public void Tick(float dt,bool q,bool e,bool allowed)
         {
             if (!ready) return;
-            if (!allowed) { ResetAnomaly(); ApplyPose(); return; }
+            if (!allowed) { previousDiskPose = null; ApplyPose(); return; }
             TickAnomaly(dt);
             AdvanceRotation(dt,q,e);
+            ApplyPose();
             CombatSeconds+=dt;
             TickEffectTimers();
-            TickWeapons(dt); combat.Tick(dt); TickWeaponEffects();
-            ApplyPose();
+            TickWeapons(dt); combat.Tick(dt);
         }
         public void AdvanceRotation(float dt,bool q,bool e)
         {
@@ -151,7 +158,11 @@ namespace Subject42.Combat.Telekinetic
         {
             if (!ready) return;
             ResetAnomaly(); ClearEffectState();
-            combat.Hit-=RememberBodyTarget; combat.ProjectileSpawned-=CaptureProjectile;
+            previousDiskPose = null;
+            diskCooldowns.Clear();
+            diskContacts.Clear();
+            EnemyHealth.Despawned -= ForgetTarget;
+            combat.ProjectileSpawned-=CaptureProjectile;
             combat.ProjectileContact-=ProjectileContact; combat.ProjectileEnded-=ProjectileEnded;
             if (constructorPanel != null) Destroy(constructorPanel);
             ready=false;

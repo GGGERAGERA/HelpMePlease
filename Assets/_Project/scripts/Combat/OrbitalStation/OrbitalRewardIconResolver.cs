@@ -32,8 +32,6 @@ namespace Subject42.Combat.OrbitalStation
         public static Icon Resolve(TelekineticPart part) =>
             OrbitalPresentationConfig.Active.TelekineticRigPrefab.GetItemIcon(part);
 
-        internal static Icon ResolveBunkerModule(OrbitalModuleKind kind) =>
-            OrbitalRewardProvider.GetRigPart(kind) is TelekineticPart part ? Resolve(part) : Resolve(kind);
 
         public static Icon Resolve(SegmentedLinkKind kind) =>
             new(SegmentedModulePresentation.Icon(kind), SegmentedModulePresentation.Color(kind));
@@ -58,6 +56,7 @@ namespace Subject42.Combat.OrbitalStation
             OrbitalRewardKind.RingPower => new Icon(OrbitalPresentationConfig.Active.RingDamageIcon, Color.white),
             OrbitalRewardKind.RingSpeed => new Icon(OrbitalPresentationConfig.Active.RingSpeedIcon, Color.white),
             OrbitalRewardKind.NewRing => new Icon(OrbitalPresentationConfig.Active.NewRingIcon, Color.white),
+            OrbitalRewardKind.RigExpansion => new Icon(OrbitalPresentationConfig.Active.NewMountIcon, Color.cyan),
             _ => new Icon(null, Color.white)
         };
 
@@ -66,7 +65,6 @@ namespace Subject42.Combat.OrbitalStation
             if (RunStateManager.Instance?.OrbitalStationState?.UsesTelekineticRig == true &&
                 OrbitalRewardProvider.GetRigPart(reward.RewardKind) is TelekineticPart part)
                 return Resolve(part);
-            if (reward.RewardKind==OrbitalRewardKind.RigExpansion) return new Icon(OrbitalPresentationConfig.Active.NewMountIcon,Color.cyan);
             return Resolve(reward.RewardKind);
         }
     }

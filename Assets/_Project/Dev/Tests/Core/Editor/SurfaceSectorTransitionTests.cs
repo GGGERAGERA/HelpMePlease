@@ -47,6 +47,7 @@ public sealed class SurfaceSectorTransitionTests
     public IEnumerator ProductionDeadlineOpensPhysicalExitBeforeRewardAndRoute()
     {
         PrepareProductionBunker();
+        PlayerPrefs.SetInt("ORBITAL_SLOT_PENDING", 6); // previously won ring
         yield return new EnterPlayMode();
         yield return ExercisePhysicalExit();
     }
@@ -76,6 +77,17 @@ public sealed class SurfaceSectorTransitionTests
         Assert.That(Vector2.Distance(player.transform.position, exit.transform.position), Is.GreaterThan(3f));
         Assert.That(GameplayAreaService.Instance.IsInsidePlayableArea(exit.transform.position, 3f), Is.True);
         var build = run.OrbitalStationState.Telekinetic;
+        var station = Object.FindFirstObjectByType<CharacterSpawner>().Station;
+        var gun = build.Items.Single(item => item.IsWeapon);
+        Assert.That(build.AvailableRadius, Is.EqualTo(3));
+        Assert.That(OrbitalSlotMachine.Pending, Is.EqualTo(OrbitalSlotSymbol.None));
+        Assert.That(station.Interaction.OpenConstructor(), Is.True);
+        station.Rig.AutoRotate = false;
+        Assert.That(station.Rig.TurnWeapon(gun, 3), Is.True);
+        station.Interaction.CloseConstructor();
+        station.Rig.AdvanceRotation(.25f, true, false);
+        var position = gun.Position;
+        int aim = gun.AimSteps;
         bool weapon = run.CurrentSector.RouteNode.RewardProfile == RewardProfile.WeaponLevel;
         var first = build.Grant(weapon ? TelekineticPart.Pistol : TelekineticPart.DMG);
         var second = build.Grant(weapon ? TelekineticPart.Shotgun : TelekineticPart.FR);
@@ -143,9 +155,24 @@ public sealed class SurfaceSectorTransitionTests
         Assert.That(second.Level, Is.EqualTo(2));
         float carriedHealth = health.CurrentHealth;
         int carriedGold = run.GetCurrentGoldReward(RunEndReason.ReturnedToBunker);
+        float angle = station.Rig.Angle;
+        second.ShotRemaining = .37f;
+        string reserve = JsonUtility.ToJson(second);
+        int stockCount = build.Reserve.Count;
         Assert.That(choice.DebugSelectFirstRule(), Is.True);
         yield return CoreTestSupport.Await(() => IsPlayingSector(run, 2));
-        Assert.That(run.OrbitalStationState.Telekinetic.Reserve.Single(item => item.Id == second.Id).Level, Is.EqualTo(2));
+        var restored = Object.FindFirstObjectByType<CharacterSpawner>().Station.Rig;
+        Assert.That(restored.Build.ValidateInventory(), Is.True);
+        Assert.That(restored.Build.AvailableRadius, Is.EqualTo(3), "No repeated expansion on sector load");
+        Assert.That(restored.Build.Reserve.Count, Is.EqualTo(stockCount));
+        Assert.That(JsonUtility.ToJson(restored.Build.Reserve.Single(item => item.Id == second.Id)), Is.EqualTo(reserve));
+        var restoredGun = restored.Build.Items.Single(item => item.IsWeapon);
+        Assert.That(restoredGun.Id, Is.EqualTo(gun.Id));
+        Assert.That(restoredGun.Position, Is.EqualTo(position));
+        Assert.That(restoredGun.AimSteps, Is.EqualTo(aim));
+        Assert.That(restored.AutoRotate, Is.False);
+        Assert.That(Mathf.DeltaAngle(restored.Angle, angle), Is.EqualTo(0).Within(.01f));
+        Assert.That(Mathf.DeltaAngle(restored.Construction.eulerAngles.z, angle), Is.EqualTo(0).Within(.01f));
         var carriedPlayer = Object.FindFirstObjectByType<CharacterSpawner>().SpawnedPlayer;
         Assert.That(carriedPlayer.GetComponent<PlayerHealth>().CurrentHealth, Is.EqualTo(carriedHealth));
         Assert.That(run.GetCurrentGoldReward(RunEndReason.ReturnedToBunker), Is.GreaterThanOrEqualTo(carriedGold));

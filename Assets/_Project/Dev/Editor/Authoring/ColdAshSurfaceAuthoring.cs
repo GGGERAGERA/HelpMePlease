@@ -23,7 +23,7 @@ public static class ColdAshSurfaceAuthoring
         floor.transform.SetParent(root.transform,false);
         var map=floor.GetComponent<Tilemap>();
         var renderer=floor.GetComponent<TilemapRenderer>();
-        renderer.sortingLayerName="Background";renderer.sortingOrder=-110;
+        renderer.sortingLayerName="Background";renderer.sortingOrder=-111;
         var allTiles=AssetDatabase.LoadAllAssetsAtPath(ArtPath+"/ColdAshTiles.asset").OfType<Tile>().ToDictionary(t=>t.sprite.name);
         var tiles=Enumerable.Range(0,4).Select(i=>allTiles[$"Ground 4-{i}"]).ToArray();
         if(tiles.Any(t=>t==null))throw new InvalidOperationException("Approved Cold Ash tiles are missing.");
@@ -77,8 +77,19 @@ public static class ColdAshSurfaceAuthoring
         string materialPath=ArtPath+"/ColdAshLit.mat";
         var material=AssetDatabase.LoadAssetAtPath<Material>(materialPath);
         if(!material)throw new InvalidOperationException("Approved Cold Ash material is missing.");
-        // Keep production darkness and local light response; compensate only this palette for its 0.33 baseline light.
-        // Reuse the approved material without creating or retuning it.
+        // Tile the yard independently of the small randomized ash tiles, below the micro decor.
+        var yard = AssetDatabase.LoadAssetAtPath<Sprite>(ArtPath + "/ColdAshYard.png");
+        if (!yard) throw new InvalidOperationException("Cold Ash yard sprite is missing.");
+        var ground = surface.GetComponentInChildren<Tilemap>();
+        var detail = new GameObject("Yard markings").AddComponent<SpriteRenderer>();
+        detail.transform.SetParent(ground.transform, false);
+        detail.transform.localPosition = (Vector2)ground.localBounds.center;
+        detail.sprite = yard;
+        detail.drawMode = SpriteDrawMode.Tiled;
+        detail.size = ground.localBounds.size;
+        detail.sortingLayerName = "Background";
+        detail.sortingOrder = -110;
+
         foreach(var renderer in surface.GetComponentsInChildren<Renderer>())renderer.sharedMaterial=material;
         PrefabUtility.SaveAsPrefabAssetAndConnect(surface,PrefabPath,InteractionMode.AutomatedAction);
         foreach(var go in old)Object.DestroyImmediate(go);

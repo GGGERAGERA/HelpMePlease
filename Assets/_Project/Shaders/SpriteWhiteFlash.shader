@@ -64,7 +64,6 @@ Shader "Custom/SpriteWhiteFlash"
             fixed4 frag(v2f i) : SV_Target
             {
                 fixed4 tex = tex2D(_MainTex, i.texcoord);
-                // Default 1 retains the authored full flash, including player damage.
                 fixed3 color = lerp(tex.rgb * i.color.rgb, _FlashColor.rgb, _FlashBlend);
                 return fixed4(color, tex.a * _FlashColor.a);
             }

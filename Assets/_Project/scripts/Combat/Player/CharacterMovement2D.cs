@@ -67,6 +67,9 @@ public class CharacterMovement2D : MonoBehaviour, IAnomalyExternalVelocity
 
     [SerializeField] private Transform visualRoot;
     private float visualRootScaleMagnitudeX = 1f;
+    private Quaternion restRotation;
+    private float restHeight;
+    private bool posing;
     private float facingScaleSign = 1f;
     private bool hasFacingDirection;
 
@@ -90,11 +93,12 @@ public class CharacterMovement2D : MonoBehaviour, IAnomalyExternalVelocity
 
     public void SetVisualRoot(Transform value)
     {
+        RestorePose();
         visualRoot = value;
         animator = visualRoot != null
             ? visualRoot.GetComponentInParent<Animator>()
             : GetComponentInChildren<Animator>();
-        CacheVisualRootScale();
+        CacheVisualPose();
         ApplyFacing();
     }
 
@@ -140,7 +144,7 @@ public class CharacterMovement2D : MonoBehaviour, IAnomalyExternalVelocity
     {
         rb = GetComponent<Rigidbody2D>();
         animator = GetComponentInChildren<Animator>();
-        CacheVisualRootScale();
+        CacheVisualPose();
 
         if (rb != null)
         {
@@ -178,6 +182,7 @@ public class CharacterMovement2D : MonoBehaviour, IAnomalyExternalVelocity
         }
 
         UpdateFacing(moveInput.x);
+        UpdateActionPose();
 
         if (animator != null)
             animator.SetFloat("Speed", rb != null
@@ -186,15 +191,50 @@ public class CharacterMovement2D : MonoBehaviour, IAnomalyExternalVelocity
                 : moveInput.magnitude);
     }
 
-    private void CacheVisualRootScale()
+    private void CacheVisualPose()
     {
         if (visualRoot == null)
             return;
 
         float scaleX = visualRoot.localScale.x;
+        restRotation = visualRoot.localRotation;
+        restHeight = visualRoot.localScale.y;
         visualRootScaleMagnitudeX = Mathf.Max(0.0001f, Mathf.Abs(scaleX));
         if (!hasFacingDirection && !Mathf.Approximately(scaleX, 0f))
             facingScaleSign = Mathf.Sign(scaleX);
+    }
+
+    // The feet stay planted. Only the sprite follows the accepted dash or hit,
+    // using the same clock as its displacement (including interruptions).
+    private void UpdateActionPose()
+    {
+        if (visualRoot == null) return;
+        if (isDashing)
+        {
+            float weight = Mathf.SmoothStep(0f, 1f, dashTimeRemaining / (dashDuration * .6f));
+            ApplyPose(-16f * dashDirection.x * weight, 1f - .14f * weight);
+        }
+        else if (hitKnockbackTimeRemaining > 0f)
+        {
+            float weight = hitKnockbackTimeRemaining / hitKnockbackDuration;
+            ApplyPose(-11f * hitKnockbackVelocity.normalized.x * weight, 1f - .18f * weight);
+        }
+        else RestorePose();
+    }
+
+    private void ApplyPose(float angle, float height)
+    {
+        visualRoot.localRotation = restRotation * Quaternion.Euler(0f, 0f, angle);
+        var scale = visualRoot.localScale;
+        scale.y = restHeight * height;
+        visualRoot.localScale = scale;
+        posing = true;
+    }
+
+    private void RestorePose()
+    {
+        if (posing && visualRoot != null) ApplyPose(0f, 1f);
+        posing = false;
     }
 
     private void UpdateFacing(float horizontalInput)
@@ -424,6 +464,7 @@ public class CharacterMovement2D : MonoBehaviour, IAnomalyExternalVelocity
 
     private void OnDisable()
     {
+        RestorePose();
         BulletTimeControlMultiplier = 1f;
         MovementIntent = null;
         moveInput = Vector2.zero;

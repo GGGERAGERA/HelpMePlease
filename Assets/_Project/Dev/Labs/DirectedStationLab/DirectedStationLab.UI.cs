@@ -5,7 +5,10 @@ namespace Subject42.DebugLabs.Telekinetic
 {
     public sealed partial class DirectedStationLab
     {
-        private static readonly string[] PresetNames = { "1  Одна пушка", "2  Линия", "3  Широкая" };
+        private static readonly string[] PresetNames =
+        {
+            "1  Ствол", "2  Линия", "3  Веер", "4  Рикошет", "5  Отбой", "6  Эхо", "7  У ядра", "8  Дуга", "9  LINK"
+        };
         private const string DensityControl = "DirectedStationEnemyCount";
         private static readonly Color PanelColor = new(.03f, .06f, .09f, .94f);
         // Coordinates of the orbit-only controls in the shared 1600×900 constructor.
@@ -16,7 +19,7 @@ namespace Subject42.DebugLabs.Telekinetic
         private GUIStyle titleStyle, labelStyle, buttonStyle, inputStyle, hintStyle;
 
         private float UiScale => Mathf.Min(Screen.width / 960f, Screen.height / 540f);
-        private Rect Panel => new(16f, Screen.height / UiScale - 108f, 682f, 92f);
+        private Rect Panel => new(16f, Screen.height / UiScale - 122f, 692f, 106f);
         private bool PointerOverControls(Vector2 screen) =>
             Panel.Contains(new Vector2(screen.x, Screen.height - screen.y) / UiScale);
 
@@ -42,17 +45,23 @@ namespace Subject42.DebugLabs.Telekinetic
             Rect panel = Panel;
             Fill(panel, PanelColor);
             GUILayout.BeginArea(new Rect(panel.x + 12, panel.y + 6, panel.width - 24, panel.height - 12));
+            GUILayout.BeginHorizontal();
             GUILayout.Label("НАПРАВЛЕННАЯ СТАНЦИЯ", titleStyle);
+            GUILayout.FlexibleSpace();
+            GUILayout.Label("WASD · движение     Мышь · прицел     Огонь автоматический", labelStyle);
+            GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
             for (int index = 0; index < PresetNames.Length; index++)
             {
                 var previous = GUI.backgroundColor;
                 if (preset == index) GUI.backgroundColor = new Color(.36f, .86f, 1f);
-                bool clicked = GUILayout.Button(PresetNames[index], buttonStyle, GUILayout.Width(106), GUILayout.Height(25));
+                bool clicked = GUILayout.Button(PresetNames[index], buttonStyle, GUILayout.ExpandWidth(true), GUILayout.Height(25));
                 GUI.backgroundColor = previous;
                 if (clicked) SelectPreset(index);
             }
-            GUILayout.Space(6);
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(loadoutHint, labelStyle, GUILayout.Width(350));
             GUILayout.Label("Враги", labelStyle, GUILayout.Width(37));
             GUI.SetNextControlName(DensityControl);
             densityText = GUILayout.TextField(densityText, 10, inputStyle, GUILayout.Width(49), GUILayout.Height(25));
@@ -71,7 +80,6 @@ namespace Subject42.DebugLabs.Telekinetic
             if (GUILayout.Button("R  Сброс", buttonStyle, GUILayout.Width(74), GUILayout.Height(25))) ResetFight();
             if (GUILayout.Button("Tab  Сетка", buttonStyle, GUILayout.Width(77), GUILayout.Height(25))) SetEditing(true);
             GUILayout.EndHorizontal();
-            GUILayout.Label("WASD · движение     Мышь · прицел     Огонь автоматический", labelStyle);
             GUILayout.EndArea();
         }
 
@@ -109,10 +117,9 @@ namespace Subject42.DebugLabs.Telekinetic
         private void ReadCombatShortcuts()
         {
             if (densityFocused) return;
-            if (Input.GetKeyDown(KeyCode.Alpha1)) SelectPreset(0);
-            else if (Input.GetKeyDown(KeyCode.Alpha2)) SelectPreset(1);
-            else if (Input.GetKeyDown(KeyCode.Alpha3)) SelectPreset(2);
-            else if (Input.GetKeyDown(KeyCode.R)) ResetFight();
+            for (int i = 0; i < PresetNames.Length; i++)
+                if (Input.GetKeyDown(KeyCode.Alpha1 + i)) { SelectPreset(i); return; }
+            if (Input.GetKeyDown(KeyCode.R)) ResetFight();
         }
 
         private void EnsureStyles()

@@ -52,7 +52,12 @@ They are destroyed with the sector.
 - About 10–20 props per typical view, depending on ORBITAL framing, zoom and position.
 - Local System.Random; no gameplay RNG consumption.
 - Profile scale/rotation variation and horizontal flips.
-- ColdAshLit material, muted tint, Background / -105 (floor -110, micro marks -109).
+- ColdAshLit material, muted tint, Background / -105 (floor -111, yard markings -110, micro marks -109).
   Player, enemies, XP, ORBITAL, events and interactables render above this entire pass.
 
 Use WorldSystemsLab and the F1 tools for manual visual inspection of props, crowds, events and sector transitions.
+
+The production ColdAshSurface prefab has one tiled SpriteRenderer under Ground.
+ColdAshYard.png repeats every 48 world units at 32 pixels per unit. It adds
+weathered concrete, grates, paint and puddles without changing the scatter budget or collisions.
+Keep the sprite mesh set to Full Rect and the filter set to Point when replacing the artwork.

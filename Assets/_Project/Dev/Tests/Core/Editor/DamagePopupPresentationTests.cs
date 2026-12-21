@@ -141,7 +141,7 @@ public sealed class DamagePopupPresentationTests
             PlayerRuntimeReference.CachedPlayer != null &&
             Object.FindFirstObjectByType<OrbitalStationRuntime>() is { IsInitialized: true } &&
             !SceneTransitionOverlay.IsTransitioning);
-        Time.timeScale = 1f;
+        yield return CoreTestSupport.SelectInitialRouteNode();
         var player = PlayerRuntimeReference.CachedPlayer;
         player.GetComponent<CharacterMovement2D>().enabled = false;
         player.GetComponent<PlayerHealth>().DebugInvulnerable = true;
@@ -169,6 +169,18 @@ public sealed class DamagePopupPresentationTests
         var health = enemy.GetComponent<EnemyHealth>();
         yield return null;
         health.SetRuntimeMaxHealth(100f);
+        float previousStep = Time.captureDeltaTime;
+        try
+        {
+            Time.captureFramerate = 60;
+            yield return CheckHits(camera, enemy, health);
+        }
+        finally { Time.captureDeltaTime = previousStep; }
+        Object.Destroy(enemy);
+    }
+
+    private static IEnumerator CheckHits(Camera camera, GameObject enemy, EnemyHealth health)
+    {
         Directory.CreateDirectory(Output);
         float normalHeight = 0f;
         foreach (bool critical in new[] { false, true })
@@ -186,7 +198,7 @@ public sealed class DamagePopupPresentationTests
             string prefix = critical ? "damage-critical" : "damage-normal";
             foreach (var frame in new[] { (age: .05f, name: "early"), (age: .25f, name: "mid"), (age: .5f, name: "fade") })
             {
-                while (Time.time < hitAt + frame.age) yield return null;
+                yield return CoreTestSupport.Await(() => Time.time >= hitAt + frame.age);
                 float height = AssertVisibleDamage(popup, camera, enemy.transform.position);
                 if (frame.name == "early")
                 {
@@ -202,7 +214,13 @@ public sealed class DamagePopupPresentationTests
             yield return CoreTestSupport.Await(() => !popup.gameObject.activeSelf);
             Assert.That(Camera.main, Is.SameAs(camera), "Use the unchanged production gameplay camera for every capture.");
         }
-        Object.Destroy(enemy);
+        // A linked attack produces separate direct and bonus hits in the same frame.
+        health.TakeDamage(8f, enemy.transform.position);
+        health.TakeDamage(4f, enemy.transform.position);
+        var pair = Object.FindObjectsByType<DamagePopup>(FindObjectsSortMode.None)
+            .Where(p => p.GetComponent<TextMeshPro>().text is "8" or "4").ToArray();
+        Assert.That(pair.Length, Is.EqualTo(2));
+        Assert.That(Mathf.Abs(pair[0].transform.position.x - pair[1].transform.position.x), Is.GreaterThan(.5f));
     }
 
     private static float AssertVisibleDamage(DamagePopup popup, Camera camera, Vector3 enemyPosition)

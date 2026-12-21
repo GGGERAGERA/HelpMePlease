@@ -22,7 +22,7 @@ MonoBehaviour:
   orbitalPath: 2
   combatType: 0
   portrait: {fileID: -4156162664150254173, guid: a5b1c7aa692913c49b908b8a80a34de6, type: 3}
-  gameplayIcon: {fileID: -88798909193950894, guid: 817f412d0b24bd44891842e87f70bd6f, type: 3}
+  gameplayIcon: {fileID: -1190413957669400606, guid: 8933b1a6a383df5418697065cc734d8b, type: 3}
   productionPrefab: {fileID: 8899567883607463258, guid: 50fd004411bc2bc40bb6a21478296cc8, type: 3}
   maxHealth: 150
   moveSpeed: 5

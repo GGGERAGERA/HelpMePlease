@@ -175,7 +175,6 @@ namespace Subject42.Combat.OrbitalStation
         public int LastProcessedPlayerLevel = 1;
         public int RingOfferMissCount;
         public bool UsesCustomPaths;
-        public int PendingCasinoRingId;
         // Ring order is the authoritative creation queue; a missing path is a reservation.
         public bool IsPending(OrbitalRingState ring) => UsesCustomPaths && (ring.CustomPath == null || ring.CustomPath.Length == 0);
         public int PendingRingCount
@@ -505,31 +504,6 @@ namespace Subject42.Combat.OrbitalStation
 
         public bool UpgradeLinkMatrix() => TryUpgradeLinkMatrix(out _);
 
-        public bool TryMarkPendingCasinoRing(int stableRingId, out string error)
-        {
-            if (!CanCommit(out error)) return false;
-            OrbitalRingState ring = FindRing(stableRingId);
-            if (ring == null)
-                return Rule(false, $"ring {stableRingId} is missing", out error);
-            PendingCasinoRingId = stableRingId;
-            Revision++;
-            error = null;
-            return true;
-        }
-
-        public bool TryClearPendingCasinoRing(out string error)
-        {
-            if (!CanCommit(out error)) return false;
-            if (PendingCasinoRingId == 0)
-            {
-                error = null;
-                return true;
-            }
-            PendingCasinoRingId = 0;
-            Revision++;
-            error = null;
-            return true;
-        }
 
         public bool MarkPlayerLevelProcessed(int playerLevel)
         {

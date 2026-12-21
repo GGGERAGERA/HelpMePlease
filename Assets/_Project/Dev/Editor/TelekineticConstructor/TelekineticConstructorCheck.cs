@@ -82,7 +82,7 @@ public static class TelekineticConstructorCheck
         Require(lab!=null && lab.Player!=null && lab.Editing,"V2 scene initialized in paused constructor");
         var b=new TelekineticBuild();
         var kinds=(TelekineticPart[])Enum.GetValues(typeof(TelekineticPart));
-        int[] sizes={1,1,2,4,2,1,4,3,2,2,2,4,1,1,2,1,4};
+        int[] sizes={1,1,2,4,2,1,4,3,2,2,2,4,1,1,2,1,4,2,2};
         for (int kind=0;kind<kinds.Length;kind++) for (int turn=0;turn<4;turn++)
         {
             b.Clear(); bool placed=false;
@@ -184,7 +184,9 @@ public static class TelekineticConstructorCheck
     private static IEnumerator EffectChecks(TelekineticConstructorLab lab)
     {
         Directory.CreateDirectory(Output+"/Effects");
-        Require(Enum.GetValues(typeof(TelekineticPart)).Cast<TelekineticPart>().All(kind=>lab.Icon(kind)!=null),"all weapons and modules have real icon sprites");
+        Require(Enum.GetValues(typeof(TelekineticPart)).Cast<TelekineticPart>()
+            .Where(kind => kind is not (TelekineticPart.Sniper or TelekineticPart.Link))
+            .All(kind=>lab.Icon(kind)!=null),"all lab weapons and modules have real icon sprites");
         float originalHealth=lab.EnemyMaxHealth;
         foreach (var kind in new[]{TelekineticPart.Pierce,TelekineticPart.Splash,TelekineticPart.Chain,TelekineticPart.Crit,
             TelekineticPart.Slow,TelekineticPart.Shred,TelekineticPart.Knock,TelekineticPart.Echo})

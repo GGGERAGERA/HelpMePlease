@@ -8,6 +8,7 @@ namespace Subject42.Combat.Telekinetic
     public sealed partial class TelekineticRig
     {
         internal const int ChainMaxJumps = 3;
+        private const float MaxKnockback = 5f, MinSlowFactor = .1f;
         private const float ChainTravelSeconds = .15f;
         private const float ChainFadeSeconds = .14f;
         private const float ChainArcHeight = 1.1f;
@@ -17,18 +18,35 @@ namespace Subject42.Combat.Telekinetic
         private sealed class ImpactCharge
         {
             internal float SplashDamage,ChainDamage,SplashRadius,ChainRadius,Slow=1,SlowSeconds;
-            internal bool SplashSpent, ChainSpent;
-            internal readonly HashSet<EnemyHealth> SlowedTargets=new();
-            internal ImpactCharge Copy() => new() { SplashDamage=SplashDamage,ChainDamage=ChainDamage,SplashRadius=SplashRadius,ChainRadius=ChainRadius,Slow=Slow,SlowSeconds=SlowSeconds };
-            internal bool HasImpact => SplashDamage>0 || ChainDamage>0 || Slow<1;
+            internal bool SplashSpent, ChainSpent, IsRepeat;
+            internal TelekineticItem Source;
+            internal List<(TelekineticItem Module, float Fraction)> Links;
+            // Shotgun pellets share first-hit effects. ECHO gets a fresh volley.
+            internal HashSet<EnemyHealth> HitTargets;
+            internal ImpactCharge Copy(float damageFraction = 1f, bool repeat = false) => new()
+            {
+                SplashDamage = SplashDamage * damageFraction, ChainDamage = ChainDamage * damageFraction,
+                SplashRadius = SplashRadius, ChainRadius = ChainRadius, Slow = Slow, SlowSeconds = SlowSeconds,
+                Source = Source, Links = Links, IsRepeat = IsRepeat || repeat
+            };
+            internal bool HasImpact => SplashDamage > 0 || ChainDamage > 0 || Slow < 1 || Links != null;
         }
         private sealed class CapturedAttack
         {
             internal TelekineticItem Item;
             internal OrbitalWeaponSettings Profile;
             internal float Damage, AttacksPerSecond;
-            internal int Ricochets,Volleys,Echoes;
+            internal Vector2 KnockOrigin;
+            internal int Ricochets, Volleys;
+            internal List<float> EchoFractions;
+            internal int Echoes => EchoFractions?.Count ?? 0;
             internal ImpactCharge Impact;
+
+            internal CapturedAttack Repeat(float fraction) => new()
+            {
+                Item = Item, Profile = Profile, Damage = Damage * fraction, AttacksPerSecond = AttacksPerSecond,
+                Ricochets = Ricochets, Volleys = 1, KnockOrigin = KnockOrigin, Impact = Impact.Copy(fraction, repeat: true)
+            };
         }
         private sealed class DelayedEcho
         {
@@ -36,14 +54,20 @@ namespace Subject42.Combat.Telekinetic
             internal Vector2 Point, Direction;
             internal float Due;
         }
-        private sealed class SlowState { internal EnemyAnomalyEffects Effects; internal GameObject Marker; internal float Until,Multiplier; }
+        private sealed class SlowState
+        {
+            internal EnemyAnomalyEffects Effects;
+            // Each hit lasts the same two combat seconds. A new stronger hit supersedes
+            // weaker ones; a later weaker hit must wait for the stronger one to expire.
+            internal readonly List<(float Factor, float Until)> Hits = new();
+            internal float Multiplier => Hits[0].Factor;
+        }
         private readonly Dictionary<long,ImpactCharge> projectileCharges=new();
         private readonly Dictionary<EnemyHealth,SlowState> slowed=new();
         private readonly List<EnemyHealth> expiredSlows=new();
         private readonly List<DelayedEcho> echoes=new();
         private readonly List<GameObject> effectVisuals=new();
         private ImpactCharge emittingImpact;
-        private EnemyHealth lastBodyTarget;
         public int SplashBursts { get; private set; }
         public int ChainJumps { get; private set; }
         public int EchoShots { get; private set; }
@@ -57,22 +81,18 @@ namespace Subject42.Combat.Telekinetic
 
         private void BindEffectCallbacks()
         {
-            combat.Hit+=RememberBodyTarget;
+            EnemyHealth.Despawned += ForgetTarget;
             combat.ProjectileSpawned+=CaptureProjectile;
             combat.ProjectileContact+=ProjectileContact;
             combat.ProjectileEnded+=ProjectileEnded;
         }
-        private void RememberBodyTarget(EnemyHealth target,float damage) => lastBodyTarget=target;
         private void CaptureProjectile(long id,int weapon,Vector2 direction)
         { if (emittingImpact!=null && emittingImpact.HasImpact) projectileCharges.Add(id,emittingImpact); }
         private void ProjectileEnded(long id,bool cancelled) => projectileCharges.Remove(id);
-        private void ProjectileContact(long id,float damage,bool killed,bool shield)
+        private void ProjectileContact(long id, EnemyHealth target, float damage, bool killed, bool shield)
         {
-            // The shared adapter raises Hit immediately before its sequence-tagged body contact.
-            // Shield contacts raise no Hit; rejected damage must never use a stale target.
-            if (Suppressed || shield || damage<=0 || !projectileCharges.TryGetValue(id,out var charge) || lastBodyTarget==null) return;
-            var target=lastBodyTarget;
-            ApplyImpact(charge,target,target.transform.position,killed);
+            if (shield || damage <= 0 || !projectileCharges.TryGetValue(id, out var charge)) return;
+            ApplyImpact(charge, target, target.transform.position, killed, damage);
         }
         private CapturedAttack CaptureAttack(TelekineticItem item) => DescribeAttack(item, ActiveModifiers(item));
 
@@ -83,59 +103,146 @@ namespace Subject42.Combat.Telekinetic
             var profile=new OrbitalWeaponSettings
             {
                 Kind=s.Kind,Category=s.Category,WeaponVisual=s.WeaponVisual,ProjectileVisual=s.ProjectileVisual,
-                Presentation=s.Presentation,ProjectileVisualScale=s.ProjectileVisualScale,ProjectileTrailSeconds=s.ProjectileTrailSeconds,
+                Presentation=s.Presentation,ShotSound=s.ShotSound,ProjectileVisualScale=s.ProjectileVisualScale,ProjectileTrailSeconds=s.ProjectileTrailSeconds,
                 Damage=s.Damage,FireInterval=s.FireInterval,Range=s.Range,ProjectileSpeed=s.ProjectileSpeed,ProjectileRadius=s.ProjectileRadius,
                 BurstShots=s.BurstShots,BurstInterval=s.BurstInterval,Pellets=s.Pellets,SpreadDegrees=s.SpreadDegrees,
                 BodyPierces=s.BodyPierces+Mathf.RoundToInt(Modules.PierceBodies*modifiers.PierceStrength),
                 BypassShields=s.BypassShields || modifiers.BypassShields,
-                Knockback=Mathf.Min(5f,s.Knockback+modifiers.Knockback),Color=s.Color,ContactRadius=s.ContactRadius,
+                Knockback=Mathf.Lerp(s.Knockback, MaxKnockback, modifiers.Knockback / MaxKnockback),Color=s.Color,
+                ContactRadius=s.ContactRadius*station.State.ContactSizeMultiplier,
                 ContactHitInterval=s.ContactHitInterval,SpinDegreesPerSecond=s.SpinDegreesPerSecond
             };
             float damage = BaseDamage(item) * modifiers.DamageMultiplier * modifiers.CritMultiplier;
             return new CapturedAttack
             {
                 Item=item,Profile=profile,Damage=damage,AttacksPerSecond=modifiers.RateMultiplier/BaseAttackInterval(item),
-                Ricochets=modifiers.Ricochets,Volleys=1+modifiers.ExtraAttacks,Echoes=modifiers.Echoes,
-                Impact=new ImpactCharge { SplashDamage=damage*modifiers.SplashFraction,
+                Ricochets=modifiers.Ricochets,Volleys=1+modifiers.ExtraAttacks,EchoFractions=modifiers.EchoFractions,
+                Impact=new ImpactCharge { Source=item, Links=modifiers.Links, SplashDamage=damage*modifiers.SplashFraction,
                     ChainDamage=damage*modifiers.ChainFraction,
                     SplashRadius=Modules.SplashRadius,ChainRadius=Modules.ChainRadius,
-                    Slow=Mathf.Max(.1f,1-modifiers.SlowReduction),SlowSeconds=Modules.SlowSeconds }
+                    Slow=Mathf.Max(MinSlowFactor,1-modifiers.SlowReduction),SlowSeconds=Modules.SlowSeconds }
             };
         }
-        private bool GatherContactTargets(Vector2 point)
+
+        private struct DiskContact
         {
-            contactTargets.Clear(); overlaps.Clear();
-            Physics2D.OverlapCircle(point,Saw.ContactRadius*station.State.ContactSizeMultiplier,ContactFilter2D.noFilter,overlaps);
-            foreach (var hit in overlaps)
-            {
-                var target=hit.GetComponentInParent<EnemyHealth>();
-                if (target!=null && !target.IsDead && target.isActiveAndEnabled && target.gameObject.scene==gameObject.scene) contactTargets.Add(target);
-            }
-            return contactTargets.Count>0;
+            public EnemyDirectionalShield Shield;
+            public Vector2? Plate;
+            public Collider2D Body;
+            public Vector2 BodyEntry;
         }
-        private bool EmitCaptured(CapturedAttack attack,int volleys,Vector2 point,Vector2 direction,bool contactsReady=false)
+        private (Vector2 Origin, float Angle)? previousDiskPose;
+        private readonly List<(int Blade, EnemyHealth Target, float Until)> diskCooldowns = new();
+        private readonly List<RaycastHit2D> diskSweep = new();
+        private readonly List<Collider2D> diskOverlaps = new();
+        private readonly Dictionary<EnemyHealth, DiskContact> diskContacts = new();
+
+        private bool SweepDisk(TelekineticItem blade, Vector2 center)
+        {
+            float radius = Saw.ContactRadius * station.State.ContactSizeMultiplier;
+            diskContacts.Clear();
+            if (previousDiskPose is { } previous)
+            {
+                // Approximate turns in small arcs. A long chord would cut through the protected
+                // gap near the player and miss enemies at the tip of an extended arm.
+                Vector2 origin = Construction.position;
+                Vector2 arm = center - origin;
+                float turn = Mathf.DeltaAngle(previous.Angle, Angle);
+                int steps = Mathf.Max(1, Mathf.CeilToInt(Mathf.Abs(turn) / 10f));
+                Vector2 from = previous.Origin + (Vector2)(Quaternion.Euler(0, 0, -turn) * arm);
+                for (int step = 1; step <= steps; step++)
+                {
+                    float t = (float)step / steps;
+                    Vector2 to = step == steps ? center : Vector2.Lerp(previous.Origin, origin, t)
+                        + (Vector2)(Quaternion.Euler(0, 0, turn * (t - 1f)) * arm);
+                    if (to == from) continue;
+                    Vector2 delta = to - from;
+                    Physics2D.CircleCast(from, radius, delta.normalized, ContactFilter2D.noFilter, diskSweep, delta.magnitude);
+                    foreach (var hit in diskSweep) CollectContact(hit.collider, hit.centroid);
+                    from = to;
+                }
+            }
+            OverlapDisk(center, radius);
+            foreach (var hit in diskCooldowns)
+                if (hit.Blade == blade.Id) diskContacts.Remove(hit.Target);
+            return diskContacts.Count > 0;
+        }
+
+        private void OverlapDisk(Vector2 center, float radius)
+        {
+            Physics2D.OverlapCircle(center, radius, ContactFilter2D.noFilter, diskOverlaps);
+            foreach (var hit in diskOverlaps) CollectContact(hit, center);
+        }
+
+        private void CollectContact(Collider2D collider, Vector2 center)
+        {
+            var enemy = collider.GetComponentInParent<EnemyHealth>();
+            if (enemy == null || enemy.IsDead || !enemy.isActiveAndEnabled || enemy.gameObject.scene != gameObject.scene) return;
+            if (!diskContacts.TryGetValue(enemy, out var contact))
+                enemy.TryGetComponent(out contact.Shield);
+            if (contact.Shield != null && collider == contact.Shield.ShieldCollider)
+            {
+                // A plate reached *after* entering from behind must not intercept that hit.
+                if (contact.Body != null || !contact.Shield.Covers(center - contact.Shield.Center)) return;
+                contact.Plate ??= center;
+            }
+            else if (contact.Body == null)
+            {
+                contact.Body = collider;
+                contact.BodyEntry = center;
+            }
+            diskContacts[enemy] = contact;
+        }
+
+        private bool StrikeDisk(CapturedAttack attack, int volleys, ref Vector2 point, bool swept)
+        {
+            var profile = attack.Profile;
+            if (!swept)
+            {
+                // ECHO repeats only the captured disk, never a new swing from the live mount.
+                diskContacts.Clear();
+                OverlapDisk(point, profile.ContactRadius);
+            }
+            bool struck = false, damaged = false;
+            var impact = attack.Impact.Copy();
+            foreach (var (target, contact) in diskContacts)
+            {
+                if (target == null || target.IsDead) continue;
+                Vector2 entry = contact.Plate ?? contact.BodyEntry;
+                bool blocked = !profile.BypassShields && contact.Shield != null &&
+                    contact.Shield.BlockDiskContact(entry, profile.ContactRadius + .001f);
+                if (!blocked && contact.Body == null) continue;
+                // One echo per attack, located where the blade actually made contact.
+                if (!struck) point = blocked ? entry : contact.BodyEntry;
+                struck = true;
+                if (swept) diskCooldowns.Add((attack.Item.Id, target, CombatSeconds + 1f / attack.AttacksPerSecond));
+                if (blocked) continue;
+
+                var center = contact.BodyEntry;
+                Vector2 normal = ((Vector2)contact.Body.bounds.center - center).normalized;
+                float before = target.CurrentHealth;
+                for (int shot = 0; shot < volleys && !target.IsDead; shot++)
+                    combat.ApplyBodyDamage(target, attack.Damage, center);
+                if (target.CurrentHealth >= before) continue;
+                damaged = true;
+                FlashBladeEdge(center, normal, profile);
+                ApplyImpact(impact, target, target.transform.position, target.IsDead, attack.Damage);
+                if (profile.Knockback > 0 && !target.IsDead && target.TryGetComponent<EnemyMovement>(out var movement))
+                    movement.ApplyKnockback(((Vector2)contact.Body.bounds.center - attack.KnockOrigin).normalized, profile.Knockback);
+            }
+            if (damaged && CombatSeconds >= nextContactAudio)
+            {
+                if (AudioService.Instance != null) AudioService.Instance.PlayAt(profile.ShotSound, point);
+                else audioSource.PlayOneShot(SawClip, .16f);
+                nextContactAudio = CombatSeconds + .08f;
+            }
+            return struck;
+        }
+
+        private bool EmitCaptured(CapturedAttack attack,int volleys,ref Vector2 point,Vector2 direction,bool contactsReady=false)
         {
             var item=attack.Item; var profile=attack.Profile;
-            if (item.Kind==TelekineticPart.Saw)
-            {
-                if (!contactsReady && !GatherContactTargets(point)) return false;
-                var impact=attack.Impact.Copy();
-                foreach (var target in contactTargets)
-                {
-                    if (target==null || target.IsDead) continue;
-                    if (!profile.BypassShields && target.TryGetComponent<EnemyDirectionalShield>(out var shield) && shield.BlockDiskContact(point,Saw.ContactRadius*station.State.ContactSizeMultiplier)) continue;
-                    float before=target.CurrentHealth;
-                    for (int shot=0;shot<volleys && !target.IsDead;shot++)
-                    {
-                        if (profile.BypassShields) target.TakeDamage(attack.Damage,point); else combat.ApplyDamage(target,attack.Damage,point);
-                    }
-                    if (target.CurrentHealth<before) ApplyImpact(impact,target,point,target.IsDead);
-                    if (target.CurrentHealth<before && profile.Knockback>0 && !target.IsDead && target.TryGetComponent<EnemyMovement>(out var movement))
-                        movement.ApplyKnockback(((Vector2)target.transform.position-point).normalized,profile.Knockback);
-                }
-                if (Time.time>=nextContactAudio) { audioSource.PlayOneShot(SawClip,.16f); nextContactAudio=Time.time+.08f; }
-                return true; // A blocked contact still spends the normal saw interval.
-            }
+            if (item.Kind == TelekineticPart.Saw) return StrikeDisk(attack, volleys, ref point, contactsReady);
             for (int shot=0;shot<volleys;shot++)
             {
                 var volley=new Subject42.Combat.OrbitalStation.ProductionOrbitalCombatAdapter.ProjectileVolley(++volleyId);
@@ -149,13 +256,20 @@ namespace Subject42.Combat.Telekinetic
                 }
                 emittingImpact=null;
             }
-            if (ShotClip!=null) audioSource.PlayOneShot(ShotClip,.08f);
+            // Play once per attack, including ECHO at its recorded world point.
+            // The older standalone constructor lab has no scene audio service.
+            if (AudioService.Instance != null) AudioService.Instance.PlayAt(profile.ShotSound, point);
+            else if (ShotClip != null) audioSource.PlayOneShot(ShotClip, .08f);
             return true;
         }
-        private void ApplyImpact(ImpactCharge charge,EnemyHealth target,Vector2 point,bool killed)
+        private void ApplyImpact(ImpactCharge charge, EnemyHealth target, Vector2 point, bool killed, float damage)
         {
             if (Suppressed) return;
-            if (charge.Slow<1 && !killed && charge.SlowedTargets.Add(target)) ApplySlow(target,charge.Slow,charge.SlowSeconds);
+            if (!killed && (charge.Slow < 1 || charge.Links != null) && (charge.HitTargets ??= new()).Add(target))
+            {
+                if (charge.Links != null) ResolveLinks(charge, target, damage);
+                if (charge.Slow < 1 && !target.IsDead) ApplySlow(target, charge.Slow, charge.SlowSeconds);
+            }
             if (charge.SplashDamage>0 && !charge.SplashSpent)
             {
                 charge.SplashSpent = true;
@@ -169,6 +283,86 @@ namespace Subject42.Combat.Telekinetic
                 charge.ChainSpent = true;
                 StartCoroutine(ApplyChain(charge, target.transform.position));
             }
+        }
+
+        private readonly struct LinkMark
+        {
+            public readonly TelekineticItem Module, First;
+            public readonly EnemyHealth Target;
+            public readonly float Bonus, Until;
+            public LinkMark(TelekineticItem module, TelekineticItem first, EnemyHealth target, float bonus, float until)
+            {
+                Module = module;
+                First = first;
+                Target = target;
+                Bonus = bonus;
+                Until = until;
+            }
+        }
+        private readonly List<LinkMark> linkMarks = new();
+        public int ActiveLinkMarks => linkMarks.Count;
+
+        // Membership is captured on firing and checked again on contact. A projectile in flight
+        // cannot acquire a new LINK through a later placement or use a disconnected one.
+        private bool StillLinked(TelekineticItem module, TelekineticItem weapon) =>
+            Build.IsInstalled(module) && Build.IsInstalled(weapon) &&
+            TelekineticBuild.Adjacent(module, weapon) && LinkedWeapons(module) >= 2;
+
+        private void PruneDisconnectedLinks()
+        {
+            for (int i = linkMarks.Count - 1; i >= 0; i--)
+            {
+                var mark = linkMarks[i];
+                if (!StillLinked(mark.Module, mark.First)) linkMarks.RemoveAt(i);
+            }
+        }
+
+        private void ResolveLinks(ImpactCharge charge, EnemyHealth target, float directDamage)
+        {
+            float bonus = 0;
+            foreach (var (module, fraction) in charge.Links)
+            {
+                if (!StillLinked(module, charge.Source)) continue;
+                bool found = false;
+                for (int i = linkMarks.Count - 1; i >= 0; i--)
+                {
+                    var mark = linkMarks[i];
+                    if (mark.Target != target || mark.Module != module) continue;
+                    found = true;
+                    if (mark.First != charge.Source)
+                    {
+                        bonus = Mathf.Max(bonus, mark.Bonus);
+                        linkMarks.RemoveAt(i);
+                    }
+                    break;
+                }
+                if (!found && !charge.IsRepeat)
+                    linkMarks.Add(new LinkMark(module, charge.Source, target, directDamage * fraction,
+                        CombatSeconds + TelekineticModuleTuning.LinkSeconds));
+            }
+            if (bonus <= 0) return;
+
+            // The triggering hit has already passed the shield. The bonus has no projectile,
+            // no secondary charge and cannot count as a direct CHAIN kill.
+            Vector2 point = (Vector2)target.transform.position + Vector2.up * .7f;
+            combat.ApplyBodyDamage(target, bonus, point);
+            var tint = PartColor(TelekineticPart.Link);
+            station.FlashLink(point - Vector2.right * .48f, point + Vector2.right * .48f, tint, .18f, widthScale: 2);
+            station.FlashLink(point - Vector2.up * .28f, point + Vector2.up * .28f, Color.white, .12f);
+        }
+
+        private void ForgetTarget(EnemyHealth target)
+        {
+            for (int i = linkMarks.Count - 1; i >= 0; i--)
+                if (linkMarks[i].Target == target) linkMarks.RemoveAt(i);
+            for (int i = diskCooldowns.Count - 1; i >= 0; i--)
+                if (diskCooldowns[i].Target == target) diskCooldowns.RemoveAt(i);
+            ClearSlow(target);
+        }
+
+        private void ClearSlow(EnemyHealth target)
+        {
+            if (slowed.Remove(target, out var state) && state.Effects != null) state.Effects.ExitZone(this);
         }
 
         private IEnumerator ApplyChain(ImpactCharge charge, Vector2 point)
@@ -236,37 +430,52 @@ namespace Subject42.Combat.Telekinetic
         }
 
         private bool ChainArcActive(LineRenderer line) => line != null && line.gameObject.activeSelf && !Suppressed;
-        private void ApplySlow(EnemyHealth target,float multiplier,float seconds)
+        private void ApplySlow(EnemyHealth target, float multiplier, float seconds)
         {
-            if (!target.TryGetComponent<EnemyMovement>(out var movement)) return;
-            if (!slowed.TryGetValue(target,out var state))
+            if (!target.TryGetComponent<EnemyMovement>(out _)) return;
+            if (!slowed.TryGetValue(target, out var state))
             {
-                var marker=new GameObject("Telekinetic slow status"); marker.transform.SetParent(target.transform,false); marker.transform.localPosition=Vector3.up*.7f;
-                var sprite=marker.AddComponent<SpriteRenderer>(); ApplyIcon(sprite,TelekineticPart.Slow);
-                sprite.sortingLayerName="Player"; sprite.sortingOrder=60;
-                marker.transform.localScale=Vector3.one*.3f;
-                state=new SlowState { Effects=EnemyAnomalyEffects.GetOrCreate(target),Marker=marker,Multiplier=1 }; slowed.Add(target,state);
+                state = new SlowState { Effects = EnemyAnomalyEffects.GetOrCreate(target) };
+                slowed.Add(target, state);
             }
-            state.Multiplier=Mathf.Min(state.Multiplier,multiplier); state.Until=CombatSeconds+seconds;
-            state.Effects.EnterZone(this,state.Multiplier,new Color(.65f,.85f,1));
+            var hits = state.Hits;
+            while (hits.Count > 0 && hits[^1].Factor >= multiplier) hits.RemoveAt(hits.Count - 1);
+            hits.Add((multiplier, CombatSeconds + seconds));
+            if (hits.Count == 1) SetSlowSpeed(state);
         }
+
+        private void SetSlowSpeed(SlowState state) =>
+            state.Effects.EnterZone(this, state.Multiplier, new Color(.65f, .85f, 1));
         private void TickEffectTimers()
         {
+            for (int i = linkMarks.Count - 1; i >= 0; i--)
+            {
+                var mark = linkMarks[i];
+                if (mark.Until <= CombatSeconds || mark.Target == null || mark.Target.IsDead) linkMarks.RemoveAt(i);
+            }
             for (int i=echoes.Count-1;i>=0;i--)
             {
                 var echo=echoes[i]; if (echo.Due>CombatSeconds) continue;
                 echoes.RemoveAt(i);
-                if (EmitCaptured(echo.Attack,1,echo.Point,echo.Direction)) { EchoShots++; echo.Attack.Item.Shots++; ShotsFired++; }
+                if (EmitCaptured(echo.Attack,1,ref echo.Point,echo.Direction)) { EchoShots++; echo.Attack.Item.Shots++; ShotsFired++; }
             }
             expiredSlows.Clear();
             foreach (var pair in slowed)
             {
-                if (pair.Key!=null && !pair.Key.IsDead && pair.Value.Until>CombatSeconds) continue;
-                if (pair.Value.Effects!=null) pair.Value.Effects.ExitZone(this);
-                if (pair.Value.Marker!=null) Destroy(pair.Value.Marker);
+                var hits = pair.Value.Hits;
+                if (pair.Key != null && !pair.Key.IsDead)
+                {
+                    if (hits[0].Until > CombatSeconds) continue;
+                    do { hits.RemoveAt(0); } while (hits.Count > 0 && hits[0].Until <= CombatSeconds);
+                    if (hits.Count > 0)
+                    {
+                        SetSlowSpeed(pair.Value);
+                        continue;
+                    }
+                }
                 expiredSlows.Add(pair.Key);
             }
-            foreach (var target in expiredSlows) slowed.Remove(target);
+            foreach (var target in expiredSlows) ClearSlow(target);
             effectVisuals.RemoveAll(go=>go==null);
         }
         private LineRenderer EffectLine(Color color, float width = .035f, bool worldSorted = false)
@@ -305,9 +514,9 @@ namespace Subject42.Combat.Telekinetic
         }
         private void ClearEffectState()
         {
-            echoes.Clear(); projectileCharges.Clear(); emittingImpact=null; lastBodyTarget=null;
+            echoes.Clear(); linkMarks.Clear(); projectileCharges.Clear(); emittingImpact=null;
             foreach (var state in slowed.Values)
-            { if (state.Effects!=null) state.Effects.ExitZone(this); if (state.Marker!=null) Destroy(state.Marker); }
+                if (state.Effects != null) state.Effects.ExitZone(this);
             slowed.Clear();
             foreach (var visual in effectVisuals) if (visual!=null) { visual.SetActive(false); Destroy(visual); }
             effectVisuals.Clear(); SplashBursts=ChainJumps=EchoShots=0;

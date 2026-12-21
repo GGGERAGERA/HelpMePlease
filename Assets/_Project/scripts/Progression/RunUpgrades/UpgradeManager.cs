@@ -238,47 +238,24 @@ public sealed partial class UpgradeManager : MonoBehaviour
         granted = null;
         if (state == null || !state.Validate(out _)) return false;
         var candidate = JsonUtility.FromJson<OrbitalRunState>(JsonUtility.ToJson(state));
-        // JsonUtility materializes an empty inline object for a null rig.
-        // Preserve the uninitialized rig so scene setup imports the awarded weapon.
+        // JsonUtility materializes inline objects even for an uninitialized rig.
         if (!state.UsesTelekineticRig) candidate.Telekinetic = null;
-        if (!TryApplyCasinoBonus(candidate, bonus) || !candidate.Validate(out _)) return false;
-        if (bonus == OrbitalSlotSymbol.Ring && candidate.UsesCustomPaths &&
-            !candidate.TryMarkPendingCasinoRing(candidate.Rings[candidate.Rings.Count - 1].StableRingId, out _))
-            return false;
+        candidate.EnableTelekineticRig();
+        var build = candidate.Telekinetic;
+        if (bonus == OrbitalSlotSymbol.Expansion)
+        {
+            if (!build.Expand()) return false;
+        }
+        else
+        {
+            if (OrbitalSlotMachine.Part(bonus) is not TelekineticPart part) return false;
+            build.Grant(part);
+            if (bonus == OrbitalSlotSymbol.FireRatePair) build.Grant(part);
+        }
+        candidate.Revision++;
+        if (!candidate.Validate(out _)) return false;
         granted = candidate;
         return true;
-    }
-
-    private static bool TryApplyCasinoBonus(OrbitalRunState state, OrbitalSlotSymbol bonus)
-    {
-        if (bonus == OrbitalSlotSymbol.Ring)
-            return state.TryAddRing(out _, out _);
-        if (bonus is not (OrbitalSlotSymbol.Gun or OrbitalSlotSymbol.Arc or OrbitalSlotSymbol.Link or
-            OrbitalSlotSymbol.Saw or OrbitalSlotSymbol.Shotgun or OrbitalSlotSymbol.Sniper)) return false;
-        OrbitalModuleKind kind = OrbitalSlotMachine.ModuleKind(bonus);
-        int required = bonus == OrbitalSlotSymbol.Link ? 2 : 1;
-        var mounts = new List<(int ring, int mount)>();
-        foreach (var ring in state.Rings)
-            for (int i = 0; i < ring.MountCount && mounts.Count < required; i++)
-                if (state.CanInstallModule(kind, ring.StableRingId, i, out _))
-                    mounts.Add((ring.StableRingId, i));
-        foreach (var ring in state.Rings)
-        {
-            while (mounts.Count < required)
-            {
-                if (!state.CanAddMount(ring.StableRingId, out _) &&
-                    !state.TryIncreaseCapacity(ring.StableRingId, out _)) break;
-                int index = ring.MountCount;
-                if (!state.TryAddMount(ring.StableRingId, out _)) break;
-                if (state.CanInstallModule(kind, ring.StableRingId, index, out _))
-                    mounts.Add((ring.StableRingId, index));
-            }
-        }
-        if (mounts.Count != required) return false;
-        return required == 2
-            ? state.TryInstallLinkPair(mounts[0].ring, mounts[0].mount,
-                mounts[1].ring, mounts[1].mount, out _, out _, out _)
-            : state.TryInstallModule(kind, mounts[0].ring, mounts[0].mount, out _, out _);
     }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD

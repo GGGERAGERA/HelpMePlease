@@ -80,6 +80,7 @@ public sealed class CombatAudioFeedbackTests
 
     private static IEnumerator VerifyPlayerDeath()
     {
+        yield return CoreTestSupport.SelectInitialRouteNode();
         var health = PlayerRuntimeReference.CachedPlayer.GetComponent<PlayerHealth>();
         var service = AudioService.Instance;
         var catalog = (AudioCatalog)new SerializedObject(service).FindProperty("catalog").objectReferenceValue;
@@ -93,6 +94,9 @@ public sealed class CombatAudioFeedbackTests
             .Select(index => bindings.GetArrayElementAtIndex(index).objectReferenceValue as SpriteRenderer).ToArray();
         Assert.That(boundRenderers, Is.Not.Empty);
         Assert.That(boundRenderers.All(renderer => renderer != null), Is.True);
+        var body = feedback.GetComponent<CharacterMovement2D>().VisualRoot.GetComponentInChildren<SpriteRenderer>();
+        Assert.That(body.enabled && body.gameObject.activeInHierarchy, Is.True);
+        CollectionAssert.Contains(boundRenderers, body, "Death feedback must cover the visible character.");
         BunkerDebugTools.SetGameView1600();
         const string output = "Artifacts/GeneratedQA/RemainingCleanup";
         string characterName = Object.FindFirstObjectByType<CharacterSpawner>().SpawnedCharacterData.name;

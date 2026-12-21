@@ -37,15 +37,6 @@ namespace Subject42.Combat.OrbitalStation
             Station.GetModuleMetaDamageMultiplier(Kind) *
             Station.GetModuleDamageMultiplier(StableModuleId);
 
-        public static float GetBaseDamage(OrbitalModuleKind kind) => kind switch
-        {
-            OrbitalModuleKind.Pistol => OrbitalPistolModule.BaseDamage,
-            OrbitalModuleKind.Saw => OrbitalSawModule.BaseDamage,
-            OrbitalModuleKind.Sniper => 32f,
-            OrbitalModuleKind.Shotgun => 3.5f,
-            _ => 0f
-        };
-
         protected OrbitalModuleRuntime(OrbitalStationRuntime station,
             int stableModuleId, Color color, GameObject visualPrefab = null, OrbitalModuleKind? presentationKind = null)
         {

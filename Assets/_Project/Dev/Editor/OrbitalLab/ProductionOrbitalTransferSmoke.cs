@@ -93,23 +93,7 @@ public static class ProductionOrbitalTransferSmoke
             File.Delete(Output + "/validate.request");
             try
             {
-                const string hintPath = "Assets/_Project/prefabs/Onboarding/OrbitalControls.prefab";
-                var hints = PrefabUtility.LoadPrefabContents(hintPath);
-                var shiftHint = hints.GetComponentsInChildren<OnboardingHint>(true).Single(h => h.name == "OrbitalShift");
-                var label = shiftHint.GetComponentInChildren<TextMeshPro>(true);
-                if (label == null) label = new GameObject("Station control instruction", typeof(RectTransform), typeof(TextMeshPro)).GetComponent<TextMeshPro>();
-                label.transform.SetParent(shiftHint.transform, false);
-                label.text = "ПКМ — СТАНЦИЯ К КУРСОРУ\nSHIFT — ЗАМЕДЛЕНИЕ";
-                label.font = TMP_Settings.defaultFontAsset;
-                label.fontSize = 4f; label.enableAutoSizing = true; label.fontSizeMin = 2f; label.fontSizeMax = 4f;
-                label.alignment = TextAlignmentOptions.Center;
-                label.rectTransform.sizeDelta = new Vector2(3.5f, .8f);
-                label.GetComponent<MeshRenderer>().sortingLayerID = shiftHint.GetComponent<SpriteRenderer>().sortingLayerID;
-                label.GetComponent<MeshRenderer>().sortingOrder = shiftHint.GetComponent<SpriteRenderer>().sortingOrder;
-                var serializedHint = new SerializedObject(shiftHint);
-                serializedHint.FindProperty("label").objectReferenceValue = label;
-                serializedHint.ApplyModifiedPropertiesWithoutUndo();
-                PrefabUtility.SaveAsPrefabAsset(hints, hintPath); PrefabUtility.UnloadPrefabContents(hints);
+                new ControlOnboardingTests().ProductionHintsAndStationHaveAuthoredDependencies();
                 var tests = new OrbitalProductionTransferTests();
                 tests.RetiredModuleIdsCannotBeInstalled(); tests.RetiredModulesMigrateWithoutResettingValidProgress();
                 tests.CategoryStatePersistsBeforeWeaponAcquisition(); tests.ShootingTargetUpgradeRejectsContactWeapon();

@@ -80,7 +80,7 @@ namespace Subject42.Combat.OrbitalStation
         private static void ResetLabInterceptor() => LabInterceptor = null;
 #endif
         public event Action<long,int,Vector2> ProjectileSpawned;
-        public event Action<long,float,bool,bool> ProjectileContact;
+        public event Action<long, EnemyHealth, float, bool, bool> ProjectileContact;
         public event Action<long,bool> ProjectileEnded;
         private long projectileSequence;
         public void SpawnRigDirectionalProjectile(Vector2 origin,Vector2 direction,OrbitalWeaponSettings settings,
@@ -315,7 +315,7 @@ namespace Subject42.Combat.OrbitalStation
 
         public EnemyHealth FindNearest(Vector2 origin, float range) => FindNearest(origin, range, default);
 
-        internal EnemyHealth FindNearest(Vector2 origin, float range, Scene scene)
+        internal EnemyHealth FindNearest(Vector2 origin, float range, Scene scene, HashSet<EnemyHealth> excluded = null)
         {
             EnemyHealth best = null;
             float bestDistance = range * range;
@@ -324,10 +324,10 @@ namespace Subject42.Combat.OrbitalStation
             while (enemies.MoveNext())
             {
                 EnemyHealth enemy = enemies.Current;
-                if (!IsValid(enemy) || sameSceneOnly && enemy.gameObject.scene != scene)
+                if (!IsValid(enemy) || sameSceneOnly && enemy.gameObject.scene != scene || excluded?.Contains(enemy) == true)
                     continue;
                 float distance = ((Vector2)enemy.transform.position - origin).sqrMagnitude;
-                if (distance >= bestDistance)
+                if (distance >= bestDistance || excluded != null && distance < .0001f)
                     continue;
                 bestDistance = distance;
                 best = enemy;
@@ -358,6 +358,11 @@ namespace Subject42.Combat.OrbitalStation
                 ((Vector2)b.transform.position - nearestOrigin).sqrMagnitude);
 
         public bool ApplyDamage(EnemyHealth enemy, float damage, Vector2 hitPoint) => ResolveDamage(enemy, damage, hitPoint, false);
+
+        // The direct hit (including its LINK bonus) already passed the physical shield check.
+        // A second ray to the enemy pivot could intersect a different surface.
+        internal bool ApplyBodyDamage(EnemyHealth enemy, float damage, Vector2 point) =>
+            ResolveDamage(enemy, damage, point, true);
 
         private bool ResolveDamage(EnemyHealth enemy, float damage, Vector2 hitPoint, bool bodyHit)
         {
@@ -540,7 +545,7 @@ namespace Subject42.Combat.OrbitalStation
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                     if (projectile.LabSequence != 0) LabProjectileContact?.Invoke(projectile.LabSequence, 0f, false, true);
 #endif
-                    if (projectile.Sequence!=0) ProjectileContact?.Invoke(projectile.Sequence,0,false,true);
+                    if (projectile.Sequence != 0) ProjectileContact?.Invoke(projectile.Sequence, enemy, 0f, false, true);
                     projectile.Volley?.Shields.Add(enemy);
                     Release(projectile); return; // Includes the hit that breaks the shield.
                 }
@@ -549,48 +554,44 @@ namespace Subject42.Combat.OrbitalStation
                 // A body contact commits to the ordinary damage/pierce/RIC pipeline, even if damage is rejected.
                 projectile.MissReturnPending = false;
                 projectile.MissReturnRange = 0f;
-                float healthBefore = enemy.CurrentHealth;
-                bool aliveBefore = !enemy.IsDead;
 #endif
-                float rigBefore=enemy.CurrentHealth; bool rigAlive=!enemy.IsDead;
-                ResolveDamage(enemy, projectile.Damage, point, true);
-                if (projectile.Sequence!=0) ProjectileContact?.Invoke(projectile.Sequence,Mathf.Max(0,rigBefore-enemy.CurrentHealth),rigAlive && enemy.IsDead,false);
+                float healthBefore = enemy.CurrentHealth;
+                ApplyBodyDamage(enemy, projectile.Damage, point);
+                float damage = Mathf.Max(0f, healthBefore - enemy.CurrentHealth);
+                bool killed = enemy.IsDead;
+                if (projectile.Sequence != 0)
+                    ProjectileContact?.Invoke(projectile.Sequence, enemy, damage, killed, false);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                 if (projectile.LabSequence != 0)
-                    LabProjectileContact?.Invoke(projectile.LabSequence, Mathf.Clamp(healthBefore - enemy.CurrentHealth, 0f, Mathf.Max(0f, healthBefore)), aliveBefore && enemy.IsDead, false);
+                    LabProjectileContact?.Invoke(projectile.LabSequence, Mathf.Min(damage, healthBefore), killed, false);
 #endif
                 ProjectileImpact?.Invoke(point, projectile.Direction, projectile.Color);
                 if (projectile.ChargedLinePresentation) ChargedLineVisualImpact?.Invoke(point, projectile.Direction);
                 else ProjectileVisualImpact?.Invoke(point, projectile.Direction, projectile.Color, projectile.Kind);
                 LabBodyImpact?.Invoke(point, projectile.Direction, projectile.BodiesRemaining > 1);
-                if (projectile.Knockback > 0f && !enemy.IsDead && enemy.TryGetComponent<EnemyChaseMovement>(out var movement) &&
+                if (projectile.Knockback > 0f && !enemy.IsDead && enemy.TryGetComponent<EnemyMovement>(out var movement) &&
                     (projectile.Volley == null || projectile.Volley.Pushed.Add(enemy)))
                     movement.ApplyKnockback(projectile.Direction, Mathf.Clamp(projectile.Knockback, 0f, 5f));
-                --projectile.BodiesRemaining;
+                // Finish the straight PIERCE segment before choosing any RIC target.
+                if (--projectile.BodiesRemaining > 0) continue;
                 if (projectile.RicochetsRemaining > 0)
                 {
-                    EnemyHealth nextTarget = null;
-                    float nearest = float.PositiveInfinity;
-                    foreach (var candidate in FindNearestMany(point, 5f, int.MaxValue))
-                    {
-                        if (projectile.HitBodies.Contains(candidate) || candidate.gameObject.scene != root.gameObject.scene) continue;
-                        float sqr = ((Vector2)candidate.transform.position - point).sqrMagnitude;
-                        if (sqr >= nearest || sqr < .0001f) continue;
-                        nearest = sqr; nextTarget = candidate;
-                    }
+                    var nextTarget = FindNearest(point, 5f, root.gameObject.scene, projectile.HitBodies);
                     if (nextTarget != null)
                     {
                         projectile.RicochetsRemaining--;
-                        projectile.BodiesRemaining = Mathf.Max(1, projectile.BodiesRemaining);
-                        projectile.Direction = ((Vector2)nextTarget.transform.position - point).normalized;
+                        projectile.BodiesRemaining = 1;
+                        Vector2 toTarget = (Vector2)nextTarget.transform.position - point;
+                        projectile.Direction = toTarget.normalized;
                         projectile.Position = point + projectile.Direction * .03f;
-                        projectile.RemainingRange = Mathf.Max(projectile.RemainingRange - hit.distance, Mathf.Sqrt(nearest) + .5f);
+                        projectile.RemainingRange = Mathf.Max(projectile.RemainingRange - hit.distance, toTarget.magnitude + .5f);
                         projectile.GameObject.transform.position = projectile.Position;
                         projectile.GameObject.transform.right = projectile.Direction;
                         return; // Recast the new direction next frame; never reuse the old sweep hits.
                     }
                 }
-                if (projectile.BodiesRemaining <= 0) { Release(projectile); return; }
+                Release(projectile);
+                return;
             }
             projectile.Position = from + projectile.Direction * distance;
             projectile.GameObject.transform.position = projectile.Position;

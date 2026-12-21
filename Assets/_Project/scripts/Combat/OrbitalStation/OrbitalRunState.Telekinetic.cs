@@ -31,11 +31,8 @@ namespace Subject42.Combat.OrbitalStation
             // Import a previous in-memory run once. Preserve the old data as a rollback source.
             foreach (var gun in Modules.Concat(SegmentedWeapons))
             {
-                var part = gun.ModuleType switch {
-                    OrbitalModuleKind.Shotgun => TelekineticPart.Shotgun,
-                    OrbitalModuleKind.Saw => TelekineticPart.Saw,
-                    OrbitalModuleKind.Sniper => TelekineticPart.Sniper,
-                    _ => TelekineticPart.Pistol };
+                // Old support nodes remain in the source data. They are not weapons.
+                if (OrbitalRewardProvider.GetRigPart(gun.ModuleType) is not TelekineticPart part) continue;
                 var item = Telekinetic.Grant(part);
                 item.Level = 1 + gun.DamageLevel;
                 // Keep initial / already installed weapons usable; surplus stays in reserve.

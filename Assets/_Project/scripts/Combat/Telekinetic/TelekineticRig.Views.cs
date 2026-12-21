@@ -6,32 +6,48 @@ namespace Subject42.Combat.Telekinetic { public sealed partial class Telekinetic
         // Local bands inside the rig; authored gun groups retain their own internal ordering.
         private const int ChassisOrder=0, ModuleOrder=1, WeaponOrder=3;
         private readonly Dictionary<int,ParticleSystem[]> shotParticles=new();
-        private readonly Dictionary<int,float> shotEffectEnds=new();
-        private void PrepareWeaponEffects(int id,Subject42.Combat.OrbitalStation.OrbitalModuleView view)
+        private void PrepareWeaponEffects(TelekineticItem item,Subject42.Combat.OrbitalStation.OrbitalModuleView view)
         {
+            if (item.Kind == TelekineticPart.Saw) return;
             var particles=view.Particles.Where(p=>p!=null).SelectMany(p=>p.GetComponentsInChildren<ParticleSystem>(true)).Distinct().ToArray();
-            shotParticles[id]=particles;
+            shotParticles[item.Id]=particles;
+            // Both the core and its glow use the artist's six-frame sheet. Play one
+            // synchronized burst per barrel, without moving the Relay contact bounds.
+            var (width, length, lifetime) = item.Kind switch
+            {
+                TelekineticPart.Shotgun => (.46f, 1.4f, .15f),
+                TelekineticPart.Sniper => (.7f, 2.6f, .12f),
+                _ => (.8f, 1.05f, .105f)
+            };
+            var profile = Settings(item);
+            Color tint = Color.Lerp(profile.Presentation?.Color ?? profile.Color, Color.white, .28f);
             foreach (var particle in particles)
             {
                 particle.Stop(false,ParticleSystemStopBehavior.StopEmittingAndClear);
                 var main=particle.main; main.loop=false; main.playOnAwake=false;
+                main.startLifetime = lifetime;
+                main.startSizeX = width;
+                main.startSizeY = length;
+                main.startColor = tint;
+                var emission = particle.emission;
+                emission.rateOverTime = 0f;
+                emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 1) });
             }
         }
+        private void FlashBladeEdge(Vector2 center, Vector2 normal, OrbitalWeaponSettings profile)
+        {
+            // Throw two short sparks along the spinning teeth, using the station's line pool.
+            if (normal == Vector2.zero) normal = Vector2.up;
+            var edge = center + normal * profile.ContactRadius;
+            var tangent = Vector2.Perpendicular(normal) * Mathf.Sign(profile.SpinDegreesPerSecond);
+            station.FlashLink(edge, edge + tangent * .42f + normal * .14f, Color.Lerp(profile.Color, Color.white, .45f), .12f);
+            station.FlashLink(edge, edge + tangent * .17f + normal * .24f, Color.white, .08f, widthScale: 1.4f);
+        }
+
         private void TriggerWeaponEffects(TelekineticItem item)
         {
             if (!shotParticles.TryGetValue(item.Id,out var particles)) return;
             foreach (var particle in particles) { particle.Stop(false,ParticleSystemStopBehavior.StopEmittingAndClear); particle.Play(false); }
-            // Same short shot feedback windows as the existing production OrbitalModuleVisual.
-            shotEffectEnds[item.Id]=Time.time+(item.Kind==TelekineticPart.Shotgun?.22f:.12f);
-        }
-        private void TickWeaponEffects()
-        {
-            foreach (int id in shotEffectEnds.Where(p=>Time.time>=p.Value).Select(p=>p.Key).ToArray())
-            {
-                if (shotParticles.TryGetValue(id,out var particles))
-                    foreach (var particle in particles) particle.Stop(false,ParticleSystemStopBehavior.StopEmittingAndClear);
-                shotEffectEnds.Remove(id);
-            }
         }
         private static void SetVisualGroup(Transform root,int layer,int order)
         {
@@ -57,13 +73,16 @@ namespace Subject42.Combat.Telekinetic { public sealed partial class Telekinetic
             SetVisualGroup(Construction,layer,floor-1);
             SetVisualGroup(Construction.Cast<Transform>().First(t=>t.name=="Telekinetic chassis / visual only"),layer,ChassisOrder);
         }
-        private void SyncViews()
+        private void SyncViews(bool pruneLinks = true)
         {
+            // Rebuilding or relocating a blade isn't a swing through the intervening enemies.
+            previousDiskPose = null;
+            if (pruneLinks) PruneDisconnectedLinks();
             ConfigureRigSorting();
             int visualLayer=Construction.GetComponent<SortingGroup>().sortingLayerID;
             var ids=new HashSet<int>(Build.Items.Select(c=>c.Id));
             foreach (var id in views.Keys.Where(id=>!ids.Contains(id)).ToArray())
-            { views[id].SetActive(false); Destroy(views[id]); views.Remove(id); weaponBodies.Remove(id); shotParticles.Remove(id); shotEffectEnds.Remove(id); }
+            { views[id].SetActive(false); Destroy(views[id]); views.Remove(id); weaponBodies.Remove(id); shotParticles.Remove(id); }
             presentationRadius=CellSpacing*.65f;
             foreach (var c in Build.Items)
             {
@@ -76,7 +95,7 @@ namespace Subject42.Combat.Telekinetic { public sealed partial class Telekinetic
                         var template=c.Kind==TelekineticPart.Pistol?PistolVisual:c.Kind==TelekineticPart.Shotgun?ShotgunVisual:c.Kind==TelekineticPart.Sniper?SniperVisual:SawVisual;
                         var art=Instantiate(template,go.transform); art.transform.localPosition=Vector3.zero; art.transform.localRotation=Quaternion.identity;
                         var authoredBody=art.GetComponent<Subject42.Combat.OrbitalStation.OrbitalModuleView>();
-                        PrepareWeaponEffects(c.Id,authoredBody); art.SetActive(true);
+                        PrepareWeaponEffects(c,authoredBody); art.SetActive(true);
                         weaponBodies[c.Id]=authoredBody.Body.GetComponentsInChildren<SpriteRenderer>(true);
                     }
                     else

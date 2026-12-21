@@ -395,19 +395,10 @@ public sealed class RunStateManager : MonoBehaviour
             return;
         }
         OrbitalStationState = candidate;
-        // The bonus now belongs to this run, including an unfinished custom
-        // ring. Ending during drawing must not replay the pre-run win.
+        // Consume once, only after the run owns a validated grid and reserve.
         OrbitalSlotMachine.ClearPending();
     }
 
-    public void CompletePendingOrbitalSlotBonus()
-    {
-        var state = OrbitalStationState;
-        if (state == null || state.PendingCasinoRingId == 0) return;
-        var ring = state.FindRing(state.PendingCasinoRingId);
-        if (ring == null || state.IsPending(ring)) return;
-        state.TryClearPendingCasinoRing(out _);
-    }
 
     public void SavePlayerState(GameObject player)
     {

@@ -1,8 +1,12 @@
-using Subject42.Combat.OrbitalStation;
+using Subject42.Combat.Telekinetic;
 using UnityEngine;
 
-// Values 1..6 are persisted; keep them stable.
-public enum OrbitalSlotSymbol { None = 0, Gun = 1, Arc = 4, Link = 5, Ring = 6, Gold = 7, Skull = 8, Saw = 9, Shotgun = 10, Sniper = 11 }
+// Persisted IDs 4, 5 and 6 also redeem existing ARC, LinkNode pair and ring wins.
+public enum OrbitalSlotSymbol
+{
+    None = 0, Gun = 1, Ricochet = 4, FireRatePair = 5, Expansion = 6,
+    Gold = 7, Skull = 8, Saw = 9, Shotgun = 10, Sniper = 11
+}
 
 public static class OrbitalSlotMachine
 {
@@ -45,10 +49,7 @@ public static class OrbitalSlotMachine
             int credit = 0;
             if (a == b && b == c)
             {
-                if (a is OrbitalSlotSymbol.Gun or OrbitalSlotSymbol.Arc or OrbitalSlotSymbol.Link or OrbitalSlotSymbol.Ring or OrbitalSlotSymbol.Saw or OrbitalSlotSymbol.Shotgun or OrbitalSlotSymbol.Sniper)
-                {
-                    pending = a;
-                }
+                if (Part(a).HasValue || a == OrbitalSlotSymbol.Expansion) pending = a;
                 else if (a == OrbitalSlotSymbol.Gold) credit = 250;
             }
             else if (a == b || a == c || b == c) credit = Stake;
@@ -67,7 +68,12 @@ public static class OrbitalSlotMachine
         finally { resolving = false; }
     }
 
-    private static readonly OrbitalSlotSymbol[] symbols = { OrbitalSlotSymbol.Gun, OrbitalSlotSymbol.Arc, OrbitalSlotSymbol.Link, OrbitalSlotSymbol.Ring, OrbitalSlotSymbol.Gold, OrbitalSlotSymbol.Skull, OrbitalSlotSymbol.Shotgun, OrbitalSlotSymbol.Sniper };
+    private static readonly OrbitalSlotSymbol[] symbols =
+    {
+        OrbitalSlotSymbol.Gun, OrbitalSlotSymbol.Ricochet, OrbitalSlotSymbol.FireRatePair,
+        OrbitalSlotSymbol.Expansion, OrbitalSlotSymbol.Gold, OrbitalSlotSymbol.Skull,
+        OrbitalSlotSymbol.Shotgun, OrbitalSlotSymbol.Sniper
+    };
     public static OrbitalSlotSymbol Roll() => symbols[Random.Range(0, symbols.Length)];
     public static System.Collections.Generic.IReadOnlyList<OrbitalSlotSymbol> Symbols => symbols;
     public static OrbitalSlotSymbol Neighbour(OrbitalSlotSymbol symbol, int offset)
@@ -83,27 +89,27 @@ public static class OrbitalSlotMachine
     }
 
 
-    public static OrbitalModuleKind ModuleKind(OrbitalSlotSymbol symbol) => symbol switch
+    internal static TelekineticPart? Part(OrbitalSlotSymbol symbol) => symbol switch
     {
-        OrbitalSlotSymbol.Gun => OrbitalModuleKind.Pistol,
-        OrbitalSlotSymbol.Saw => OrbitalModuleKind.Saw,
-        OrbitalSlotSymbol.Shotgun => OrbitalModuleKind.Shotgun,
-        OrbitalSlotSymbol.Sniper => OrbitalModuleKind.Sniper,
-        OrbitalSlotSymbol.Arc => OrbitalModuleKind.ArcEmitter,
-        OrbitalSlotSymbol.Link => OrbitalModuleKind.LinkNode,
-        _ => throw new System.ArgumentOutOfRangeException(nameof(symbol))
+        OrbitalSlotSymbol.Gun => TelekineticPart.Pistol,
+        OrbitalSlotSymbol.Saw => TelekineticPart.Saw,
+        OrbitalSlotSymbol.Shotgun => TelekineticPart.Shotgun,
+        OrbitalSlotSymbol.Sniper => TelekineticPart.Sniper,
+        OrbitalSlotSymbol.Ricochet => TelekineticPart.RIC,
+        OrbitalSlotSymbol.FireRatePair => TelekineticPart.FR,
+        _ => null
     };
 
     public static string Label(OrbitalSlotSymbol symbol) => symbol switch
     {
         OrbitalSlotSymbol.Saw => LocalizationService.Instance.Get("bunker.module_name.saw"),
-        OrbitalSlotSymbol.Link => LocalizationService.Instance.Get("bunker.slot_link"),
-        OrbitalSlotSymbol.Ring => LocalizationService.Instance.Get("bunker.slot_new_ring"),
+        OrbitalSlotSymbol.FireRatePair => "FR ×2",
+        OrbitalSlotSymbol.Ricochet => "RIC",
+        OrbitalSlotSymbol.Expansion => LocalizationService.Instance.Get("bunker.slot_expansion"),
         OrbitalSlotSymbol.None => LocalizationService.Instance.Get("bunker.slot_symbol.None"),
         OrbitalSlotSymbol.Gun => LocalizationService.Instance.Get("bunker.slot_symbol.Gun"),
         OrbitalSlotSymbol.Shotgun => LocalizationService.Instance.Get("bunker.module_name.shotgun"),
         OrbitalSlotSymbol.Sniper => LocalizationService.Instance.Get("bunker.module_name.sniper"),
-        OrbitalSlotSymbol.Arc => LocalizationService.Instance.Get("bunker.slot_symbol.Arc"),
         OrbitalSlotSymbol.Gold => LocalizationService.Instance.Get("bunker.slot_symbol.Gold"),
         OrbitalSlotSymbol.Skull => LocalizationService.Instance.Get("bunker.slot_symbol.Skull"),
         _ => symbol.ToString().ToUpperInvariant()

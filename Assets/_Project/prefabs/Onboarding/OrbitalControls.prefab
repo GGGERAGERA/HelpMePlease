@@ -170,6 +170,7 @@ GameObject:
   - component: {fileID: 396424970490970913}
   - component: {fileID: 4657828890864382004}
   - component: {fileID: 3895718573940338191}
+  - component: {fileID: 8727634219823354114}
   m_Layer: 0
   m_Name: Station control instruction
   m_TagString: Untagged
@@ -265,7 +266,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "Q / E \u2014 \u041F\u041E\u0412\u041E\u0420\u041E\u0422 \u0417\u0410 \u042D\u041D\u0415\u0420\u0413\u0418\u042E\n\u041F\u041A\u041C \u2014 \u0426\u0415\u041D\u0422\u0420 \u041A \u041A\u0423\u0420\u0421\u041E\u0420\u0423\nSHIFT \u2014 \u0417\u0410\u041C\u0415\u0414\u041B\u0415\u041D\u0418\u0415"
+  m_text: ""
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c804072f2f9246739b6050598e4bbf0d, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: c804072f2f9246739b6050598e4bbf0d, type: 2}
@@ -340,3 +341,16 @@ MonoBehaviour:
   m_hasFontAssetChanged: 0
   m_renderer: {fileID: 4657828890864382004}
   m_maskType: 0
+--- !u!114 &8727634219823354114
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1340692689964777666}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8b100000000000000000000000000004, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::LocalizedText
+  localizationKey: onboarding.orbitalControls

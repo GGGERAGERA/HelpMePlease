@@ -26,8 +26,29 @@ namespace Subject42.Combat.OrbitalStation
             OrbitalRewardKind.RigChain=>TelekineticPart.Chain, OrbitalRewardKind.RigCrit=>TelekineticPart.Crit,
             OrbitalRewardKind.RigSlow=>TelekineticPart.Slow, OrbitalRewardKind.RigShred=>TelekineticPart.Shred,
             OrbitalRewardKind.RigKnock=>TelekineticPart.Knock, OrbitalRewardKind.RigEcho=>TelekineticPart.Echo,
+            OrbitalRewardKind.RigLink=>TelekineticPart.Link,
             _=>null
         };
+
+        private static bool IsUsefulRigReward(OrbitalRewardKind kind, TelekineticBuild build)
+        {
+            // Earned parts and explicit test grants remain valid even when not offered.
+            if (kind is OrbitalRewardKind.RigCrit or OrbitalRewardKind.ExtraShotLink or
+                OrbitalRewardKind.RigShred or OrbitalRewardKind.RigEnergy) return false;
+            if (kind is OrbitalRewardKind.ContactDamage or OrbitalRewardKind.ContactSize) return HasSaw(build);
+            if (GetRigPart(kind) is not TelekineticPart part || TelekineticRig.WeaponKind(part)) return true;
+
+            // Placement is free during the reward pause. Count owned weapons, including
+            // duplicate types in reserve, independently of the current grid geometry.
+            int needed = part == TelekineticPart.Link ? 2 : 1;
+            foreach (var item in build.Items.Concat(build.Reserve))
+                if (TelekineticRig.Affects(part, item) && --needed == 0) return true;
+            return false;
+        }
+
+        private static bool HasSaw(TelekineticBuild build) =>
+            build.Items.Concat(build.Reserve).Any(item => item.Kind == TelekineticPart.Saw);
+
         private static bool RigSupported(OrbitalRewardKind kind) => GetRigPart(kind).HasValue || kind is
             OrbitalRewardKind.RigExpansion or OrbitalRewardKind.MaxHealth or OrbitalRewardKind.MoveSpeed or
             OrbitalRewardKind.ContactDamage or OrbitalRewardKind.ContactSize;
@@ -83,7 +104,7 @@ namespace Subject42.Combat.OrbitalStation
 
             reward.CardType = RigRewardCardType.Upgrade;
             if ((reward.RewardKind is OrbitalRewardKind.ContactDamage or OrbitalRewardKind.ContactSize) &&
-                !build.Items.Concat(build.Reserve).Any(item => item.Kind == TelekineticPart.Saw))
+                !HasSaw(build))
                 reward.CardDetail = localization.Get("reward.rig.card.noContactWeapon");
         }
 
@@ -100,10 +121,11 @@ namespace Subject42.Combat.OrbitalStation
                 TelekineticPart.Energy => string.Format(text, 1f + tuning.EnergyBonus),
                 TelekineticPart.Pierce => string.Format(text, tuning.PierceBodies),
                 TelekineticPart.Splash => string.Format(text, tuning.SplashDamageFraction * 100f),
-                TelekineticPart.Chain => string.Format(text, TelekineticRig.ChainMaxJumps),
+                TelekineticPart.Chain => string.Format(text, TelekineticRig.ChainMaxJumps, tuning.ChainDamageFraction * 100f),
                 TelekineticPart.Crit => string.Format(text, tuning.CritMultiplier),
-                TelekineticPart.Slow => string.Format(text, tuning.SlowSeconds),
-                TelekineticPart.Echo => string.Format(text, tuning.EchoDelay),
+                TelekineticPart.Slow => string.Format(text, tuning.SlowSeconds, (1f - tuning.SlowMultiplier) * 100f),
+                TelekineticPart.Echo => string.Format(text, tuning.EchoDelay, TelekineticModuleTuning.EchoFraction(1) * 100f),
+                TelekineticPart.Link => string.Format(text, TelekineticModuleTuning.LinkSeconds, TelekineticModuleTuning.LinkFraction(1) * 100f),
                 _ => text
             };
         }

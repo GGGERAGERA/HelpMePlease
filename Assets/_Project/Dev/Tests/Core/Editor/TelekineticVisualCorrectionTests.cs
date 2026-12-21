@@ -17,6 +17,7 @@ using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using Object=UnityEngine.Object;
+using Part = Subject42.Combat.Telekinetic.TelekineticPart;
 
 // Bounded visual fixture. It runs in the existing user Editor and captures its real Game View.
 // No scene/prefab saving, no player builds, no changes to the persistent profile.
@@ -119,6 +120,1165 @@ public sealed class TelekineticVisualCorrectionTests
         yield return new EnterPlayMode();
         yield return CaptureProduction();
     }
+
+    [UnityTest, Timeout(75000)]
+    public IEnumerator DirectedLabWeaponPresetsFireAndReset()
+    {
+        EditorSceneManager.OpenScene(DirectedStationLab.ScenePath);
+        yield return new EnterPlayMode();
+        yield return CheckDirectedPresets();
+    }
+
+    private static IEnumerator CheckDirectedPresets()
+    {
+        var lab = Object.FindFirstObjectByType<DirectedStationLab>();
+        var station = Object.FindFirstObjectByType<OrbitalStationRuntime>();
+        Assert.That(AudioService.Instance, Is.Not.Null);
+        foreach (int index in new[] { 3, 4, 5, 6, 7, 8, 0 })
+        {
+            typeof(DirectedStationLab).GetMethod("SelectPreset", Hidden).Invoke(lab, new object[] { index });
+            var rig = station.Rig;
+            var build = rig.Build;
+            Assert.That(build.ValidateInventory(), Is.True);
+            if (index == 8)
+            {
+                Assert.That(rig.LinkedWeapons(build.Items.Single(m => m.Kind == TelekineticPart.Link)), Is.EqualTo(2));
+                var target = (EnemyHealth)typeof(DirectedStationLab).GetMethod("SpawnEnemy", Hidden).Invoke(lab,
+                    new object[] { new Vector2(6.5f, -.4f) });
+                var tick = typeof(DirectedStationLab).GetMethod("TickRig", Hidden);
+                tick.Invoke(lab, new object[] { .17f, Vector2.right * 10 });
+                Assert.That(target.CurrentHealth, Is.EqualTo(24));
+                Assert.That(rig.ActiveLinkMarks, Is.EqualTo(1));
+                tick.Invoke(lab, new object[] { .23f, Vector2.right * 10 });
+                Assert.That(target.CurrentHealth, Is.EqualTo(12), "Two GUNs and LINK I");
+                Assert.That(rig.ActiveLinkMarks, Is.Zero);
+                yield return Capture("directed-9");
+                continue;
+            }
+            var gun = build.Items.Single(item => item.IsWeapon);
+            Assert.That(build.Neighbours(gun).Count(), Is.EqualTo(index == 0 ? 0 : 2));
+            Assert.That(rig.EchoShots, Is.Zero);
+            Debug.Log($"[Preset {index + 1}] {gun.Kind} " + Ui(rig, "CompactEffect", gun));
+            if (gun.Kind == TelekineticPart.Saw)
+            {
+                yield return Frames(2);
+                Assert.That(gun.Shots, Is.Zero, "A blade in empty space has not struck anything");
+                Assert.That(gun.Center.magnitude, index == 6 ? Is.LessThan(2f) : Is.GreaterThan(3f));
+                var disk = rig.Construction.Find(TelekineticBuild.Label(gun.Kind) + " #" + gun.Id);
+                typeof(DirectedStationLab).GetMethod("SpawnEnemy", Hidden).Invoke(lab,
+                    new object[] { (Vector2)disk.position - Vector2.up * .4f });
+            }
+            yield return CoreTestSupport.Await(() => gun.Shots > 0);
+            yield return Capture("directed-" + (index + 1));
+            if (gun.Kind == TelekineticPart.Sniper)
+                yield return CoreTestSupport.Await(() => rig.EchoShots > 0);
+        }
+    }
+
+    [UnityTest, Timeout(75000)]
+    public IEnumerator BunkerIdleCycleAndVikaFacing()
+    {
+        OpenStartScreen();
+        yield return new EnterPlayMode();
+        yield return SelectVika();
+        yield return CheckBunkerAnimation();
+    }
+
+    private static void OpenStartScreen()
+    {
+        PlayerPrefs.BeginSandbox(false);
+        PlayerPrefs.SetInt(BunkerIntroController.ViewedPreferenceKey, 1);
+        PlayerPrefs.SetInt(TutorialController.CompletionKey, 1);
+        EditorSceneManager.OpenScene("Assets/_Project/Scenes/MainBuild/StartScreen.unity");
+    }
+
+    private static IEnumerator SelectVika()
+    {
+        Object.FindFirstObjectByType<StartScreenController>().Begin();
+        yield return CoreTestSupport.Await(() => Object.FindFirstObjectByType<BunkerPlayerLoadoutController>() is { IsReady: true }
+            && !SceneTransitionOverlay.IsTransitioning);
+        RunSelectionManager.Instance.SelectCharacter(AssetDatabase.LoadAssetAtPath<CharacterData>(
+            "Assets/_Project/Data/Characters/03_Vika.asset"));
+        yield return null;
+    }
+
+    private static IEnumerator CheckBunkerAnimation()
+    {
+        var npc = SceneManager.GetActiveScene().GetRootGameObjects().Single(go => go.name == "Drunkard1");
+        var animator = npc.GetComponentInChildren<Animator>();
+        var sleep = animator.transform.Find("p_fx_Z").GetComponent<ParticleSystem>();
+        var sprite = animator.transform.Find("Drunkard1").GetComponent<SpriteRenderer>();
+        var player = PlayerRuntimeReference.CachedPlayer;
+        var movement = player.GetComponent<CharacterMovement2D>();
+        player.GetComponent<Rigidbody2D>().position = npc.transform.position + Vector3.right * 3f;
+        Physics2D.SyncTransforms();
+        movement.MovementIntent = () => Vector2.right;
+        yield return Frames(4);
+        Assert.That(movement.VisualRoot.localScale.x, Is.LessThan(0));
+        movement.MovementIntent = () => Vector2.left;
+        yield return Frames(6);
+        Assert.That(movement.VisualRoot.localScale.x, Is.GreaterThan(0));
+        Assert.That(movement.VisualRoot.gameObject.activeInHierarchy, Is.True);
+        movement.MovementIntent = () => Vector2.zero;
+        foreach (var state in new[] { "animDrunk1", "animFall1", "animSleep1", "animWake1", "animIlde1" })
+        {
+            yield return CoreTestSupport.Await(() => animator.GetCurrentAnimatorStateInfo(0).IsName(state)
+                && animator.GetCurrentAnimatorStateInfo(0).normalizedTime >= (state == "animSleep1" ? 1.5f : .38f));
+            Assert.That(sleep.gameObject.activeInHierarchy, Is.EqualTo(state == "animSleep1"), state);
+            Assert.That(sprite.isVisible, Is.True, state);
+            yield return Capture("bunker-" + state);
+        }
+    }
+
+    [UnityTest, Timeout(120000)]
+    public IEnumerator ConstructorFootprintsAndAreaGrowthInMvp()
+    {
+        OpenStartScreen();
+        yield return new EnterPlayMode();
+        yield return SelectVika();
+        var starter = Object.FindFirstObjectByType<BunkerRunStarter>();
+        starter.StartRun(starter.transform);
+        yield return CoreTestSupport.Await(() => SceneManager.GetActiveScene().name == "MVP"
+            && ProductionSceneComposition.Active is { IsReady: true } && !SceneTransitionOverlay.IsTransitioning);
+        yield return CoreTestSupport.SelectInitialRouteNode();
+        var player = Object.FindFirstObjectByType<CharacterSpawner>();
+        player.SpawnedPlayer.GetComponent<PlayerHealth>().DebugInvulnerable = true;
+        yield return VerifyConstructorUi(player.Station);
+        yield return VerifyPausedEcho(player.Station);
+    }
+
+    private static IEnumerator VerifyPausedEcho(OrbitalStationRuntime station)
+    {
+        var rig = station.Rig;
+        var gun = rig.Build.Items.Single(item => item.IsWeapon);
+        yield return Grant(station, OrbitalRewardKind.RigEcho);
+        Assert.That(station.Interaction.OpenConstructor(), Is.True);
+        var anchor = gun.Position + Vector2Int.right;
+        Assert.That(rig.Place(TelekineticPart.Echo, anchor), Is.True, rig.Build.Message);
+        var module = rig.Build.At(anchor);
+        Assert.That(rig.LinkedWeapons(module), Is.EqualTo(1));
+        int shots = gun.Shots;
+        station.Interaction.CloseConstructor();
+        yield return CoreTestSupport.Await(() => gun.Shots > shots);
+        Assert.That(station.Interaction.OpenConstructor(), Is.True);
+        int echoes = rig.EchoShots;
+        float remaining = gun.ShotRemaining;
+        Assert.That(rig.Remove(module), Is.True);
+        yield return new WaitForSecondsRealtime(rig.Modules.EchoDelay + .1f);
+        Assert.That(rig.EchoShots, Is.EqualTo(echoes));
+        Assert.That(gun.ShotRemaining, Is.EqualTo(remaining));
+        station.Interaction.CloseConstructor();
+        yield return CoreTestSupport.Await(() => rig.EchoShots == echoes + 1);
+    }
+
+    [UnityTest, Timeout(120000)]
+    public IEnumerator ConstructorRebuildsTheSameEightPartsInMvp()
+    {
+        OpenStartScreen();
+        yield return new EnterPlayMode();
+        yield return SelectVika();
+        // A saved LinkNode pair must be shown as two FR and granted once, in the sandbox.
+        PlayerPrefs.SetInt("ORBITAL_SLOT_PENDING", 5);
+        Object.FindFirstObjectByType<BunkerPanelManager>().OpenOrbitalSlot();
+        yield return Capture("grid-bonus");
+        Object.FindFirstObjectByType<BunkerOrbitalSlotPanel>().Hide();
+        var starter = Object.FindFirstObjectByType<BunkerRunStarter>();
+        starter.StartRun(starter.transform);
+        yield return CoreTestSupport.Await(() => SceneManager.GetActiveScene().name == "MVP"
+            && ProductionSceneComposition.Active is { IsReady: true } && !SceneTransitionOverlay.IsTransitioning);
+        yield return CoreTestSupport.SelectInitialRouteNode();
+        yield return VerifyTwoLayouts();
+    }
+
+    private static IEnumerator VerifyTwoLayouts()
+    {
+        var player = Object.FindFirstObjectByType<CharacterSpawner>();
+        player.SpawnedPlayer.GetComponent<PlayerHealth>().DebugInvulnerable = true;
+        var station = player.Station;
+        var rig = station.Rig;
+        var build = rig.Build;
+        Assert.That(OrbitalSlotMachine.Pending, Is.EqualTo(OrbitalSlotSymbol.None));
+        Assert.That(build.Items.Single().Kind, Is.EqualTo(TelekineticPart.Pistol));
+        Assert.That(build.Reserve.Select(i => i.Kind), Is.EqualTo(new[] { TelekineticPart.FR, TelekineticPart.FR }));
+        var parts = UpgradeManager.Instance.GetEligibleNormalRewards().OfType<OrbitalRewardData>()
+            .Select(card => OrbitalRewardProvider.GetRigPart(card.RewardKind))
+            .Where(part => part.HasValue).Select(part => part.Value);
+        Assert.That(parts, Is.EquivalentTo(new[] {
+            TelekineticPart.Pistol, TelekineticPart.Shotgun, TelekineticPart.Sniper, TelekineticPart.Saw,
+            TelekineticPart.FR, TelekineticPart.DMG, TelekineticPart.RIC, TelekineticPart.Pierce,
+            TelekineticPart.Splash, TelekineticPart.Chain, TelekineticPart.Echo, TelekineticPart.Slow, TelekineticPart.Knock
+        }));
+        for (int i = 0; i < 3; i++) yield return Grant(station, OrbitalRewardKind.Pistol);
+        for (int i = 0; i < 2; i++) yield return Grant(station, OrbitalRewardKind.FireRateLink);
+        Assert.That(station.Interaction.OpenConstructor(), Is.True);
+        Assert.That(build.AvailableRadius, Is.EqualTo(2));
+        var owned = build.Items.Concat(build.Reserve).ToArray();
+        Assert.That(owned.Length, Is.EqualTo(8));
+        float angle = rig.Angle;
+        var gun = build.Items.Single();
+        float cooldown = gun.ShotRemaining;
+        EditorWindow.GetWindow(typeof(Editor).Assembly.GetType("UnityEditor.GameView")).Focus();
+        yield return Frames(3);
+        Vector2 modules = new(1240, 195);
+        Vector2 weapons = new(140, 195);
+        Vector2 right = UiCell(Vector2Int.right).center;
+        Vector2 outer = UiCell(Vector2Int.right * 2).center;
+        yield return GameViewEvent(EventType.KeyDown, right, key: KeyCode.F);
+        Assert.That(rig.AutoRotate, Is.False);
+        yield return GameViewEvent(EventType.MouseDown, modules);
+        yield return GameViewEvent(EventType.MouseDrag, UiCell(gun.Position).center);
+        yield return Capture("grid-exchange");
+        yield return GameViewEvent(EventType.MouseUp, UiCell(gun.Position).center);
+        Assert.That(build.Reserve, Does.Contain(gun), "Stock exchange preserves the original GUN");
+        foreach (var side in TelekineticBuild.Sides)
+            if (build.At(side) == null) Assert.That(rig.Place(TelekineticPart.FR, side), Is.True);
+        yield return GameViewEvent(EventType.MouseDown, weapons);
+        yield return GameViewEvent(EventType.MouseDrag, outer);
+        yield return GameViewEvent(EventType.ScrollWheel, outer, Vector2.up);
+        yield return Capture("grid-aim");
+        Assert.That(gun.AimSteps, Is.Zero, "A preview cannot alter the real item");
+        Assert.That(build.Reserve, Does.Contain(gun));
+        yield return GameViewEvent(EventType.MouseUp, outer);
+        Assert.That(build.At(Vector2Int.right * 2), Is.SameAs(gun));
+        Assert.That(gun.AimSteps, Is.EqualTo(7));
+        yield return GameViewEvent(EventType.MouseDown, outer);
+        yield return GameViewEvent(EventType.ScrollWheel, outer, Vector2.down);
+        yield return GameViewEvent(EventType.MouseUp, outer);
+        Assert.That(gun.AimSteps, Is.Zero);
+        foreach (var side in TelekineticBuild.Sides)
+            if (side != Vector2Int.right) Assert.That(rig.Place(TelekineticPart.Pistol, side * 2), Is.True);
+        Assert.That(build.Items, Is.EquivalentTo(owned));
+        Assert.That(build.Items.Where(i => i.IsModule).All(i => rig.LinkedWeapons(i) == 1), Is.True);
+        yield return Capture("grid-cross");
+
+        string before = JsonUtility.ToJson(build);
+        Vector2 gap = UiCell(new Vector2Int(-1, 1)).center;
+        yield return GameViewEvent(EventType.MouseDown, right);
+        yield return GameViewEvent(EventType.MouseDrag, gap);
+        yield return Capture("grid-disconnect");
+        yield return GameViewEvent(EventType.MouseUp, gap);
+        Assert.That(JsonUtility.ToJson(build), Is.EqualTo(before));
+        Assert.That(build.Disconnected, Does.Contain(gun.Position));
+        yield return GameViewEvent(EventType.MouseDown, outer);
+        yield return GameViewEvent(EventType.MouseUp, outer);
+        yield return GameViewEvent(EventType.KeyDown, outer, key: KeyCode.Delete);
+        Assert.That(build.Reserve.Single(), Is.SameAs(gun));
+        StowAll(rig);
+
+        // Build outwards so every intermediate board is connected to the core.
+        Assert.That(rig.Place(TelekineticPart.FR, Vector2Int.right), Is.True);
+        foreach (int sign in new[] { 1, -1 })
+        {
+            var inner = new Vector2Int(1, sign);
+            var corner = inner * 2;
+            Assert.That(rig.Place(TelekineticPart.Pistol, inner), Is.True);
+            Assert.That(rig.TurnWeapon(build.At(inner), -sign), Is.True);
+            Assert.That(rig.Place(TelekineticPart.FR, new Vector2Int(2, sign)), Is.True);
+            Assert.That(rig.Place(TelekineticPart.Pistol, corner), Is.True);
+            Assert.That(rig.TurnWeapon(build.At(corner), -sign), Is.True);
+        }
+        Assert.That(rig.Place(TelekineticPart.FR, new Vector2Int(1, 2)), Is.True);
+        Assert.That(build.Items, Is.EquivalentTo(owned));
+        Assert.That(build.Items.Where(i => i.IsWeapon).All(i => Mathf.Abs(Mathf.DeltaAngle(i.Heading, 0)) < .01f), Is.True);
+        Assert.That(rig.LinkedWeapons(build.At(Vector2Int.right)), Is.EqualTo(2));
+        Assert.That(gun.ShotRemaining, Is.EqualTo(cooldown));
+        Assert.That(rig.Angle, Is.EqualTo(angle));
+        yield return Capture("grid-battery");
+
+        station.Interaction.CloseConstructor();
+        yield return Capture("grid-battery-combat");
+        Assert.That(station.Interaction.OpenConstructor(), Is.True);
+        Assert.That(rig.Angle, Is.EqualTo(angle));
+
+        var keeper = build.At(Vector2Int.right);
+        Assert.That(rig.Remove(build.At(new Vector2Int(1, 2))), Is.True);
+        yield return GameViewEvent(EventType.MouseDown, right);
+        yield return GameViewEvent(EventType.MouseUp, right);
+        yield return GameViewEvent(EventType.KeyDown, right, key: KeyCode.M);
+        yield return Capture("grid-merge");
+        yield return GameViewEvent(EventType.MouseDown, modules);
+        yield return GameViewEvent(EventType.MouseUp, modules);
+        Assert.That(build.At(Vector2Int.right), Is.SameAs(keeper));
+        Assert.That(keeper.Level, Is.EqualTo(2));
+        Assert.That(build.Reserve, Is.Empty);
+        Assert.That(build.Items.Count, Is.EqualTo(7));
+        Assert.That(build.ValidateInventory(), Is.True);
+        yield return Capture("grid-merged");
+        station.Interaction.CloseConstructor();
+        Assert.That(rig.Angle, Is.EqualTo(angle));
+        yield return Capture("grid-combat");
+    }
+
+    [UnityTest, Timeout(75000)]
+    public IEnumerator VikaDashHitAndWeaponVolleysInMvp()
+    {
+        OpenStartScreen();
+        yield return new EnterPlayMode();
+        yield return SelectVika();
+        var starter = Object.FindFirstObjectByType<BunkerRunStarter>();
+        starter.StartRun(starter.transform);
+        yield return CoreTestSupport.Await(() => SceneManager.GetActiveScene().name == "MVP"
+            && ProductionSceneComposition.Active is { IsReady: true } && !SceneTransitionOverlay.IsTransitioning);
+        yield return CoreTestSupport.SelectInitialRouteNode();
+        yield return CheckCombatAnimation();
+    }
+
+    [UnityTest, Timeout(120000)]
+    public IEnumerator FourWeaponRolesInMvp()
+    {
+        OpenStartScreen();
+        yield return new EnterPlayMode();
+        yield return RunWeaponScenario(CheckWeaponRoles);
+    }
+
+    private static IEnumerator CheckWeaponRoles(CharacterSpawner player)
+    {
+        yield return CompareWeapons(player.Station);
+        yield return CheckShotgunOpening(player.Station);
+        yield return CheckDisk(player);
+    }
+
+    private static IEnumerator RunWeaponScenario(Func<CharacterSpawner, IEnumerator> scenario)
+    {
+        yield return SelectVika();
+        var starter = Object.FindFirstObjectByType<BunkerRunStarter>();
+        starter.StartRun(starter.transform);
+        yield return CoreTestSupport.Await(() => SceneManager.GetActiveScene().name == "MVP"
+            && ProductionSceneComposition.Active is { IsReady: true } && !SceneTransitionOverlay.IsTransitioning);
+        yield return CoreTestSupport.SelectInitialRouteNode();
+        var player = Object.FindFirstObjectByType<CharacterSpawner>();
+        player.SpawnedPlayer.GetComponent<PlayerHealth>().DebugInvulnerable = true;
+        Object.FindFirstObjectByType<EnemySpawner>().StopSpawning();
+        MoveToNeutral(player.Station);
+        float previousStep = Time.captureDeltaTime;
+        EnemyDebugAiFreeze.SetFrozen(true);
+        try
+        {
+            Time.captureFramerate = 60;
+            yield return scenario(player);
+        }
+        finally
+        {
+            EnemyDebugAiFreeze.SetFrozen(false);
+            Time.captureDeltaTime = previousStep;
+        }
+    }
+
+    [Category("Core"), UnityTest, Timeout(120000)]
+    public IEnumerator ModuleSynergiesInMvp()
+    {
+        OpenStartScreen();
+        yield return new EnterPlayMode();
+        yield return RunWeaponScenario(CheckModules);
+    }
+
+    private static IEnumerator CheckModules(CharacterSpawner player)
+    {
+        var station = player.Station;
+        var rig = station.Rig;
+        var manager = UpgradeManager.Instance;
+        bool LinkOffered() => manager.GetEligibleNormalRewards().OfType<OrbitalRewardData>()
+            .Any(card => card.RewardKind == OrbitalRewardKind.RigLink);
+        Assert.That(LinkOffered(), Is.False);
+        yield return Grant(station, OrbitalRewardKind.Pistol);
+        Assert.That(LinkOffered(), Is.True);
+        Assert.That(manager.DebugOfferCatalogueReward(OrbitalRewardKind.RigLink), Is.True);
+        yield return new WaitForSecondsRealtime(.45f);
+        yield return Capture("modules-link-card");
+        Assert.That(manager.DebugSelectCurrentChoice(0), Is.True);
+        yield return CoreTestSupport.Await(() => station.InputOwner.IsConstructing);
+        Assert.That(rig.Build.Reserve.Count(item => item.Kind == Part.Link), Is.EqualTo(1));
+        station.Interaction.CloseConstructor();
+        yield return CoreTestSupport.Await(() => manager.IsRewardQueueIdle && Time.timeScale > 0);
+        while (rig.Build.AvailableRadius < TelekineticBuild.Radius)
+            yield return Grant(station, OrbitalRewardKind.RigExpansion);
+
+        station.enabled = false;
+        var targets = Enumerable.Range(0, 5).Select(_ => WeaponTarget()).ToArray();
+        var bearer = WeaponTarget("ShieldBearer");
+        yield return null;
+        var setup = new ModuleScenario(station, targets);
+        yield return setup.CheckLinks(bearer);
+        yield return setup.CheckProjectiles(player);
+        yield return setup.CheckContact();
+        yield return setup.CheckArea();
+        yield return setup.CheckAutomaticFire();
+    }
+
+    // Step the production station explicitly so tests can separate hits within the same frame.
+    private sealed class ModuleScenario
+    {
+        private readonly OrbitalStationRuntime station;
+        private readonly TelekineticRig rig;
+        private readonly EnemyHealth[] row;
+        private readonly Vector2 origin;
+
+        public ModuleScenario(OrbitalStationRuntime station, EnemyHealth[] targets)
+        {
+            this.station = station;
+            rig = station.Rig;
+            row = targets;
+            origin = rig.Construction.position;
+            for (int i = 0; i < row.Length; i++) Place(row[i], i * 2, 10);
+        }
+
+        private void Place(EnemyHealth enemy, float x, float y = 0, float health = 100)
+        {
+            enemy.SetRuntimeMaxHealth(health);
+            AlignEnemy(enemy, origin + new Vector2(x, y));
+        }
+
+        private void Equip(params (Part kind, int x, int y, int turns)[] parts)
+        {
+            Assert.That(station.Interaction.OpenConstructor(), Is.True);
+            StowAll(rig);
+            station.State.TelekineticAngle = 0;
+            rig.AutoRotate = false;
+            foreach (var (kind, x, y, turns) in parts)
+            {
+                if (!rig.Build.Reserve.Any(part => part.Kind == kind)) rig.Build.Grant(kind);
+                Assert.That(rig.Place(kind, new Vector2Int(x, y), turns), Is.True, kind + " " + rig.Build.Message);
+                var item = rig.Build.Items.Last();
+                item.ShotRemaining = 60;
+                item.Level = 1;
+            }
+            station.Interaction.CloseConstructor();
+            rig.Tick(0, false, false, false);
+        }
+
+        private TelekineticItem Item(Part kind) => rig.Build.Items.First(part => part.Kind == kind);
+        private void Step(float dt) => rig.Tick(dt, false, false, true);
+        private void Fire(TelekineticItem item, float dt = .25f)
+        {
+            station.State.TelekineticAngle = -item.Heading;
+            item.ShotRemaining = 0;
+            Step(dt);
+            item.ShotRemaining = 60;
+        }
+
+        public IEnumerator CheckLinks(EnemyHealth bearer)
+        {
+            Place(bearer, -6, 6);
+            var target = row[0];
+            Equip((Part.Link, 1, 0, 1), (Part.Sniper, 1, 1, 1), (Part.Pistol, 1, -1, 0));
+            var sniper = Item(Part.Sniper);
+            var gun = Item(Part.Pistol);
+            Place(target, 4.4f);
+            Fire(sniper);
+            Assert.That(rig.ActiveLinkMarks, Is.EqualTo(1));
+            rig.Tick(5, false, false, false);
+            yield return Capture("modules-mark");
+            Step(.8f);
+            yield return Capture("modules-mark-later");
+            Fire(gun);
+            Assert.That(target.CurrentHealth, Is.EqualTo(44), "32 + 8 + 16");
+            Assert.That(rig.ActiveLinkMarks, Is.Zero);
+            yield return Capture("modules-bonus");
+            Place(target, 4.4f);
+            Fire(gun);
+            Fire(sniper);
+            Assert.That(target.CurrentHealth, Is.EqualTo(56), "8 + 32 + 4");
+            Place(target, 4.4f);
+            Fire(gun);
+            Step(1);
+            Fire(gun);
+            Step(.8f);
+            Assert.That(rig.ActiveLinkMarks, Is.Zero, "A second hit cannot refresh its own mark");
+            Place(target, 4.4f, 4);
+            Place(bearer, 4.4f);
+            bearer.GetComponent<EnemyDirectionalShield>().Bind(station.Owner.Transform);
+            Physics2D.SyncTransforms();
+            Fire(gun);
+            Assert.That(bearer.CurrentHealth, Is.EqualTo(100));
+            Assert.That(rig.ActiveLinkMarks, Is.Zero);
+            Fire(sniper);
+            Assert.That(bearer.CurrentHealth, Is.EqualTo(68));
+            Fire(gun);
+            Assert.That(rig.ActiveLinkMarks, Is.EqualTo(1), "A blocked bullet cannot close a mark");
+            Object.Destroy(bearer.gameObject);
+            yield return null;
+            Assert.That(rig.ActiveLinkMarks, Is.Zero);
+
+            Equip((Part.Link, 1, 0, 1), (Part.Sniper, 1, 1, 1), (Part.Pistol, 1, -1, 0), (Part.DMG, 1, 2, 1));
+            Place(target, 4.4f);
+            Fire(Item(Part.Sniper));
+            Fire(Item(Part.Pistol));
+            Assert.That(target.CurrentHealth, Is.EqualTo(20), "48 + 8 + 24");
+
+            Equip((Part.Pistol, 1, 0, 0), (Part.Pistol, 2, 0, 0), (Part.Link, 1, 1, 1), (Part.Link, 1, -1, 1));
+            var outer = rig.Build.Items.Last(item => item.Kind == Part.Pistol);
+            Item(Part.Link).Level = 3;
+            Place(target, 4.4f);
+            Fire(outer);
+            Assert.That(rig.ActiveLinkMarks, Is.EqualTo(2));
+            Fire(Item(Part.Pistol));
+            Assert.That(target.CurrentHealth, Is.EqualTo(76), "Only the strongest of two matching links");
+            Assert.That(rig.ActiveLinkMarks, Is.Zero);
+            Fire(outer);
+            target.gameObject.SetActive(false);
+            Assert.That(rig.ActiveLinkMarks, Is.Zero);
+            target.gameObject.SetActive(true);
+            target.NotifySpawnConfigured();
+            Place(target, 4.4f);
+            Fire(outer);
+            Assert.That(rig.ActiveLinkMarks, Is.EqualTo(2));
+            Assert.That(station.Interaction.OpenConstructor(), Is.True);
+            Assert.That(rig.Remove(outer), Is.True);
+            Assert.That(rig.ActiveLinkMarks, Is.Zero);
+            station.Interaction.CloseConstructor();
+
+            Equip((Part.Link, 1, 0, 1), (Part.Shotgun, 1, -1, 1), (Part.Saw, 1, 1, 0), (Part.Echo, 1, -3, 0));
+            Place(target, 2.9f);
+            Fire(Item(Part.Shotgun));
+            Assert.That(target.CurrentHealth, Is.EqualTo(79));
+            Assert.That(rig.ActiveLinkMarks, Is.EqualTo(1));
+            Step(2.01f);
+            Assert.That(target.CurrentHealth, Is.EqualTo(68.5f));
+            Assert.That(rig.ActiveLinkMarks, Is.Zero, "Echo cannot create a mark");
+            Fire(Item(Part.Shotgun));
+            station.State.TelekineticAngle = -Item(Part.Saw).Heading;
+            Step(.04f);
+            Assert.That(target.CurrentHealth, Is.EqualTo(31f), "Disk closes one pellet's mark");
+            Place(target, 0, 10);
+            Step(2.1f);
+            station.enabled = true;
+            yield return Frames(48);
+            station.enabled = false;
+        }
+
+        public IEnumerator CheckProjectiles(CharacterSpawner player)
+        {
+            Equip((Part.FR, 1, 0, 0), (Part.Pistol, 2, 0, 0), (Part.Pierce, 2, 1, 0),
+                (Part.RIC, 2, -1, 1), (Part.Slow, 3, 0, 0));
+            var gun = Item(Part.Pistol);
+            for (int i = 0; i < 3; i++) Place(row[i], 3.2f + i * 1.1f);
+            Place(row[3], 3.2f, 1.2f);
+            int shots = gun.Shots;
+            gun.ShotRemaining = 0;
+            Step(.23f);
+            for (int i = 0; i < 3; i++)
+            {
+                Assert.That(row[i].CurrentHealth, Is.EqualTo(92), $"Pierce target {i}");
+                Assert.That(rig.SlowFactor(row[i]), Is.EqualTo(.65f).Within(.001f));
+            }
+            Assert.That(row[3].CurrentHealth, Is.EqualTo(100));
+            Step(.35f);
+            Assert.That(gun.Shots - shots, Is.EqualTo(1));
+            Step(.03f);
+            Assert.That(gun.Shots - shots, Is.EqualTo(2), "FR I");
+            gun.ShotRemaining = 60;
+            Step(.4f);
+            Step(.2f); // RIC casts from the last body along its new direction on the next tick.
+            foreach (var target in row.Take(4))
+                Assert.That(target.CurrentHealth, Is.EqualTo(84), "Each shot visits three in line before turning");
+            yield return Capture("modules-row");
+            station.enabled = true;
+            yield return Frames(48);
+            station.enabled = false;
+            Place(row[3], 6, 10);
+            Step(2.1f);
+            Assert.That(rig.SlowFactor(row[0]), Is.EqualTo(1));
+
+            Item(Part.Slow).Level = 3;
+            Fire(gun);
+            Step(1.65f);
+            Item(Part.Slow).Level = 1;
+            Fire(gun);
+            Assert.That(rig.SlowFactor(row[0]), Is.EqualTo(.3f).Within(.001f));
+            Step(.2f);
+            Assert.That(rig.SlowFactor(row[0]), Is.EqualTo(.65f).Within(.001f), "SLOW I cannot extend SLOW III");
+            Step(1.9f);
+            Assert.That(rig.SlowFactor(row[0]), Is.EqualTo(1));
+
+            Equip((Part.Pistol, 1, 0, 0), (Part.Pierce, 1, 1, 0), (Part.Echo, 1, -1, 1), (Part.Knock, 2, 0, 0));
+            for (int i = 0; i < 3; i++) Place(row[i], 3.2f + i * 1.1f);
+            int echoes = rig.EchoShots;
+            Fire(Item(Part.Pistol), .35f);
+            foreach (var target in row.Take(3)) Assert.That(target.CurrentHealth, Is.EqualTo(92));
+            var body = player.SpawnedPlayer.GetComponent<Rigidbody2D>();
+            var home = body.position;
+            void Move(Vector2 pos)
+            {
+                body.position = pos;
+                body.transform.position = pos;
+                Physics2D.SyncTransforms();
+            }
+            Move(home + Vector2.down * 3);
+            station.State.TelekineticAngle = 90;
+            rig.Tick(3, false, false, false);
+            yield return Frames(18);
+            Assert.That(row[0].transform.position.x, Is.GreaterThan(origin.x + 3.2f));
+            yield return Capture("modules-echo");
+            Step(1.3f);
+            Assert.That(rig.EchoShots, Is.EqualTo(echoes));
+            yield return Capture("modules-echo-later");
+            // A new wave walks into the old lane after the hero has moved.
+            for (int i = 0; i < 3; i++)
+            {
+                Object.Destroy(row[i].gameObject);
+                row[i] = WeaponTarget();
+            }
+            yield return null;
+            for (int i = 0; i < 3; i++) Place(row[i], 3.2f + i * 1.1f);
+            Step(.71f);
+            Assert.That(rig.EchoShots - echoes, Is.EqualTo(1));
+            Assert.That(row.Take(3).Select(enemy => enemy.CurrentHealth), Is.EqualTo(new[] { 96f, 96f, 96f }),
+                $"Echo from {origin}, now at {rig.Construction.position}, zone {rig.ActiveAnomaly}");
+            yield return Frames(12);
+            Assert.That(row[0].transform.position.x, Is.GreaterThan(origin.x + 3.2f));
+            Step(2.1f);
+            Assert.That(rig.EchoShots - echoes, Is.EqualTo(1));
+            Move(home);
+            yield return Frames(15);
+            // The same three targets can re-enter the lane. Each ECHO uses its own hit set.
+            for (int i = 0; i < 3; i++) Place(row[i], 3.2f + i * 1.1f);
+            Fire(Item(Part.Pistol), .35f);
+            yield return Frames(20);
+            for (int i = 0; i < 3; i++) AlignEnemy(row[i], origin + Vector2.right * (3.2f + i * 1.1f));
+            Step(2.01f);
+            Assert.That(row.Take(3).Select(enemy => enemy.CurrentHealth), Is.EqualTo(new[] { 88f, 88f, 88f }));
+            yield return Frames(18);
+        }
+
+        public IEnumerator CheckContact()
+        {
+            Equip((Part.Saw, 1, 0, 0), (Part.Slow, 1, -1, 0), (Part.Knock, 0, 1, 0));
+            var blade = rig.Construction.GetComponentsInChildren<OrbitalModuleView>().Single().transform.parent;
+            var target = row[0];
+            target.SetRuntimeMaxHealth(100);
+            // The inner edge must still push away from the player.
+            AlignEnemy(target, blade.position - Vector3.right * .45f);
+            var position = target.transform.position;
+            Step(.02f);
+            Assert.That(target.CurrentHealth, Is.EqualTo(87));
+            Assert.That(rig.SlowFactor(target), Is.EqualTo(.65f).Within(.001f));
+            yield return Frames(12);
+            Assert.That(target.transform.position.x, Is.GreaterThan(position.x));
+            Place(target, 0, 10);
+            Step(2.2f);
+        }
+
+        public IEnumerator CheckArea()
+        {
+            Equip((Part.Shotgun, 1, 0, 1), (Part.Splash, 1, -1, 1), (Part.Chain, 2, 1, 0),
+                (Part.DMG, 3, 0, 1), (Part.Echo, 1, 1, 3));
+            var gun = Item(Part.Shotgun);
+            for (int i = 2; i < row.Length; i++) Place(row[i], i * 2, 10);
+            Place(row[0], 2.65f);
+            Place(row[1], 2.65f, 1, 3);
+            int bursts = rig.SplashBursts;
+            int jumps = rig.ChainJumps;
+            Fire(gun);
+            Assert.That(row[1].IsDead, Is.True);
+            yield return Frames(15);
+            Assert.That(rig.ChainJumps, Is.EqualTo(jumps), "Splash kill is indirect");
+            Assert.That(rig.SplashBursts - bursts, Is.EqualTo(1));
+            Place(row[0], 0, 10);
+            Step(2.1f);
+            row[1] = WeaponTarget();
+            yield return null;
+            Place(row[0], 2.65f, 0, 30);
+            Place(row[1], 2.65f, 1, 9);
+            for (int i = 2; i < row.Length; i++) Place(row[i], 2.65f, 2 * i - 1, 6);
+            Fire(gun);
+            Assert.That(row[0].IsDead, Is.True);
+            Assert.That(row[1].CurrentHealth, Is.EqualTo(5.85f).Within(.001f));
+            Assert.That(rig.SplashBursts - bursts, Is.EqualTo(2));
+            yield return Frames(35);
+            Assert.That(rig.ChainJumps - jumps, Is.EqualTo(3));
+            Assert.That(row[4].CurrentHealth, Is.EqualTo(6));
+
+            row[0] = WeaponTarget();
+            row[1] = WeaponTarget();
+            yield return null;
+            Place(row[0], 2.65f, 0, 15);
+            Place(row[1], 2.65f, 1, 4);
+            Step(2.01f);
+            Assert.That(rig.SplashBursts - bursts, Is.EqualTo(3), "Echo gets its own splash");
+            yield return Frames(15);
+            Assert.That(rig.ChainJumps - jumps, Is.EqualTo(4), "Echo gets its own chain");
+        }
+
+        public IEnumerator CheckAutomaticFire()
+        {
+            // Resume the station's regular Update, with both guns on a single firing line.
+            Equip((Part.Pistol, 1, 0, 0), (Part.Link, 2, 0, 1), (Part.Pistol, 4, 0, 0));
+            var target = row[4];
+            Place(target, 6);
+            foreach (var item in rig.Build.Items) item.ShotRemaining = 0;
+            station.enabled = true;
+            yield return Frames(9);
+            Assert.That(rig.ActiveLinkMarks, Is.EqualTo(1));
+            Assert.That(target.CurrentHealth, Is.EqualTo(92));
+            yield return Frames(15);
+            Assert.That(rig.ActiveLinkMarks, Is.Zero);
+            Assert.That(target.CurrentHealth, Is.EqualTo(80));
+            yield return Capture("modules-auto", 1600, 900, 1);
+        }
+    }
+
+    [Category("Core"), UnityTest, Timeout(120000)]
+    public IEnumerator FourWeaponCardsInMvp()
+    {
+        OpenStartScreen();
+        yield return new EnterPlayMode();
+        yield return SelectVika();
+        var starter = Object.FindFirstObjectByType<BunkerRunStarter>();
+        starter.StartRun(starter.transform);
+        yield return CoreTestSupport.Await(() => SceneManager.GetActiveScene().name == "MVP"
+            && ProductionSceneComposition.Active is { IsReady: true } && !SceneTransitionOverlay.IsTransitioning);
+        yield return CoreTestSupport.SelectInitialRouteNode();
+        var player = Object.FindFirstObjectByType<CharacterSpawner>();
+        player.SpawnedPlayer.GetComponent<PlayerHealth>().DebugInvulnerable = true;
+        yield return ChooseSawCard(player.Station);
+    }
+
+    private static IEnumerator ChooseSawCard(OrbitalStationRuntime station)
+    {
+        var manager = UpgradeManager.Instance;
+        var localization = LocalizationService.EnsureExists();
+        var original = localization.CurrentLanguage;
+        var build = station.Rig.Build;
+        int installed = build.Items.Count;
+        int stock = build.Reserve.Count;
+        try
+        {
+            foreach (var language in new[] { GameLanguage.Russian, GameLanguage.English })
+            {
+                localization.SetLanguage(language);
+                foreach (var kind in new[] { OrbitalRewardKind.Pistol, OrbitalRewardKind.Shotgun,
+                             OrbitalRewardKind.Sniper, OrbitalRewardKind.Saw })
+                {
+                    Assert.That(manager.DebugRewardCatalogue.Count(r => r.RewardKind == kind), Is.EqualTo(1));
+                    Assert.That(manager.DebugOfferCatalogueReward(kind), Is.True, manager.DebugRewardUnavailableReason(kind));
+                    yield return new WaitForSecondsRealtime(.45f);
+                    var card = manager.DebugCardTemplate;
+                    var text = (TMPro.TMP_Text)typeof(UpgradeCardView).GetField("descriptionText", Hidden).GetValue(card);
+                    var part = OrbitalRewardProvider.GetRigPart(kind).Value;
+                    string description = localization.Get("reward.rig.card." + part);
+                    if (part == TelekineticPart.Shotgun) description = string.Format(description, station.Rig.Shotgun.Pellets);
+                    Assert.That(card.gameObject.activeInHierarchy && text.isActiveAndEnabled, Is.True);
+                    Assert.That(text.text, Is.EqualTo(description).And.Not.Contain("reward."));
+                    Assert.That(text.isTextOverflowing, Is.False, $"{kind} in {language}");
+                    Assert.That(station.InputOwner.IsConstructing, Is.False);
+                    if (kind == OrbitalRewardKind.Saw || kind == OrbitalRewardKind.Shotgun)
+                        yield return Capture("weapon-card-" + kind + "-" + language);
+                    if (kind == OrbitalRewardKind.Saw && language == GameLanguage.English)
+                    {
+                        var button = (UnityEngine.UI.Button)typeof(UpgradeCardView).GetField("button", Hidden).GetValue(card);
+                        Assert.That(button.interactable, Is.True);
+                        button.onClick.Invoke();
+                        yield return CoreTestSupport.Await(() => station.InputOwner.IsConstructing);
+                        Assert.That(build.Reserve.Count, Is.EqualTo(stock + 1));
+                        Assert.That(build.Reserve.Last().Kind, Is.EqualTo(TelekineticPart.Saw));
+                        station.Interaction.CloseConstructor();
+                    }
+                    else
+                    {
+                        Assert.That(manager.DebugCancelCatalogueReward(), Is.True);
+                        Assert.That(build.Reserve.Count, Is.EqualTo(stock));
+                    }
+                    yield return CoreTestSupport.Await(() => manager.IsRewardQueueIdle);
+                    Assert.That(build.Items.Count, Is.EqualTo(installed));
+                }
+            }
+        }
+        finally { localization.SetLanguage(original); }
+    }
+
+    private static EnemyHealth WeaponTarget(string prefab = "p_Enemy_classic_start")
+    {
+        var source = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/prefabs/Enemies/" + prefab + ".prefab");
+        var enemy = Object.Instantiate(source).GetComponent<EnemyHealth>();
+        enemy.NotifySpawnConfigured();
+        return enemy;
+    }
+
+    private static void AlignEnemy(EnemyHealth enemy, Vector2 center)
+    {
+        var capsule = enemy.GetComponent<CapsuleCollider2D>();
+        Vector2 root = center - (Vector2)enemy.transform.TransformVector(capsule.offset);
+        enemy.transform.position = root;
+        enemy.GetComponent<Rigidbody2D>().position = root;
+        Physics2D.SyncTransforms();
+    }
+
+    private static Transform EquipAlone(OrbitalStationRuntime station, TelekineticPart kind)
+    {
+        var rig = station.Rig;
+        Assert.That(station.Interaction.OpenConstructor(), Is.True);
+        StowAll(rig);
+        station.State.TelekineticAngle = 0;
+        rig.AutoRotate = false;
+        int turns = kind is TelekineticPart.Shotgun or TelekineticPart.Sniper ? 1 : 0;
+        Assert.That(rig.Place(kind, Vector2Int.right, turns), Is.True, rig.Build.Message);
+        var weapon = rig.Build.Items.Single();
+        weapon.ShotRemaining = 0;
+        station.Interaction.CloseConstructor();
+        rig.Tick(0, false, false, false);
+        // A stowed view is inactive but still present by name until the end of the frame.
+        return rig.Construction.GetComponentsInChildren<OrbitalModuleView>().Single().transform.parent;
+    }
+
+    private static IEnumerator CompareWeapons(OrbitalStationRuntime station)
+    {
+        bool Offered(OrbitalRewardKind kind) => UpgradeManager.Instance.GetEligibleNormalRewards()
+            .OfType<OrbitalRewardData>().Any(card => card.RewardKind == kind);
+        Assert.That(Offered(OrbitalRewardKind.Saw), Is.True);
+        Assert.That(Offered(OrbitalRewardKind.ContactDamage) || Offered(OrbitalRewardKind.ContactSize), Is.False);
+        yield return Grant(station, OrbitalRewardKind.Saw);
+        Assert.That(Offered(OrbitalRewardKind.ContactDamage) && Offered(OrbitalRewardKind.ContactSize), Is.True);
+        yield return Grant(station, OrbitalRewardKind.Shotgun);
+        yield return Grant(station, OrbitalRewardKind.Sniper);
+
+        // Drive the actual production adapter in fixed increments, leaving physics live for knockback.
+        station.enabled = false;
+        var rig = station.Rig;
+        void Tick(float seconds) => rig.Tick(seconds, false, false, true);
+        var gun = EquipAlone(station, TelekineticPart.Pistol);
+        var starter = WeaponTarget();
+        yield return null;
+        AlignEnemy(starter, gun.position + gun.right * 2f);
+        Assert.That(Vector3.Dot(gun.right, Vector3.right), Is.GreaterThan(.999f));
+        Assert.That(starter.CurrentHealth, Is.EqualTo(8f));
+        Tick(.15f);
+        Assert.That(starter.IsDead, Is.True,
+            $"One GUN shot at {gun.position} should kill the starter at {starter.transform.position}. HP {starter.CurrentHealth}, clock {rig.Build.Items.Single().ShotRemaining}");
+        yield return null;
+
+        var target = WeaponTarget();
+        var bearer = WeaponTarget("ShieldBearer");
+        var shield = bearer.GetComponent<EnemyDirectionalShield>();
+        yield return null;
+        target.SetRuntimeMaxHealth(1000);
+        bearer.SetRuntimeMaxHealth(1000);
+        int hits = 0;
+        target.HitFeedback += (_, _, _) => hits++;
+        foreach (var kind in new[] { TelekineticPart.Pistol, TelekineticPart.Shotgun, TelekineticPart.Sniper })
+        {
+            var mount = EquipAlone(station, kind);
+            var weapon = rig.Build.Items.Single();
+            var profile = rig.Settings(weapon);
+            Vector2 origin = mount.position + mount.right * .3f;
+            AlignEnemy(bearer, origin + Vector2.up * 4);
+            foreach (float distance in new[] { .8f, 3.6f })
+            {
+                AlignEnemy(target, origin + Vector2.right * distance);
+                var start = target.transform.position;
+                float before = target.CurrentHealth;
+                hits = 0;
+                weapon.ShotRemaining = 0;
+                Tick(.01f);
+                Assert.That(mount.GetChild(0).localPosition.x, Is.EqualTo(-profile.Recoil).Within(.001f));
+                if (kind == TelekineticPart.Shotgun && distance > 1)
+                {
+                    Tick(.12f);
+                    yield return Capture("weapon-spread", 1600, 900, 0);
+                }
+                Tick(.37f);
+                int expected = kind == TelekineticPart.Shotgun && distance < 1 ? 3 : 1;
+                float damage = before - target.CurrentHealth;
+                Debug.Log($"[Weapons] {kind} {distance} m, {hits} hits, {damage} damage, {damage / profile.FireInterval:F2}/s");
+                Assert.That(hits, Is.EqualTo(expected), $"{kind} at {distance} m");
+                Assert.That(damage, Is.EqualTo(expected * profile.Damage).Within(.001f));
+                if (kind == TelekineticPart.Shotgun)
+                {
+                    float dps = damage / profile.FireInterval;
+                    foreach (var other in new[] { rig.Pistol, rig.Sniper })
+                    {
+                        float baseline = other.Damage / other.FireInterval;
+                        if (distance < 1) Assert.That(dps, Is.GreaterThan(baseline));
+                        else Assert.That(dps, Is.LessThan(baseline));
+                    }
+                    yield return Frames(18);
+                    float push = target.transform.position.x - start.x;
+                    Debug.Log($"[Weapons] Knockback displacement {push:F2} m");
+                    Assert.That(push, Is.GreaterThan(.2f));
+                }
+                Assert.That(mount.GetChild(0).localPosition, Is.EqualTo(Vector3.zero));
+            }
+
+            if (kind == TelekineticPart.Sniper)
+            {
+                // Let the last range comparison's numbers and hit flashes disappear before
+                // showing the second enemy, whose health must not change in this shot.
+                weapon.ShotRemaining = 30;
+                station.enabled = true;
+                yield return Frames(60);
+                station.enabled = false;
+            }
+            AlignEnemy(bearer, origin + Vector2.right * 2);
+            AlignEnemy(target, origin + Vector2.right * 3.5f);
+            shield.Bind(station.Owner.Transform);
+            Physics2D.SyncTransforms();
+            int blocks = shield.Blocks;
+            float hp = bearer.CurrentHealth, behind = target.CurrentHealth;
+            weapon.ShotRemaining = 0;
+            Tick(.5f);
+            Assert.That(target.CurrentHealth, Is.EqualTo(behind), "No row penetration without PIERCE");
+            if (kind == TelekineticPart.Sniper)
+            {
+                Assert.That(hp - bearer.CurrentHealth, Is.EqualTo(32f));
+                Assert.That(shield.Blocks, Is.EqualTo(blocks));
+                yield return Capture("weapon-shield", 1600, 900, 0);
+            }
+            else
+            {
+                Assert.That(shield.Blocks, Is.GreaterThan(blocks));
+                Assert.That(bearer.CurrentHealth, Is.EqualTo(hp));
+            }
+        }
+        Object.Destroy(target.gameObject);
+        Object.Destroy(bearer.gameObject);
+        yield return null;
+    }
+
+    private static IEnumerator CheckShotgunOpening(OrbitalStationRuntime station)
+    {
+        var mount = EquipAlone(station, TelekineticPart.Shotgun);
+        var gun = station.Rig.Build.Items.Single();
+        gun.ShotRemaining = 30;
+        station.enabled = true;
+        yield return Frames(45); // Let the previous hit markers clear in real combat time.
+        var top = WeaponTarget("p_Enemy_classic");
+        var bottom = WeaponTarget("p_Enemy_classic");
+        Vector2 center = mount.position + mount.right * 2f;
+        AlignEnemy(top, center + Vector2.up * .62f);
+        AlignEnemy(bottom, center - Vector2.up * .62f);
+        yield return Capture("weapon-lane-before");
+        EnemyDebugAiFreeze.SetFrozen(false);
+        gun.ShotRemaining = 0;
+        yield return Frames(4);
+        yield return Capture("weapon-lane-volley", 1600, 900, 0);
+        yield return CoreTestSupport.Await(() => top.CurrentHealth < top.MaxHealth && bottom.CurrentHealth < bottom.MaxHealth);
+        float Gap() => top.transform.position.y - bottom.transform.position.y;
+        float Front() => Mathf.Min(top.transform.position.x, bottom.transform.position.x);
+        float gap = Gap(), front = Front();
+        yield return Frames(11);
+        float pushed = Front();
+        Debug.Log($"[Weapons] Active chase: gap {gap:F2} -> {Gap():F2} m, front moved {pushed - front:F2} m");
+        Assert.That(pushed, Is.GreaterThan(front + .15f));
+        Assert.That(Gap(), Is.GreaterThan(gap), "Side pellets push the group apart");
+        yield return Capture("weapon-lane-open", 1600, 900, 0);
+        yield return Frames(22);
+        Assert.That(Front(), Is.LessThan(pushed), "Pursuit resumes during reload");
+        Assert.That(gun.ShotRemaining, Is.GreaterThan(0));
+        EnemyDebugAiFreeze.SetFrozen(true);
+        station.enabled = false;
+        Object.Destroy(top.gameObject);
+        Object.Destroy(bottom.gameObject);
+        yield return null;
+    }
+
+    private static IEnumerator CheckDisk(CharacterSpawner player)
+    {
+        var station = player.Station;
+        var rig = station.Rig;
+        var disk = EquipAlone(station, TelekineticPart.Saw);
+        var blade = rig.Build.Items.Single();
+        var first = WeaponTarget();
+        var second = WeaponTarget();
+        var bearer = WeaponTarget("ShieldBearer");
+        var shield = bearer.GetComponent<EnemyDirectionalShield>();
+        yield return null;
+        first.SetRuntimeMaxHealth(100);
+        second.SetRuntimeMaxHealth(100);
+        bearer.SetRuntimeMaxHealth(100);
+        Vector2 start = disk.position;
+        AlignEnemy(first, start + Vector2.right * .7f);
+        AlignEnemy(second, start + Vector2.right * 2f);
+        AlignEnemy(bearer, start + Vector2.up * 4f);
+        void Tick(float seconds) => rig.Tick(seconds, false, false, true);
+        var cues = new List<AudioCueId>();
+        AudioService.Instance.DebugCuePlayed += cues.Add;
+        try { Tick(.01f); }
+        finally { AudioService.Instance.DebugCuePlayed -= cues.Add; }
+        Assert.That(cues.Count(cue => cue == AudioCueId.OrbitalSwordHit), Is.EqualTo(1));
+        Assert.That(first.CurrentHealth, Is.EqualTo(87f), "One hit despite both capsule and circle");
+        Assert.That(second.CurrentHealth, Is.EqualTo(100f));
+        Tick(.3f);
+        Assert.That(first.CurrentHealth, Is.EqualTo(87f));
+        Tick(.03f);
+        Assert.That(first.CurrentHealth, Is.EqualTo(74f));
+        station.enabled = true;
+        yield return Capture("weapon-inner", 1600, 900, 1);
+        station.enabled = false;
+        // Even a single long frame must cut the second target, without double-hitting the first.
+        var body = player.SpawnedPlayer.GetComponent<Rigidbody2D>();
+        Vector2 home = body.position;
+        void Move(Vector2 pos)
+        {
+            body.position = pos;
+            body.transform.position = pos;
+            Physics2D.SyncTransforms();
+        }
+        Move(home + Vector2.right * 3.2f);
+        Tick(.05f);
+        Assert.That(first.CurrentHealth, Is.EqualTo(74f));
+        Assert.That(second.CurrentHealth, Is.EqualTo(87f), "Swept hit between non-overlapping endpoints");
+        Tick(.35f);
+        rig.Tick(0, false, false, false);
+        Move(home);
+        AlignEnemy(first, start + Vector2.up * 3f);
+        AlignEnemy(bearer, start + Vector2.right * 1.4f);
+        shield.Bind(body.transform);
+        Physics2D.SyncTransforms();
+        Tick(.01f);
+        Assert.That(second.CurrentHealth, Is.EqualTo(87f), "No swipe across a pause");
+        Assert.That(shield.Blocks, Is.EqualTo(1));
+        Assert.That(bearer.CurrentHealth, Is.EqualTo(100));
+        Tick(.04f);
+        Assert.That(shield.Blocks, Is.EqualTo(1), "Blocking spends this blade's interval");
+        yield return Capture("weapon-block");
+        AlignEnemy(second, start + Vector2.down * 4f);
+        AlignEnemy(bearer, start + Vector2.right * 2.2f);
+        shield.Bind(body.transform);
+        Physics2D.SyncTransforms();
+        Tick(.4f);
+        Move(home + Vector2.right * 3.5f);
+        Tick(.1f);
+        Assert.That(shield.Blocks, Is.EqualTo(2), "The plate is reached first on a frontal sweep");
+        Assert.That(bearer.CurrentHealth, Is.EqualTo(100));
+        rig.Tick(0, false, false, false);
+        Move(home);
+        Object.Destroy(bearer.gameObject);
+
+        // Extend the same blade by a single FR. One old target is now inside the unprotected gap.
+        yield return Grant(station, OrbitalRewardKind.FireRateLink);
+        yield return Grant(station, OrbitalRewardKind.RigExpansion);
+        Assert.That(station.Interaction.OpenConstructor(), Is.True);
+        Assert.That(rig.Remove(blade), Is.True);
+        Assert.That(rig.Place(TelekineticPart.FR, Vector2Int.right), Is.True);
+        Assert.That(rig.Place(TelekineticPart.Saw, new Vector2Int(2, 0)), Is.True);
+        Assert.That(rig.Build.Items.Single(item => item.IsWeapon), Is.SameAs(blade));
+        yield return Capture("weapon-extended-grid");
+        station.Interaction.CloseConstructor();
+        disk = rig.Construction.Find(TelekineticBuild.Label(blade.Kind) + " #" + blade.Id);
+        AlignEnemy(first, start);
+        AlignEnemy(second, disk.position);
+        Tick(.4f);
+        Assert.That(first.CurrentHealth, Is.EqualTo(74f));
+        Assert.That(second.CurrentHealth, Is.EqualTo(74f));
+        Tick(rig.Saw.ContactHitInterval / rig.RateFactor(blade) + .002f);
+        Assert.That(second.CurrentHealth, Is.EqualTo(61f), "FR accelerates repeat contact");
+        yield return Capture("weapon-outer");
+        // A fast turn sweeps the outer arc without hitting the empty gap on its chord.
+        Vector2 arm = disk.position - rig.Construction.position;
+        Vector2 tip = (Vector2)rig.Construction.position + (Vector2)(Quaternion.Euler(0, 0, 60f) * arm);
+        AlignEnemy(first, tip);
+        AlignEnemy(second, (tip + (Vector2)rig.Construction.position) / 2);
+        station.State.TelekineticAngle = 120f;
+        Tick(.4f);
+        Assert.That(first.CurrentHealth, Is.EqualTo(61f), "Enemy on the outside of the arc");
+        Assert.That(second.CurrentHealth, Is.EqualTo(61f), "Empty chord is safe");
+        station.State.TelekineticAngle = 0;
+        rig.Tick(0, false, false, false);
+        AlignEnemy(first, (Vector2)disk.position + Vector2.right * 1.55f);
+        AlignEnemy(second, (Vector2)disk.position + Vector2.right * 3f);
+        Tick(.4f);
+        var movement = player.SpawnedPlayer.GetComponent<CharacterMovement2D>();
+        station.enabled = true;
+        movement.MovementIntent = () => Vector2.right;
+        yield return Frames(2);
+        var rotation = disk.GetChild(0).localRotation;
+        typeof(CharacterMovement2D).GetMethod("TryStartDash", Hidden).Invoke(movement, null);
+        movement.MovementIntent = () => Vector2.zero;
+        yield return Frames(3);
+        Assert.That(Quaternion.Angle(rotation, disk.GetChild(0).localRotation), Is.GreaterThan(5f));
+        yield return Capture("weapon-dash", 1600, 900, 0);
+        yield return Frames(7);
+        Assert.That(body.position.x - home.x, Is.GreaterThan(2.5f));
+        Assert.That(first.CurrentHealth, Is.EqualTo(48f));
+        Assert.That(second.CurrentHealth, Is.EqualTo(48f));
+        yield return Capture("weapon-dash-end", 1600, 900, 0);
+
+        // A swept ECHO stays at the contact even when the real blade is now far beyond it.
+        station.enabled = false;
+        yield return Grant(station, OrbitalRewardKind.RigEcho);
+        Assert.That(station.Interaction.OpenConstructor(), Is.True);
+        Assert.That(rig.Place(TelekineticPart.Echo, new Vector2Int(2, -2)), Is.True, rig.Build.Message);
+        station.Interaction.CloseConstructor();
+        var current = body.position;
+        AlignEnemy(first, disk.position + Vector3.right * 1.5f);
+        AlignEnemy(second, disk.position + Vector3.up * 3);
+        Tick(.4f);
+        Move(current + Vector2.right * 3);
+        Tick(.1f);
+        Assert.That(first.CurrentHealth, Is.EqualTo(35f));
+        Tick(rig.Modules.EchoDelay + .01f);
+        Assert.That(first.CurrentHealth, Is.EqualTo(28.5f), "One half-strength ECHO at the original contact");
+        Assert.That(rig.EchoShots, Is.EqualTo(1));
+    }
+
+    private static IEnumerator CheckCombatAnimation()
+    {
+        var player = Object.FindFirstObjectByType<CharacterSpawner>();
+        Assert.That(player.SpawnedCharacterData.Id, Is.EqualTo(CharacterId.Vika));
+        var station = player.Station;
+        var rig = station.Rig;
+        var movement = player.SpawnedPlayer.GetComponent<CharacterMovement2D>();
+        var body = movement.VisualRoot;
+        var health = player.SpawnedPlayer.GetComponent<PlayerHealth>();
+        health.DebugInvulnerable = true;
+        yield return Grant(station, OrbitalRewardKind.Shotgun);
+        yield return Grant(station, OrbitalRewardKind.Sniper);
+        Assert.That(station.Interaction.OpenConstructor(), Is.True);
+        rig.AutoRotate = false;
+        Assert.That(rig.Place(TelekineticPart.Sniper, Vector2Int.left, 3), Is.True, rig.Build.Message);
+        Assert.That(rig.Place(TelekineticPart.Shotgun, Vector2Int.right, 1), Is.True, rig.Build.Message);
+        foreach (var weapon in rig.Build.Items) weapon.ShotRemaining = 30f;
+        yield return Capture("vika-build");
+        station.Interaction.CloseConstructor();
+        var cues = new List<AudioCueId>();
+        var service = AudioService.Instance;
+        service.DebugCuePlayed += cues.Add;
+        float previousStep = Time.captureDeltaTime;
+        try
+        {
+            Time.captureFramerate = 60;
+            movement.MovementIntent = () => Vector2.right;
+            yield return Frames(18);
+            Assert.That(body.localScale.x, Is.LessThan(0));
+            float height = body.localScale.y;
+            var rest = body.localRotation;
+            yield return Capture("vika-run");
+            typeof(CharacterMovement2D).GetMethod("TryStartDash", Hidden).Invoke(movement, null);
+            yield return Frames(2);
+            Assert.That(Quaternion.Angle(rest, body.localRotation), Is.GreaterThan(5f));
+            yield return Capture("vika-dash", 1600, 900, 0);
+            movement.MovementIntent = () => Vector2.zero;
+            yield return Frames(22);
+            Assert.That(body.localScale.y, Is.EqualTo(height));
+            Assert.That(Quaternion.Angle(rest, body.localRotation), Is.LessThan(.1f));
+            cues.Clear();
+            foreach (var weapon in rig.Build.Items) weapon.ShotRemaining = 0f;
+            yield return Frames(2);
+            var effects = rig.Construction.GetComponentsInChildren<OrbitalModuleView>();
+            Assert.That(effects.Length, Is.EqualTo(3));
+            foreach (var view in effects)
+                Assert.That(view.Particles.Any(p => p.particleCount > 0), Is.True, view.name);
+            yield return Capture("vika-volley", 1600, 900, 0);
+            foreach (var cue in new[] { AudioCueId.PistolShot, AudioCueId.OrbitalImpulseFire, AudioCueId.OrbitalArcFire })
+                Assert.That(cues.Count(played => played == cue), Is.EqualTo(1), cue.ToString());
+            yield return Frames(14);
+            Assert.That(effects.SelectMany(view => view.Particles).All(p => !p.IsAlive()), Is.True);
+            yield return Capture("vika-recovery", 1600, 900, 0);
+            health.DebugInvulnerable = false;
+            Assert.That(health.TakeDamage(1f, Vector2.left), Is.True);
+            yield return Frames(2);
+            Assert.That(body.localScale.y, Is.LessThan(height));
+            yield return Capture("vika-hit", 1600, 900, 0);
+            yield return Frames(14);
+            Assert.That(body.localScale.y, Is.EqualTo(height));
+            Assert.That(Quaternion.Angle(rest, body.localRotation), Is.LessThan(.1f));
+        }
+        finally
+        {
+            service.DebugCuePlayed -= cues.Add;
+            Time.captureDeltaTime = previousStep;
+        }
+    }
+
     [UnityTest, Timeout(75000)]
     public IEnumerator CleanChassisAndSniperInMvp()
     {
@@ -178,7 +1338,7 @@ public sealed class TelekineticVisualCorrectionTests
         }
         if(Phase=="catalogue")
         {
-            yield return RigCatalogueFxCheck.Run(station,Capture);
+            yield return RigCatalogueFxCheck.Run(station, name => Capture(name, 1600, 900, name == "shot-pulse" ? 0 : 4));
             RunEndService.Instance.ReturnToBunker();
             yield return CoreTestSupport.Await(()=>SceneManager.GetActiveScene().name==RunEndService.BunkerSceneName && !SceneTransitionOverlay.IsTransitioning);
             yield break;
@@ -659,9 +1819,9 @@ public sealed class TelekineticVisualCorrectionTests
         }
     }
     private static IEnumerator Capture(string name) => Capture(name, 1600, 900);
-    private static IEnumerator Capture(string name, int width, int height)
+    private static IEnumerator Capture(string name, int width, int height, int settleFrames = 4)
     {
-        yield return Frames(4);
+        yield return Frames(settleFrames);
         Assert.That(Screen.width,Is.EqualTo(width)); Assert.That(Screen.height,Is.EqualTo(height));
         string path=CapturePath(name); if(File.Exists(path)) File.Delete(path);
         ScreenCapture.CaptureScreenshot(path);

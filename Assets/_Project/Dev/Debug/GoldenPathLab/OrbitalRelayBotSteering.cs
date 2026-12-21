@@ -10,6 +10,26 @@ public static class OrbitalRelayBotSteering
         if (relay == null || station == null || !station.IsInitialized || relay.ActiveNode == null ||
             relay.Snapshot.Phase == OrbitalRelayPhase.Transition) return Vector2.zero;
         if (!relay.ActiveNode.TryGetContactCircle(out Vector2 target, out _)) return Vector2.zero;
+        var rig = station.Rig;
+        if (rig != null)
+        {
+            // Relay checks weapon bodies. The player can stand on the node without touching it.
+            Vector2 correction = Vector2.zero;
+            float best = float.PositiveInfinity;
+            var items = rig.Build.Items;
+            for (int i = 0; i < items.Count; i++)
+            {
+                var item = items[i];
+                if (!item.IsWeapon) continue;
+                Vector2 center = rig.Construction.TransformPoint(item.Center * rig.CellSpacing);
+                Vector2 delta = target - center;
+                if (delta.sqrMagnitude >= best) continue;
+                correction = delta;
+                best = delta.sqrMagnitude;
+            }
+            return Vector2.ClampMagnitude(correction, 1f);
+        }
+
         OrbitalModuleRuntime nearest = null;
         float distance = float.PositiveInfinity;
         foreach (var module in station.Modules)
