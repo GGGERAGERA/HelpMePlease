@@ -119,15 +119,6 @@ namespace Subject42.Combat.Telekinetic
             if (!valid || !commit) { a.Position = first; b.Position = second; }
             return valid;
         }
-        public bool TryGlitch(System.Random random)
-        {
-            // Reservoir sampling across complete validated pairs. Zero candidates means no mutation.
-            TelekineticItem first = null, second = null; int candidates = 0;
-            for (int i = 0; i < items.Count; i++) for (int j = i + 1; j < items.Count; j++)
-                if (CanSwap(items[i], items[j]) && random.Next(++candidates) == 0)
-                { first = items[i]; second = items[j]; }
-            return first != null && TrySwap(first, second);
-        }
     }
     public interface ITelekineticStructureOwner
     {

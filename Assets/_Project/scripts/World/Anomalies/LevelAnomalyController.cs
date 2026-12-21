@@ -98,6 +98,7 @@ public sealed class LevelAnomalyController : MonoBehaviour
     private Object displayedLocalSource;
     private Transform focusPlayer;
     private LocalAnomalyZone focusedZone;
+    internal LocalAnomalyZone PlayerZone { get; private set; }
     private SpriteRenderer focusOverlay;
     private MaterialPropertyBlock focusProperties;
     private float focusAmount;
@@ -117,7 +118,8 @@ public sealed class LevelAnomalyController : MonoBehaviour
     public LocalAnomalyData ActiveAnomaly => activeAnomaly;
     public bool UsesSegmentedOrbitAnomalies { get; private set; }
     internal void UseSegmentedOrbitAnomalies() => UsesSegmentedOrbitAnomalies = true;
-    public LocalAnomalyZone FindOrbitZone(Vector2 position) => FindFocusZone(position,true);
+    public LocalAnomalyZone FindOrbitZone(Vector2 position, LocalAnomalyZone previous = null) =>
+        FindFocusZone(position, true, previous);
     public bool IsIntroComplete { get; private set; } = true;
     public float CurrentCoverage { get; private set; }
     public bool IsAnomalyFocusActive => focusAmount > 0f;
@@ -238,9 +240,13 @@ public sealed class LevelAnomalyController : MonoBehaviour
                 forceLookup: true);
         }
 
-        LocalAnomalyZone next = anomalyFocusEnabled && focusPlayer != null
-            ? FindFocusZone(focusPlayer.position)
-            : null;
+        var current = focusPlayer != null ? FindFocusZone(focusPlayer.position, false, PlayerZone) : null;
+        if (PlayerZone != current)
+        {
+            PlayerZone = current;
+            if (activeLocalZones.Count > 0) RefreshLocalAnomalyCard();
+        }
+        LocalAnomalyZone next = anomalyFocusEnabled ? current : null;
         if (next != null)
         {
             focusedZone = next;
@@ -313,8 +319,14 @@ public sealed class LevelAnomalyController : MonoBehaviour
         }
     }
 
-    private LocalAnomalyZone FindFocusZone(Vector2 position, bool orbital = false)
+    private LocalAnomalyZone FindFocusZone(Vector2 position, bool orbital = false, LocalAnomalyZone previous = null)
     {
+        // Most receivers remain in the same box. At a shared edge keep their current
+        // field until they cross it. Retiring fields can still be fading visually.
+        if (previous != null && previous.isActiveAndEnabled && spawnedZones.Contains(previous) &&
+            previous.FocusArea != null && previous.FocusArea.enabled && previous.FocusArea.OverlapPoint(position) &&
+            !(orbital && previous is GravityZone special && special.IsSpecialOrbitMode))
+            return previous;
         LocalAnomalyZone best = null;
         float bestArea = float.MaxValue;
 
@@ -330,7 +342,8 @@ public sealed class LevelAnomalyController : MonoBehaviour
             if (area == null || !area.enabled || !area.OverlapPoint(position))
                 continue;
 
-            float areaSize = area.bounds.size.x * area.bounds.size.y;
+            var size = area.bounds.size;
+            float areaSize = size.x * size.y;
             if (areaSize < bestArea)
             {
                 best = zone;
@@ -339,6 +352,51 @@ public sealed class LevelAnomalyController : MonoBehaviour
         }
 
         return best;
+    }
+
+    // Production fields are axis-aligned boxes. Split a straight sweep at the actual
+    // crossings, even when both ends of a fast shot are outside the field.
+    private readonly List<float> stasisCuts = new();
+    internal float ProjectileTravel(Vector2 from, Vector2 direction, float freeTravel)
+    {
+        if (freeTravel <= 0 || !isActiveAndEnabled) return freeTravel;
+        stasisCuts.Clear();
+        foreach (var zone in spawnedZones)
+        {
+            if (zone is not StasisZone stasis || stasis == null || !stasis.isActiveAndEnabled ||
+                stasis.FocusArea == null || !stasis.FocusArea.enabled) continue;
+            var box = stasis.FocusArea.bounds;
+            float start = 0, end = freeTravel;
+            if (!ClipAxis(from.x, direction.x, box.min.x, box.max.x, ref start, ref end) ||
+                !ClipAxis(from.y, direction.y, box.min.y, box.max.y, ref start, ref end)) continue;
+            stasisCuts.Add(start);
+            stasisCuts.Add(end);
+        }
+        if (stasisCuts.Count == 0) return freeTravel;
+        stasisCuts.Sort();
+        float covered = 0;
+        // The budget is speed * time at normal speed. Charge each segment once.
+        foreach (float end in stasisCuts)
+        {
+            if (end <= covered) continue;
+            var zone = FindOrbitZone(from + direction * ((covered + end) * .5f));
+            float scale = zone is StasisZone stasis ? stasis.ProjectileScale : 1f;
+            float cost = (end - covered) / scale;
+            if (cost >= freeTravel) return covered + freeTravel * scale;
+            covered = end;
+            freeTravel -= cost;
+        }
+        return covered + freeTravel;
+    }
+
+    private static bool ClipAxis(float origin, float direction, float min, float max, ref float start, ref float end)
+    {
+        if (Mathf.Abs(direction) < .000001f) return origin >= min && origin <= max;
+        float a = (min - origin) / direction;
+        float b = (max - origin) / direction;
+        start = Mathf.Max(start, Mathf.Min(a, b));
+        end = Mathf.Min(end, Mathf.Max(a, b));
+        return start < end;
     }
 
     private void EnsureFocusOverlay()
@@ -535,7 +593,11 @@ public sealed class LevelAnomalyController : MonoBehaviour
                 activeLocalZones.RemoveAt(i);
         }
 
-        if (!isActiveAndEnabled || activeLocalZones.Count == 0)
+        int index = activeLocalZones.Count - 1;
+        if (UsesSegmentedOrbitAnomalies)
+            while (index >= 0 && activeLocalZones[index].Source is LocalAnomalyZone field && field != PlayerZone) index--;
+
+        if (!isActiveAndEnabled || index < 0)
         {
             visual?.Hide();
             displayedLocalAnomaly = null;
@@ -543,10 +605,8 @@ public sealed class LevelAnomalyController : MonoBehaviour
             return;
         }
 
-        LocalAnomalyData data =
-            activeLocalZones[activeLocalZones.Count - 1].Data;
-
-        Object source = activeLocalZones[activeLocalZones.Count - 1].Source;
+        LocalAnomalyData data = activeLocalZones[index].Data;
+        Object source = activeLocalZones[index].Source;
         if (localCardVisible && displayedLocalAnomaly == data && displayedLocalSource == source)
             return;
 
@@ -855,6 +915,7 @@ public sealed class LevelAnomalyController : MonoBehaviour
     {
         RunStateManager.Instance?.UnregisterSceneCleanup(ReleaseRunScene);
         Clear();
+        PlayerZone = null;
         focusedZone = null;
         hasFocusGeometry = false;
         focusAmount = 0f;

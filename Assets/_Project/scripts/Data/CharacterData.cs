@@ -27,6 +27,7 @@ public class CharacterData : ScriptableObject
     public string orbitalPatternKey;
     public string traitKey;
     public string descriptionKey;
+    public string controlsHintKey;
 
     public string LocalizedName => LocalizationService.EnsureExists().Get(nameKey);
     public string LocalizedCombatTypeDisplayName => LocalizationService.EnsureExists().Get(orbitalPatternKey);
@@ -35,6 +36,11 @@ public class CharacterData : ScriptableObject
 
     [Header("Combat")]
     public CharacterCombatType combatType = CharacterCombatType.AutoFire;
+
+    [Header("Station controls")]
+    [Min(1f)] public float rotationRecoveryMultiplier = 1f;
+    public bool keepRotationDuringBulletTime;
+    [Min(1f)] public float centerRangeMultiplier = 1f;
 
     public Sprite portrait;
     [SerializeField] private Sprite gameplayIcon;

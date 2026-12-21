@@ -21,7 +21,7 @@ using Part = Subject42.Combat.Telekinetic.TelekineticPart;
 
 // Bounded visual fixture. It runs in the existing user Editor and captures its real Game View.
 // No scene/prefab saving, no player builds, no changes to the persistent profile.
-public sealed class TelekineticVisualCorrectionTests
+public sealed partial class TelekineticVisualCorrectionTests
 {
     public const string Output="Artifacts/GeneratedQA/TelekineticVisualCorrection";
     private const string SceneKey="Subject42.TelekineticVisualCorrection.SceneSetup";
@@ -42,11 +42,17 @@ public sealed class TelekineticVisualCorrectionTests
         Assert.That(button.targetGraphic.raycastTarget,Is.True);
         Assert.That(button.onClick.GetPersistentEventCount(),Is.EqualTo(1));
         Assert.That(hint.GetComponent<CanvasGroup>().alpha,Is.EqualTo(1),"Authored Edit Mode visibility");
-        var gold=(HudIconNumber)new SerializedObject(hud).FindProperty("goldCounter").objectReferenceValue;
-        Assert.That(hint.parent,Is.EqualTo(gold.transform.parent));
-        Assert.That(button.targetGraphic.color,Is.EqualTo(gold.GetComponentInChildren<UnityEngine.UI.Image>().color));
+        var data=new SerializedObject(hud);
+        var gold=(HudIconNumber)data.FindProperty("goldCounter").objectReferenceValue;
+        var vitals=(Component)data.FindProperty("combatVitals").objectReferenceValue;
+        Assert.That(gold.transform.IsChildOf(vitals.transform),Is.True);
+        // The compact HUD puts gold in Combat vitals. Tab shares the RunCounters column with kills.
+        var kills=(HudIconNumber)data.FindProperty("killsCounter").objectReferenceValue;
+        Assert.That(hint.parent,Is.SameAs(kills.transform.parent));
+        Assert.That(hint.parent.name,Is.EqualTo("RunCounters"));
+        Assert.That(button.targetGraphic.color,Is.EqualTo(kills.GetComponentInChildren<UnityEngine.UI.Image>().color));
         var label=hint.GetComponentInChildren<TMPro.TMP_Text>(); Assert.That(label.text,Is.EqualTo("Tab"));
-        Assert.That(label.font,Is.EqualTo(gold.GetComponentInChildren<TMPro.TMP_Text>().font));
+        Assert.That(label.font,Is.EqualTo(kills.GetComponentInChildren<TMPro.TMP_Text>().font));
         Assert.That(hint.GetComponentsInChildren<UnityEngine.UI.Image>().Single(i=>i.name=="Icon").sprite,Is.Not.Null);
         var hintReference=new SerializedObject(hud).FindProperty("constructorHint");
         Assert.That(((Component)hintReference.objectReferenceValue).transform,Is.EqualTo(hint));
@@ -528,7 +534,7 @@ public sealed class TelekineticVisualCorrectionTests
             AlignEnemy(enemy, origin + new Vector2(x, y));
         }
 
-        private void Equip(params (Part kind, int x, int y, int turns)[] parts)
+        public void Equip(params (Part kind, int x, int y, int turns)[] parts)
         {
             Assert.That(station.Interaction.OpenConstructor(), Is.True);
             StowAll(rig);
@@ -1822,6 +1828,16 @@ public sealed class TelekineticVisualCorrectionTests
     private static IEnumerator Capture(string name, int width, int height, int settleFrames = 4)
     {
         yield return Frames(settleFrames);
+        // A Game View focus change during a multi-scene run can switch back to Free Aspect.
+        if (width == 1600 && height == 900 && (Screen.width != width || Screen.height != height))
+        {
+            BunkerDebugTools.SetGameView1600();
+            var view = EditorWindow.GetWindow(typeof(EditorWindow).Assembly.GetType("UnityEditor.GameView"));
+            view.Focus();
+            view.Repaint();
+            yield return CoreTestSupport.Await(() => Screen.width == width && Screen.height == height);
+            yield return Frames(settleFrames);
+        }
         Assert.That(Screen.width,Is.EqualTo(width)); Assert.That(Screen.height,Is.EqualTo(height));
         string path=CapturePath(name); if(File.Exists(path)) File.Delete(path);
         ScreenCapture.CaptureScreenshot(path);

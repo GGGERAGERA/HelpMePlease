@@ -1,0 +1,469 @@
+#if UNITY_EDITOR
+using System.Collections;
+using System.Linq;
+using NUnit.Framework;
+using Subject42.Combat.OrbitalStation;
+using Subject42.Combat.Telekinetic;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.TestTools;
+using Part = Subject42.Combat.Telekinetic.TelekineticPart;
+
+public sealed partial class TelekineticVisualCorrectionTests
+{
+    private static LocalAnomalyZone Field(LocalAnomalyType type, Vector2 center, float width, float height = 5)
+    {
+        var data = AssetDatabase.LoadAssetAtPath<LocalAnomalyData>($"Assets/_Project/Data/Anomalies/LocalAnomaly_{type}.asset");
+        var field = LevelAnomalyController.Instance.SpawnSiteZone(data, center, new Vector2(width, height));
+        Assert.That(field, Is.Not.Null);
+        Physics2D.SyncTransforms();
+        return field;
+    }
+
+    private static Vector2 PrepareField(CharacterSpawner player)
+    {
+        var station = player.Station;
+        station.enabled = false;
+        ((ProductionOrbitalCombatAdapter)station.Combat).DebugClearProjectiles();
+        var body = player.SpawnedPlayer.GetComponent<Rigidbody2D>();
+        var area = GameplayAreaService.Instance.PlayableArea.bounds;
+        var zones = Object.FindObjectsByType<LocalAnomalyZone>(FindObjectsSortMode.None);
+        for (int y = 4; y < 16; y++)
+        for (int x = 4; x < 16; x++)
+        {
+            Vector2 start = new(Mathf.Lerp(area.min.x, area.max.x, x / 20f), Mathf.Lerp(area.min.y, area.max.y, y / 20f));
+            var bounds = new Bounds(start + Vector2.right * 2, new Vector3(12, 8, 10));
+            if (zones.Any(z => z.FocusArea != null && z.FocusArea.bounds.Intersects(bounds))) continue;
+            if (Physics2D.OverlapBoxAll(start, new Vector2(3, 3), 0).Any(c => !c.isTrigger && c.attachedRigidbody != body)) continue;
+            body.position = start;
+            body.transform.position = start;
+            body.linearVelocity = Vector2.zero;
+            Physics2D.SyncTransforms();
+            station.GetComponent<OrbitalCenterShift>().Refresh();
+            return start;
+        }
+        Assert.Fail("No clear area to compare field boundaries.");
+        return default;
+    }
+
+    [Category("Core"), UnityTest, Timeout(90000)]
+    public IEnumerator StasisInMvp()
+    {
+        OpenStartScreen();
+        yield return new EnterPlayMode();
+        yield return RunWeaponScenario(CheckStasis);
+    }
+
+    private static IEnumerator CheckStasis(CharacterSpawner player)
+    {
+        var origin = PrepareField(player);
+        var station = player.Station;
+        var rig = station.Rig;
+        var world = LevelAnomalyController.Instance;
+        var combat = (ProductionOrbitalCombatAdapter)station.Combat;
+        var movement = player.SpawnedPlayer.GetComponent<CharacterMovement2D>();
+        var setup = new ModuleScenario(station, new EnemyHealth[0]);
+        setup.Equip((Part.Pistol, 1, 0, 0), (Part.Pistol, -1, 0, 0));
+        float walking = movement.WalkingSpeed;
+        var field = Field(LocalAnomalyType.Stasis, origin + Vector2.right * 2, 2);
+        yield return Frames(8);
+        var center = station.GetComponent<OrbitalCenterShift>();
+        yield return WaitForPointer(center);
+        Steer(center, Vector2.right * 1.5f, 1);
+        rig.AutoRotate = true;
+        rig.Tick(.5f, false, false, true);
+        Assert.That(rig.ActiveAnomaly, Is.Null, "Only the station entered Stasis.");
+        Assert.That(rig.Angle, Is.EqualTo(6).Within(.001));
+        rig.AutoRotate = false;
+        Steer(center, Vector2.zero, 1, false);
+        Assert.That(movement.WalkingSpeed, Is.EqualTo(walking).Within(.001));
+
+        var shots = (IList)combat.GetType().GetField("projectiles", Hidden).GetValue(combat);
+        void Shoot()
+        {
+            combat.SpawnRigDirectionalProjectile(origin, Vector2.right, rig.Pistol, null, 8, 1, 0);
+        }
+        void CheckPosition(float distance)
+        {
+            var shot = shots.Cast<object>().Single(s => (bool)s.GetType().GetField("Active").GetValue(s));
+            var position = (Vector2)shot.GetType().GetField("Position").GetValue(shot);
+            Assert.That(position.x - origin.x, Is.EqualTo(distance).Within(.001), "World distance");
+            Assert.That((float)shot.GetType().GetField("RemainingRange").GetValue(shot),
+                Is.EqualTo(rig.Pistol.Range - distance).Within(.001), "Range spent only on distance travelled");
+        }
+        Shoot();
+        float speed = rig.Pistol.ProjectileSpeed;
+        combat.Tick(2 / speed);
+        CheckPosition(1.45f);
+        combat.Tick((2 / .45f) / speed);
+        CheckPosition(4);
+        combat.Tick((rig.Pistol.Range - 4.01f) / speed);
+        Assert.That(combat.LabActiveProjectileCount, Is.EqualTo(1));
+        combat.Tick(.02f / speed);
+        Assert.That(combat.LabActiveProjectileCount, Is.Zero);
+        Shoot();
+        combat.Tick((2 + 2 / .45f) / speed);
+        CheckPosition(4);
+        combat.DebugClearProjectiles();
+
+        var source = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/prefabs/projectiles/Enemy/p_Enemy_Bullet.prefab");
+        var bullet = Object.Instantiate(source, origin + new Vector2(1.5f, 1.5f), Quaternion.identity).GetComponent<EnemyProjectile>();
+        bullet.Initialize(Vector2.right);
+        foreach (float x in new[] { 1.5f, 3.5f })
+        {
+            bullet.transform.position = origin + new Vector2(x, 1.5f);
+            Physics2D.SyncTransforms();
+            yield return Frames(3);
+            Vector2 previous = bullet.transform.position;
+            yield return null;
+            var wind = WorldRuleController.Instance != null ? WorldRuleController.Instance.ProjectileWindVelocity : Vector2.zero;
+            var expected = (Vector2.right * 4 + wind) * (x < 3 ? .45f : 1);
+            var actual = ((Vector2)bullet.transform.position - previous) / Time.deltaTime;
+            Assert.That((actual - expected).magnitude, Is.LessThan(.01f), "Enemy shot speed, including trigger contacts.");
+            Assert.That((bullet.DebugTravelVelocity - expected).magnitude, Is.LessThan(.01f));
+        }
+        Object.Destroy(bullet.gameObject);
+        world.CollapseSiteZone(field);
+        field = Field(LocalAnomalyType.Stasis, origin, 3);
+        yield return Frames(10);
+        Assert.That(movement.WalkingSpeed / walking, Is.EqualTo(Mathf.Lerp(1, .65f,
+            RunStateManager.Instance.AnomalyModifiers.StasisPlayerEffectMultiplier)).Within(.001));
+        rig.AutoRotate = true;
+        float angle = rig.Angle;
+        rig.Tick(1, false, false, true);
+        rig.Tick(1, true, false, true);
+        Assert.That(Mathf.DeltaAngle(angle, rig.Angle), Is.EqualTo(6 + 45).Within(.001));
+        Assert.That(rig.RotationEnergy, Is.EqualTo(75).Within(.001));
+        world.CollapseSiteZone(field);
+        rig.Tick(.5f, true, false, true);
+        Assert.That(Mathf.DeltaAngle(angle, rig.Angle), Is.EqualTo(96).Within(.001));
+        Assert.That(movement.WalkingSpeed, Is.EqualTo(walking).Within(.001));
+        yield return ShowSite(player, LocalAnomalyType.Stasis);
+        station.enabled = true;
+    }
+
+    // Inspect the generated site with its normal territory fill and boundary, in addition to
+    // the narrow controlled fields used for deterministic measurements.
+    private static IEnumerator ShowSite(CharacterSpawner player, LocalAnomalyType type)
+    {
+        var areaCenter = GameplayAreaService.Instance.PlayableArea.bounds.center;
+        var site = ProductionAnomalySite.ActiveSites.FirstOrDefault(s =>
+        {
+            if (s.IsSpecial || s.AnomalyZone == null || s.AnomalyZone.AnomalyType != type) return false;
+            var rect = s.TerritoryBounds;
+            float outside = rect.center.x > areaCenter.x ? rect.xMin - 2.5f : rect.xMax + 2.5f;
+            return LevelAnomalyController.Instance.FindOrbitZone(new Vector2(outside, rect.center.y))?.AnomalyType != type;
+        });
+        if (site == null)
+        {
+            Debug.Log($"[Demo5] This route has no {type} site.");
+            yield break;
+        }
+        var body = player.SpawnedPlayer.GetComponent<Rigidbody2D>();
+        var station = player.Station;
+        var center = station.GetComponent<OrbitalCenterShift>();
+        var movement = body.GetComponent<CharacterMovement2D>();
+        var filter = movement.DirectionalInputFilter;
+        movement.DirectionalInputFilter = null;
+        var bounds = site.TerritoryBounds;
+        float side = bounds.center.x > GameplayAreaService.Instance.PlayableArea.bounds.center.x ? 1 : -1;
+        Vector2 start = new((side > 0 ? bounds.xMin : bounds.xMax) - side * 2.5f, bounds.center.y);
+        body.position = start;
+        body.transform.position = start;
+        Physics2D.SyncTransforms();
+        center.Refresh();
+        var rig = station.Rig;
+        rig.AutoRotate = false;
+        station.State.TelekineticAngle = side > 0 ? 0 : 180;
+        yield return Frames(45);
+        yield return WaitForPointer(center);
+        Steer(center, Vector2.right * (side * 2.5f), 1);
+        rig.Tick(0, false, false, true);
+        var gun = rig.Build.At(Vector2Int.right);
+        var opposite = rig.Build.At(Vector2Int.left);
+        Assert.That(rig.ActiveAnomaly, Is.Not.EqualTo(type));
+        if (type == LocalAnomalyType.Berserk)
+        {
+            Assert.That(rig.RateFactor(gun), Is.EqualTo(1.5f));
+            Assert.That(rig.RateFactor(opposite), Is.EqualTo(1));
+        }
+        else if (type == LocalAnomalyType.Glitch)
+        {
+            rig.Tick(7.25f, false, false, true);
+            Assert.That(rig.GlitchWarning, Is.True);
+            yield return Capture("glitch-warning");
+            LocalizationService.Instance.SetLanguage(GameLanguage.English);
+            rig.Tick(1, false, false, true);
+            Assert.That(rig.GlitchWarning, Is.False);
+            Assert.That(rig.RateFactor(gun), Is.Not.EqualTo(1.5f));
+        }
+        else
+        {
+            var combat = (ProductionOrbitalCombatAdapter)station.Combat;
+            combat.SpawnRigDirectionalProjectile(start, Vector2.right * side, rig.Pistol, null, 8, 1, 0);
+            combat.Tick(6 / rig.Pistol.ProjectileSpeed);
+        }
+        Debug.Log($"[Demo5] Captured generated {type} site");
+        yield return Capture("site-" + type);
+        movement.DirectionalInputFilter = filter;
+    }
+
+    [Category("Core"), UnityTest, Timeout(90000)]
+    public IEnumerator BerserkInMvp()
+    {
+        OpenStartScreen();
+        yield return new EnterPlayMode();
+        yield return RunWeaponScenario(CheckBerserk);
+    }
+
+    private static IEnumerator CheckBerserk(CharacterSpawner player)
+    {
+        var origin = PrepareField(player);
+        var station = player.Station;
+        var rig = station.Rig;
+        var center = station.GetComponent<OrbitalCenterShift>();
+        var setup = new ModuleScenario(station, new EnemyHealth[0]);
+        setup.Equip((Part.Pistol, 1, 0, 0), (Part.Pistol, -1, 0, 0));
+        var world = LevelAnomalyController.Instance;
+        var field = Field(LocalAnomalyType.Berserk, origin + Vector2.right * 6, 2);
+        yield return Frames(6);
+        var right = rig.Build.At(Vector2Int.right);
+        var left = rig.Build.At(Vector2Int.left);
+        yield return WaitForPointer(center);
+        Steer(center, Vector2.right * 4.5f, 1);
+        int rightBefore = right.Shots, leftBefore = left.Shots;
+        right.ShotRemaining = left.ShotRemaining = 1;
+        rig.Tick(.7f, false, false, true);
+        Assert.That(rig.ActiveAnomaly, Is.Null);
+        Assert.That(rig.RateFactor(right), Is.EqualTo(1.5f));
+        Assert.That(rig.RateFactor(left), Is.EqualTo(1));
+        Assert.That(right.Shots - rightBefore, Is.EqualTo(1));
+        Assert.That(left.Shots - leftBefore, Is.Zero);
+        Assert.That(left.ShotRemaining, Is.EqualTo(.3f).Within(.001));
+        rig.Tick(.5f, true, false, true);
+        Assert.That(rig.RotationEnergy, Is.EqualTo(87.5f).Within(.001));
+        station.State.TelekineticAngle = 180;
+        rig.Tick(0, false, false, true);
+        Assert.That(rig.RateFactor(left), Is.EqualTo(1.5f));
+        Assert.That(rig.RateFactor(right), Is.EqualTo(1));
+        Steer(center, Vector2.zero, 1, false);
+        world.CollapseSiteZone(field);
+
+        // At the seam the same point belongs to the field it approached from.
+        var cold = Field(LocalAnomalyType.Stasis, origin - Vector2.right * 1.5f, 3);
+        field = Field(LocalAnomalyType.Berserk, origin + Vector2.right * 1.5f, 3);
+        Assert.That(world.FindOrbitZone(origin, cold), Is.SameAs(cold));
+        Assert.That(world.FindOrbitZone(origin, field), Is.SameAs(field));
+        Assert.That(world.FindOrbitZone(origin + Vector2.right * .01f, cold), Is.SameAs(field));
+        var target = WeaponTarget();
+        var movement = target.GetComponent<EnemyMovement>();
+        var speed = movement.GetType().GetField("anomalySpeedMultiplier", Hidden);
+        Assert.That(speed, Is.Not.Null);
+        foreach (float x in new[] { -.12f, .12f, -.12f })
+        {
+            target.transform.position = origin + new Vector2(x, 1.6f);
+            target.GetComponent<Rigidbody2D>().position = target.transform.position;
+            Physics2D.SyncTransforms();
+            yield return Frames(6);
+            Assert.That((float)speed.GetValue(movement), Is.EqualTo(x < 0 ? .65f : 1.5f).Within(.001), "One field per enemy.");
+        }
+        Object.Destroy(target.gameObject);
+        world.CollapseSiteZone(cold);
+        rig.Tick(.4f, true, false, true);
+        Assert.That(rig.ActiveAnomaly, Is.EqualTo(LocalAnomalyType.Berserk));
+        Assert.That(rig.RotationEnergy, Is.EqualTo(70).Within(.001));
+        setup.Equip((Part.Saw, 1, 0, 0));
+        rig.Tick(0, false, false, true);
+        Assert.That(rig.RateFactor(rig.Build.Items.Single()), Is.EqualTo(1));
+        world.CollapseSiteZone(field);
+        // Only the centroid, not the first cell or the muzzle, determines a two-cell gun's rate.
+        setup.Equip((Part.Sniper, 1, 0, 1));
+        field = Field(LocalAnomalyType.Berserk, origin + Vector2.right * (1.5f * rig.CellSpacing), .4f);
+        rig.Tick(0, false, false, true);
+        Assert.That(rig.RateFactor(rig.Build.Items.Single()), Is.EqualTo(1.5f));
+        world.CollapseSiteZone(field);
+        rig.Tick(0, false, false, true);
+        Assert.That(rig.RateFactor(rig.Build.Items.Single()), Is.EqualTo(1));
+        setup.Equip((Part.Pistol, 1, 0, 0), (Part.Pistol, -1, 0, 0));
+        yield return ShowSite(player, LocalAnomalyType.Berserk);
+        station.enabled = true;
+    }
+
+    [Category("Core"), UnityTest, Timeout(120000)]
+    public IEnumerator GlitchInMvp()
+    {
+        OpenStartScreen();
+        yield return new EnterPlayMode();
+        yield return RunWeaponScenario(CheckGlitch);
+    }
+
+    private static string Layout(TelekineticBuild build) => string.Join("|", build.Items
+        .Select(p => $"{p.Id}/{p.Kind}/{p.Level}/{p.Position}/{p.QuarterTurns}/{p.AimSteps}")
+        .Concat(build.Reserve.Select(p => $"reserve/{p.Id}/{p.Kind}/{p.Level}")));
+
+    private static IEnumerator CheckGlitch(CharacterSpawner player)
+    {
+        var origin = PrepareField(player);
+        var station = player.Station;
+        var rig = station.Rig;
+        var setup = new ModuleScenario(station, new EnemyHealth[0]);
+        var world = LevelAnomalyController.Instance;
+        var field = Field(LocalAnomalyType.Glitch, origin + Vector2.right * 2.35f, 2);
+        void Step(float dt) => rig.Tick(dt, false, false, true);
+        setup.Equip((Part.Pistol, 1, 0, 0), (Part.FR, 2, 0, 0));
+        Step(7.5f);
+        Assert.That(rig.GlitchWarning, Is.False, "No partner.");
+        Step(.5f);
+        Assert.That(rig.RateFactor(rig.Build.At(Vector2Int.right)), Is.EqualTo(1.5f));
+        setup.Equip((Part.Pistol, 1, 0, 0), (Part.FR, 2, 0, 0), (Part.DMG, 1, 1, 1));
+        var gun = rig.Build.At(Vector2Int.right);
+        var rate = rig.Build.At(Vector2Int.right * 2);
+        var damage = rig.Build.At(Vector2Int.one);
+        damage.Level = 2;
+        gun.ShotRemaining = 200;
+        var baseline = Layout(rig.Build);
+        void Normal()
+        {
+            Assert.That(rig.DamageFactor(gun), Is.EqualTo(1.75f));
+            Assert.That(rig.RateFactor(gun), Is.EqualTo(1.5f));
+        }
+        Step(6.99f);
+        Assert.That(rig.GlitchWarning, Is.False);
+        Step(.26f);
+        Assert.That(rig.ActiveAnomaly, Is.Null, "Both modules are in Glitch, the gun and hero are outside.");
+        Assert.That(world.FindOrbitZone(origin + Vector2.right * rig.CellSpacing), Is.Null);
+        Assert.That(rig.GlitchWarning, Is.True);
+        Normal();
+        var pairs = (IList)typeof(TelekineticRig).GetField("pairs", Hidden).GetValue(rig);
+        var pair = pairs[0];
+        var selected = pair.GetType().GetField("Boost").GetValue(pair);
+        bool boostDamage = selected == damage;
+        for (int i = 0; i < 2; i++)
+        {
+            Assert.That(station.Interaction.OpenConstructor(), Is.True);
+            Assert.That(Time.timeScale, Is.Zero);
+            float seconds = rig.CombatSeconds;
+            rig.Tick(9, false, false, false);
+            if (i == 0) yield return Capture("glitch-tab");
+            station.Interaction.CloseConstructor();
+            Assert.That(rig.CombatSeconds, Is.EqualTo(seconds));
+            Assert.That(pairs[0], Is.SameAs(pair));
+            Assert.That(rig.GlitchWarning, Is.True);
+        }
+        Step(.75f);
+        Assert.That(rig.GlitchWarning, Is.False);
+        Assert.That(rig.DamageFactor(gun), Is.EqualTo(boostDamage ? 2.125f : 1f));
+        Assert.That(rig.RateFactor(gun), Is.EqualTo(boostDamage ? 1f : 1.75f));
+        Assert.That(Layout(rig.Build), Is.EqualTo(baseline));
+        Step(2.99f);
+        Assert.That(pairs.Count, Is.EqualTo(1));
+        Step(.01f);
+        Normal();
+        Assert.That(Layout(rig.Build), Is.EqualTo(baseline));
+
+        Step(4.5f);
+        Assert.That(rig.GlitchWarning, Is.True);
+        Assert.That(station.Interaction.OpenConstructor(), Is.True);
+        Assert.That(rig.Move(rate, new Vector2Int(1, -1)), Is.True);
+        Assert.That(rig.GlitchWarning, Is.False, "Leaving before the pulse cancels both targets.");
+        Assert.That(rig.Move(rate, new Vector2Int(2, 0)), Is.True);
+        station.Interaction.CloseConstructor();
+        Step(.5f);
+        Normal();
+        Assert.That(pairs, Is.Empty, "No replacement or reroll.");
+        Step(7);
+        Assert.That(rig.GlitchWarning, Is.True);
+        Step(1);
+        Assert.That(station.Interaction.OpenConstructor(), Is.True);
+        float damageDuringPulse = rig.DamageFactor(gun);
+        Assert.That(rig.Move(rate, new Vector2Int(1, -1)), Is.True);
+        Assert.That(rig.RateFactor(gun), Is.EqualTo(1.5f));
+        Assert.That(rig.DamageFactor(gun), Is.EqualTo(damageDuringPulse));
+        Assert.That(rig.Move(rate, new Vector2Int(2, 0)), Is.True);
+        Assert.That(rig.RateFactor(gun), Is.EqualTo(1.5f), "Returning does not reinstate the expired effect.");
+        Assert.That(rig.Remove(damage), Is.True);
+        Assert.That(pairs, Is.Empty);
+        Assert.That(rig.Place(Part.DMG, Vector2Int.one, 1), Is.True);
+        station.Interaction.CloseConstructor();
+        Normal();
+        Assert.That(Layout(rig.Build), Is.EqualTo(baseline));
+
+        setup.Equip((Part.Pistol, 1, 0, 0), (Part.Knock, 1, 1, 1), (Part.FR, 2, 0, 0));
+        // Move the field edge to include the single-cell KNOCK.
+        world.CollapseSiteZone(field);
+        field = Field(LocalAnomalyType.Glitch, origin + Vector2.right * 2, 2.5f);
+        rig.Build.At(Vector2Int.one).Level = 3;
+        Step(7);
+        Assert.That(rig.GlitchWarning, Is.True);
+        Step(1);
+        Assert.That(rig.RateFactor(rig.Build.At(Vector2Int.right)), Is.EqualTo(1.75f), "Capped KNOCK III cannot be boosted.");
+        world.CollapseSiteZone(field);
+        Step(0);
+        Assert.That(pairs, Is.Empty);
+        Assert.That(rig.RateFactor(rig.Build.At(Vector2Int.right)), Is.EqualTo(1.5f));
+        setup.Equip((Part.Pistol, 1, 0, 0), (Part.FR, 2, 0, 0), (Part.DMG, 1, 1, 1), (Part.Pistol, -1, 0, 0));
+        yield return ShowSite(player, LocalAnomalyType.Glitch);
+        station.enabled = true;
+    }
+
+    [Category("Core"), UnityTest, Timeout(120000)]
+    public IEnumerator GlitchSectorAndDeathInMvp()
+    {
+        OpenStartScreen();
+        yield return new EnterPlayMode();
+        yield return RunWeaponScenario(CheckGlitchCleanup);
+    }
+
+    private static IEnumerator CheckGlitchCleanup(CharacterSpawner player)
+    {
+        var origin = PrepareField(player);
+        var station = player.Station;
+        var rig = station.Rig;
+        new ModuleScenario(station, new EnemyHealth[0]).Equip(
+            (Part.Pistol, 1, 0, 0), (Part.FR, 2, 0, 0), (Part.DMG, 1, 1, 1));
+        var reserve = rig.Build.Grant(Part.Echo);
+        reserve.Level = 2;
+        var registry = typeof(TelekineticRig).GetField("pairs", Hidden);
+        var pairs = (IList)registry.GetValue(rig);
+        Field(LocalAnomalyType.Glitch, origin + Vector2.right * 2.35f, 2);
+        rig.Tick(7, false, false, true);
+        Assert.That(rig.GlitchWarning, Is.True);
+        rig.Tick(1, false, false, true);
+        Assert.That(rig.RateFactor(rig.Build.At(Vector2Int.right)), Is.Not.EqualTo(1.5f));
+        var ids = rig.Build.Items.Concat(rig.Build.Reserve).Select(item => item.Id).ToArray();
+        // Keep the final pose until the exit. The ordinary route reward may change one level.
+        yield return CoreTestSupport.LeaveSectorViaExit();
+        var run = RunStateManager.Instance;
+        var choice = Object.FindFirstObjectByType<LevelChoiceManager>();
+        yield return CoreTestSupport.Await(() => choice.IsChoosing);
+        var afterReward = Layout(run.OrbitalStationState.Telekinetic);
+        Assert.That(choice.DebugSelectFirstRule(), Is.True);
+        yield return CoreTestSupport.Await(() => !SceneTransitionOverlay.IsTransitioning &&
+            run.CurrentSector.SectorNumber == 2 && RunFlowController.Instance.Phase == RunPhase.NormalSector);
+        player = Object.FindFirstObjectByType<CharacterSpawner>();
+        Assert.That(pairs, Is.Empty, "Old sector pulse survived teardown.");
+        station = player.Station;
+        rig = station.Rig;
+        Assert.That(rig.Build.ValidateInventory(), Is.True);
+        Assert.That(Layout(rig.Build), Is.EqualTo(afterReward));
+        Assert.That(rig.Build.Items.Concat(rig.Build.Reserve).Select(item => item.Id), Is.EquivalentTo(ids));
+        Assert.That(rig.Build.Reserve.Single(p => p.Id == reserve.Id).Level, Is.GreaterThanOrEqualTo(2));
+        Assert.That((IList)registry.GetValue(rig), Is.Empty);
+        Object.FindFirstObjectByType<EnemySpawner>().StopSpawning();
+        origin = PrepareField(player);
+        Field(LocalAnomalyType.Glitch, origin + Vector2.right * 2.35f, 2);
+        rig.Tick(7, false, false, true);
+        Assert.That(rig.GlitchWarning, Is.True);
+        rig.Tick(1, false, false, true);
+        pairs = (IList)registry.GetValue(rig);
+        Assert.That(pairs.Count, Is.EqualTo(1));
+        var health = player.SpawnedPlayer.GetComponent<PlayerHealth>();
+        health.DebugInvulnerable = false;
+        station.enabled = true;
+        Assert.That(health.TakeDamage(100000, Vector2.left), Is.True);
+        Assert.That(health.IsDead, Is.True);
+        yield return CoreTestSupport.Await(() => pairs.Count == 0);
+        Assert.That(station == null || !station.IsInitialized, Is.True);
+    }
+}
+#endif

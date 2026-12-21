@@ -115,7 +115,7 @@ namespace Subject42.Combat.Telekinetic
             float damage = BaseDamage(item) * modifiers.DamageMultiplier * modifiers.CritMultiplier;
             return new CapturedAttack
             {
-                Item=item,Profile=profile,Damage=damage,AttacksPerSecond=modifiers.RateMultiplier/BaseAttackInterval(item),
+                Item=item,Profile=profile,Damage=damage,AttacksPerSecond=modifiers.RateMultiplier*FieldRate(item)/BaseAttackInterval(item),
                 Ricochets=modifiers.Ricochets,Volleys=1+modifiers.ExtraAttacks,EchoFractions=modifiers.EchoFractions,
                 Impact=new ImpactCharge { Source=item, Links=modifiers.Links, SplashDamage=damage*modifiers.SplashFraction,
                     ChainDamage=damage*modifiers.ChainFraction,
@@ -139,7 +139,7 @@ namespace Subject42.Combat.Telekinetic
 
         private bool SweepDisk(TelekineticItem blade, Vector2 center)
         {
-            float radius = Saw.ContactRadius * station.State.ContactSizeMultiplier;
+            float radius = DiskRadius;
             diskContacts.Clear();
             if (previousDiskPose is { } previous)
             {

@@ -519,7 +519,11 @@ namespace Subject42.Combat.OrbitalStation
         {
             // Stored world position prevents station/player translation from dragging an airborne shot.
             Vector2 from = projectile.Position;
-            float distance = Mathf.Min(projectile.Speed * deltaTime, projectile.RemainingRange);
+            float travel = projectile.Speed * deltaTime;
+            var zones = LevelAnomalyController.Instance;
+            if (zones != null)
+                travel = zones.ProjectileTravel(from, projectile.Direction, travel);
+            float distance = Mathf.Min(travel, projectile.RemainingRange);
             projectileHits.Clear();
             if (projectile.BodySize != Vector2.zero)
                 Physics2D.CapsuleCast(from, projectile.BodySize, CapsuleDirection2D.Horizontal,

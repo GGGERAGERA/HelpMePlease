@@ -58,6 +58,7 @@ public sealed class BerserkZone : LocalAnomalyZone
 
     private MaterialPropertyBlock visualProperties;
     private float speedMultiplier = 1.5f;
+    internal float FireRateMultiplier => Data.BerserkFireRateMultiplier;
     private float visualFade;
     private float targetVisualFade;
     private int playerColliderCount;

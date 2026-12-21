@@ -73,16 +73,23 @@ namespace Subject42.Combat.Telekinetic { public sealed partial class Telekinetic
             SetVisualGroup(Construction,layer,floor-1);
             SetVisualGroup(Construction.Cast<Transform>().First(t=>t.name=="Telekinetic chassis / visual only"),layer,ChassisOrder);
         }
-        private void SyncViews(bool pruneLinks = true)
+        private void SyncViews()
         {
             // Rebuilding or relocating a blade isn't a swing through the intervening enemies.
             previousDiskPose = null;
-            if (pruneLinks) PruneDisconnectedLinks();
+            PruneDisconnectedLinks();
             ConfigureRigSorting();
             int visualLayer=Construction.GetComponent<SortingGroup>().sortingLayerID;
             var ids=new HashSet<int>(Build.Items.Select(c=>c.Id));
             foreach (var id in views.Keys.Where(id=>!ids.Contains(id)).ToArray())
-            { views[id].SetActive(false); Destroy(views[id]); views.Remove(id); weaponBodies.Remove(id); shotParticles.Remove(id); }
+            {
+                views[id].SetActive(false);
+                Destroy(views[id]);
+                views.Remove(id);
+                itemZones.Remove(id);
+                weaponBodies.Remove(id);
+                shotParticles.Remove(id);
+            }
             presentationRadius=CellSpacing*.65f;
             foreach (var c in Build.Items)
             {

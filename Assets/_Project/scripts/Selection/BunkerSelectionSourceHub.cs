@@ -301,13 +301,7 @@ public sealed class BunkerSelectionSourceHub : MonoBehaviour
             Icon = character.Portrait,
             CharacterVisual = character.GameplayIcon,
             IsCharacter = true,
-            Feature = LocalizationService.Instance.Get(character.Id switch
-            {
-                CharacterId.Gera => "bunker.subject.effect.circle",
-                CharacterId.DiMag => "bunker.subject.effect.eight",
-                CharacterId.Vika => "bunker.subject.effect.custom",
-                _ => character.traitKey
-            }),
+            Feature = character.LocalizedCombatTypeDescription,
             Description = character.LocalizedDescription,
             CanConfirm = true
         };

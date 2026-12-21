@@ -27,6 +27,7 @@ public sealed class LocalAnomalyData : ScriptableObject
     [SerializeField, Min(0.1f)] private float enemySpeedMultiplier = 1f;
     [Tooltip("Player movement multiplier while inside this anomaly zone.")]
     [SerializeField, Min(0.1f)] private float playerSpeedMultiplier = 1f;
+    [SerializeField, Min(1f)] private float berserkFireRateMultiplier = 1.5f;
     [Tooltip("Projectile movement multiplier inside a Stasis zone.")]
     [SerializeField, Min(0.1f)] private float projectileSpeedMultiplier = 0.45f;
     [Tooltip("Pickup movement multiplier inside a Stasis zone.")]
@@ -59,6 +60,7 @@ public sealed class LocalAnomalyData : ScriptableObject
     );
     public float EnemySpeedMultiplier =>
         Mathf.Max(0.1f, enemySpeedMultiplier);
+    public float BerserkFireRateMultiplier => Mathf.Max(1f, berserkFireRateMultiplier);
     public float PlayerSpeedMultiplier =>
         Mathf.Max(0.1f, playerSpeedMultiplier);
     public float ProjectileSpeedMultiplier =>

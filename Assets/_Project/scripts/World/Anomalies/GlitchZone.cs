@@ -122,7 +122,7 @@ public sealed class GlitchZone : LocalAnomalyZone
             deltaTime / PulseVisualDuration
         );
 
-        if (!effectsCleared && deltaTime > 0f)
+        if (!effectsCleared && deltaTime > 0f && (Controller == null || !Controller.UsesSegmentedOrbitAnomalies))
         {
             pulseTimer -= deltaTime;
 
@@ -207,11 +207,11 @@ public sealed class GlitchZone : LocalAnomalyZone
             RemoveAffected(affected);
     }
 
+    internal void ShowModulePulse() => pulseVisual = 1f;
+
     private void Pulse()
     {
         pulseVisual = 1f;
-        // In the segmented production run Glitch changes orbital geometry; actors never jump.
-        if (Controller != null && Controller.UsesSegmentedOrbitAnomalies) return;
         bool movedAny = false;
         Physics2D.SyncTransforms();
 

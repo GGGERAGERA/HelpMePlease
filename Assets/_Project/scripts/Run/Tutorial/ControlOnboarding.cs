@@ -6,16 +6,19 @@ public sealed class ControlOnboarding : MonoBehaviour
 {
     [SerializeField] private OnboardingStepDefinition movementStep, dashStep, orbitalShiftStep;
     [SerializeField] private OnboardingHint[] hints;
+    [SerializeField] private LocalizedText orbitalControls;
     [SerializeField] private bool followPlayer;
     private CharacterMovement2D movement;
     private OrbitalCenterShift orbital;
     private MetaProgressionManager progress;
 
-    public void Bind(CharacterMovement2D playerMovement, OrbitalCenterShift center = null)
+    public void Bind(CharacterMovement2D playerMovement, OrbitalCenterShift center = null, CharacterData character = null)
     {
         Unbind();
         movement = playerMovement;
         orbital = center;
+        if (orbitalControls != null && !string.IsNullOrEmpty(character?.controlsHintKey))
+            orbitalControls.SetKey(character.controlsHintKey);
         progress = MetaProgressionManager.EnsureExists();
         progress.TutorialCompleted += OnCompleted;
         foreach (var hint in hints) hint.Present(progress.IsTutorialCompleted(hint.Definition.Id));

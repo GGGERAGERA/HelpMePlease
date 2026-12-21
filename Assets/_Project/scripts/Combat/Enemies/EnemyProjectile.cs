@@ -15,9 +15,18 @@ public class EnemyProjectile : MonoBehaviour, IAnomalySpeedProjectile,
     private readonly AnomalyExternalVelocityStack
         anomalyExternalVelocity = new();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-    public Vector2 DebugTravelVelocity => direction * speed * anomalySpeed.Value +
-        (WorldRuleController.Instance != null ? WorldRuleController.Instance.ProjectileWindVelocity : Vector2.zero) + anomalyExternalVelocity.Value;
+    public Vector2 DebugTravelVelocity
+    {
+        get
+        {
+            var zones = LevelAnomalyController.Instance;
+            return zones != null && zones.UsesSegmentedOrbitAnomalies && zones.FindOrbitZone(transform.position) is StasisZone field
+                ? Velocity * field.ProjectileScale : Velocity;
+        }
+    }
 #endif
+    private Vector2 Velocity => direction * speed * anomalySpeed.Value +
+        (WorldRuleController.Instance != null ? WorldRuleController.Instance.ProjectileWindVelocity : Vector2.zero) + anomalyExternalVelocity.Value;
 
     public void Initialize(Vector2 shootDirection)
     {
@@ -38,14 +47,12 @@ public class EnemyProjectile : MonoBehaviour, IAnomalySpeedProjectile,
             return;
         }
 
-        Vector2 windVelocity = WorldRuleController.Instance != null
-            ? WorldRuleController.Instance.ProjectileWindVelocity
-            : Vector2.zero;
-        transform.position += (Vector3)(
-            (direction * speed * anomalySpeed.Value + windVelocity +
-             anomalyExternalVelocity.Value) *
-            Time.deltaTime
-        );
+        Vector2 step = Velocity * Time.deltaTime;
+        var zones = LevelAnomalyController.Instance;
+        float distance = step.magnitude;
+        if (zones != null && zones.UsesSegmentedOrbitAnomalies && distance > 0)
+            step *= zones.ProjectileTravel(transform.position, step / distance, distance) / distance;
+        transform.position += (Vector3)step;
     }
 
     private void OnTriggerEnter2D(Collider2D other)

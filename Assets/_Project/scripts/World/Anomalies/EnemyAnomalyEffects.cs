@@ -13,6 +13,8 @@ public sealed class EnemyAnomalyEffects : MonoBehaviour
     }
 
     private readonly List<ZoneEffect> effects = new();
+    private LocalAnomalyZone movementField;
+    private bool tracksField;
 
     private EnemyMovement movement;
     private SpriteRenderer bodyRenderer;
@@ -108,6 +110,7 @@ public sealed class EnemyAnomalyEffects : MonoBehaviour
 
     private void LateUpdate()
     {
+        if (tracksField && ResolveMovementField() != movementField) ApplyCombinedEffect();
         // Existing enemy clips also key SpriteRenderer.color. Compose Golden after
         // animation, through the same tint owner as territory and assignment FX.
         if (worldRuleTint != Color.white)
@@ -143,9 +146,23 @@ public sealed class EnemyAnomalyEffects : MonoBehaviour
         }
     }
 
+    private LocalAnomalyZone ResolveMovementField()
+    {
+        var controller = LevelAnomalyController.Instance;
+        return controller != null && controller.UsesSegmentedOrbitAnomalies
+            ? controller.FindOrbitZone(transform.position, movementField) : null;
+    }
+
+    private bool InactiveField(Object source) => tracksField &&
+        (source is StasisZone || source is BerserkZone) && source != movementField;
+
     private void ApplyCombinedEffect()
     {
         float combinedSpeed = 1f;
+        // Physics can report both sides of a seam. Keep independent weapon slows.
+        tracksField = LevelAnomalyController.Instance != null && LevelAnomalyController.Instance.UsesSegmentedOrbitAnomalies &&
+            effects.Exists(effect => effect.source is StasisZone || effect.source is BerserkZone);
+        movementField = tracksField ? ResolveMovementField() : null;
 
         for (int i = effects.Count - 1; i >= 0; i--)
         {
@@ -155,7 +172,7 @@ public sealed class EnemyAnomalyEffects : MonoBehaviour
                 continue;
             }
 
-            combinedSpeed *= effects[i].speedMultiplier;
+            if (!InactiveField(effects[i].source)) combinedSpeed *= effects[i].speedMultiplier;
         }
 
         if (movement != null)
@@ -174,7 +191,7 @@ public sealed class EnemyAnomalyEffects : MonoBehaviour
 
         for (int i = 0; i < effects.Count; i++)
         {
-            if (effects[i].order < latestOrder)
+            if (InactiveField(effects[i].source) || effects[i].order < latestOrder)
                 continue;
 
             latestOrder = effects[i].order;
@@ -201,6 +218,8 @@ public sealed class EnemyAnomalyEffects : MonoBehaviour
     {
         worldRuleTint = Color.white;
         effects.Clear();
+        movementField = null;
+        tracksField = false;
         nextOrder = 0;
 
         if (movement != null)

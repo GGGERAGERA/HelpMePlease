@@ -50,6 +50,7 @@ MonoBehaviour:
   orbitalShiftStep: {fileID: 11400000, guid: 090e74a3d9c4557746f2e4c553347c48, type: 2}
   hints:
   - {fileID: 2003}
+  orbitalControls: {fileID: 8727634219823354114}
   followPlayer: 1
 --- !u!1 &2000
 GameObject:
@@ -78,7 +79,7 @@ Transform:
   m_GameObject: {fileID: 2000}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 1.65, z: 0}
+  m_LocalPosition: {x: 0, y: 2.55, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -195,7 +196,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 3.5, y: 0.8}
+  m_SizeDelta: {x: 4.5, y: 1.1}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!23 &4657828890864382004
 MeshRenderer:

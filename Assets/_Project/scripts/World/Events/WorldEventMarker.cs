@@ -221,16 +221,23 @@ public class WorldEventMarker : MonoBehaviour
         if (screenPos.z < 0f)
             screenPos *= -1f;
 
-        float clampedX = Mathf.Clamp(
-            screenPos.x,
-            screenPadding,
-            Screen.width - screenPadding
-        );
+        float side = screenPadding;
+        float labelDepth = 0f;
+        if (labelText != null)
+        {
+            RectTransform label = labelText.rectTransform;
+            side = Mathf.Max(side, (label.rect.width * .5f + Mathf.Abs(label.anchoredPosition.x)) * label.lossyScale.x);
+            labelDepth = -(label.anchoredPosition.y + label.rect.yMin) * label.lossyScale.y;
+        }
+        float clampedX = Mathf.Clamp(screenPos.x, side, Screen.width - side);
         float clampedY = Mathf.Clamp(
             screenPos.y,
             screenPadding,
             Screen.height - screenPadding
         );
+        if (HUDManager.Instance != null && arrowTransform != null)
+            clampedY = HUDManager.Instance.LimitEventMarkerY(clampedX, clampedY, side,
+                arrowTransform.rect.height * arrowTransform.lossyScale.y, labelDepth);
         markerRoot.position = new Vector3(Mathf.Round(clampedX), Mathf.Round(clampedY), 0f);
 
         Vector2 screenCenter = new(

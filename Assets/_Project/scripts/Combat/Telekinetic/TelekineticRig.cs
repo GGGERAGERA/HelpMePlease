@@ -41,8 +41,11 @@ namespace Subject42.Combat.Telekinetic
         private TelekineticItem selected, held;
         private bool heldFromReserve, merging;
 
-        public void Bind(OrbitalStationRuntime owner)
+        internal CharacterData Character { get; private set; }
+
+        public void Bind(OrbitalStationRuntime owner, CharacterData character)
         {
+            Character = character;
             station=owner; combat=(ProductionOrbitalCombatAdapter)owner.Combat;
             Construction=new GameObject("Telekinetic rig / common phase").transform;
             Construction.SetParent(transform,false);
@@ -58,8 +61,6 @@ namespace Subject42.Combat.Telekinetic
         }
         public void SetConstructorVisible(bool visible)
         {
-            if (ActiveAnomaly == LocalAnomalyType.Glitch && visible != editingGlitch)
-                SwitchGlitchLayout(visible);
             CancelSelection();
             if (visible)
             {
@@ -103,25 +104,32 @@ namespace Subject42.Combat.Telekinetic
         {
             if (changed)
             {
-                if (editingGlitch) originalPositions.Clear();
                 // A scheduled echo owns the original world point, direction and attack profile.
                 SyncViews();
+                UpdateItemZones();
+                ValidatePairs(true);
             }
             return changed;
         }
         public void Tick(float dt,bool q,bool e,bool allowed)
         {
             if (!ready) return;
+            if (station.Owner.IsDead || station.IsRunEnded) { ResetAnomaly(); return; }
             if (!allowed) { previousDiskPose = null; ApplyPose(); return; }
             TickAnomaly(dt);
             AdvanceRotation(dt,q,e);
             ApplyPose();
+            UpdateItemZones();
+            TickGlitch(dt);
             CombatSeconds+=dt;
             TickEffectTimers();
             TickWeapons(dt); combat.Tick(dt);
         }
         public void AdvanceRotation(float dt,bool q,bool e)
         {
+            // Only angular motion and its cost ignore Shift. Recharge and combat use world time.
+            float turnTime = Character?.keepRotationDuringBulletTime == true
+                ? dt / station.InputOwner.BulletTimeScale : dt;
             float turn=(q?1:0)-(e?1:0);
             float speed=ActiveAnomaly==LocalAnomalyType.Stasis?.5f:1;
             float drain=RotationDrain*(ActiveAnomaly==LocalAnomalyType.Berserk?1.75f:1);
@@ -132,14 +140,15 @@ namespace Subject42.Combat.Telekinetic
             {
                 if (!Mathf.Approximately(turn,0) && energy>0)
                 {
-                    float duration=drain>0?Mathf.Min(dt,energy/drain):dt;
-                    delta=turn*RotationSpeed*speed*duration; energy=Mathf.Max(0,energy-drain*dt);
+                    float duration=drain>0?Mathf.Min(turnTime,energy/drain):turnTime;
+                    delta=turn*RotationSpeed*speed*duration; energy=Mathf.Max(0,energy-drain*turnTime);
                 }
             }
             else
             {
-                energy=Mathf.Min(RotationCapacity,energy+RotationRecovery*dt);
-                if (AutoRotate) delta=AutoRotationSpeed*speed*dt;
+                float recovery = RotationRecovery * (Character?.rotationRecoveryMultiplier ?? 1f);
+                energy=Mathf.Min(RotationCapacity,energy+recovery*dt);
+                if (AutoRotate) delta=AutoRotationSpeed*speed*turnTime;
             }
             station.State.RotationEnergy=energy;
             station.State.TelekineticAngle=Mathf.Repeat(Angle+delta,360);
@@ -152,8 +161,29 @@ namespace Subject42.Combat.Telekinetic
             ? (Vector2)(Quaternion.Euler(0,0,18*Mathf.Sin(anomalyElapsed*2.1f))*offset) : offset;
         public bool HasWeapon => Build.Items.Any(c=>c.IsWeapon);
         private readonly Dictionary<int,SpriteRenderer[]> weaponBodies=new();
-        public bool HasBodyContact(Vector2 point,float radius) => weaponBodies.Values.Any(bodies=>
-            bodies.Any(body=>OrbitalBodyContactDetector.IntersectsCircle(body,point,radius)));
+        private float DiskRadius => Saw.ContactRadius * station.State.ContactSizeMultiplier;
+        public bool HasBodyContact(Vector2 point, float radius)
+        {
+            if (!ready || radius < 0 || !float.IsFinite(radius) || !float.IsFinite(point.x) || !float.IsFinite(point.y)) return false;
+            for (int i = 0; i < Build.Items.Count; i++)
+            {
+                var item = Build.Items[i];
+                if (!weaponBodies.TryGetValue(item.Id, out var bodies)) continue;
+                if (item.Kind == TelekineticPart.Saw)
+                {
+                    // The spinning sprite has transparent corners. Use the same disk as melee hits.
+                    float reach = DiskRadius + radius;
+                    if ((point - (Vector2)views[item.Id].transform.position).sqrMagnitude > reach * reach) continue;
+                    foreach (var body in bodies)
+                        if (body != null && body.enabled && body.sprite != null && body.gameObject.activeInHierarchy)
+                            return true;
+                }
+                else
+                    foreach (var body in bodies)
+                        if (OrbitalBodyContactDetector.IntersectsCircle(body, point, radius)) return true;
+            }
+            return false;
+        }
         public void Release()
         {
             if (!ready) return;

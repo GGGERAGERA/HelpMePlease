@@ -829,27 +829,33 @@ MonoBehaviour:
   - key: character.vika.name
     ru: "Vika"
     en: "Vika"
-  - key: character.pattern.circle
-    ru: "КРУГОВАЯ ОРБИТА"
-    en: "CIRCULAR ORBIT"
-  - key: character.pattern.experimental
-    ru: "СВОЯ ОРБИТА"
-    en: "CUSTOM ORBIT"
-  - key: character.trait.circle
-    ru: "Оружие движется вокруг героя по кругу."
-    en: "Weapons orbit the character in a circle."
-  - key: character.trait.custom
-    ru: "Рисуйте траекторию оружия при создании новых колец."
-    en: "Draw a weapon orbit when creating a new ring."
+  - key: character.gera.specialty
+    ru: "БЫСТРАЯ ПОДЗАРЯДКА"
+    en: "FAST RECHARGE"
+  - key: character.gera.trait
+    ru: "Энергия Q/E возвращается быстрее."
+    en: "Q/E energy recharges faster."
   - key: character.gera.description
-    ru: "СУБЪЕКТ С КРУГОВЫМ ОРБИТАЛЬНЫМ ПАТТЕРНОМ."
-    en: "SUBJECT WITH A CIRCULAR ORBITAL PATTERN."
+    ru: "Отпускайте Q/E между взмахами пилы, чтобы быстрее накопить энергию для следующего поворота."
+    en: "Release Q/E between saw sweeps to recharge faster for the next turn."
+  - key: character.dimag.specialty
+    ru: "ВРАЩЕНИЕ В ЗАМЕДЛЕНИИ"
+    en: "SLOW-MOTION ROTATION"
+  - key: character.dimag.trait
+    ru: "Shift не замедляет вращение станции."
+    en: "The station spins at normal speed during Shift."
   - key: character.dimag.description
-    ru: "СУБЪЕКТ С КРУГОВЫМ ОРБИТАЛЬНЫМ ПАТТЕРНОМ."
-    en: "SUBJECT WITH A CIRCULAR ORBITAL PATTERN."
+    ru: "Удерживайте Shift и доворачивайте станцию с обычной скоростью. Поворот на тот же угол стоит столько же энергии."
+    en: "Hold Shift to turn the station at normal speed. The same turn costs the same amount of energy."
+  - key: character.vika.specialty
+    ru: "ДАЛЬНИЙ ВЫНОС"
+    en: "EXTENDED REACH"
+  - key: character.vika.trait
+    ru: "ПКМ выносит центр станции дальше."
+    en: "Hold RMB to move the station farther out."
   - key: character.vika.description
-    ru: "ДАННЫЕ ЭКСПЕРИМЕНТА НЕПОЛНЫЕ."
-    en: "EXPERIMENT DATA INCOMPLETE."
+    ru: "Ведите оружие к дальнему узлу, удерживая ПКМ. Отпустите кнопку, чтобы вернуть станцию."
+    en: "Hold RMB to reach a distant node with a weapon. Release it to bring the station back."
   - key: result.comment.victory
     ru: "Протокол завершён. Данные эксперимента сохранены."
     en: "Protocol complete. Experiment data saved."
@@ -1046,14 +1052,14 @@ MonoBehaviour:
     ru: "КОНДЕНСАТ"
     en: "CONDENSATION"
   - key: world.anomaly.berserk.displayName
-    ru: "ПЕРЕГРУЗКА"
-    en: "OVERLOAD"
+    ru: "ЯРОСТЬ"
+    en: "BERSERK"
   - key: world.anomaly.berserk.description
-    ru: "Враги внутри зоны быстрее. Поворот Q/E расходует в 1,75 раза больше энергии при обычной скорости."
-    en: "Enemies move faster. Q/E rotation costs 1.75 times more energy at normal speed."
+    ru: "Внутри поля враги быстрее, а стволы стреляют чаще. Выносите их по ПКМ. Если войдёте сами, расход Q/E вырастет в 1,75 раза."
+    en: "Enemies move faster and guns fire faster inside. Reach in with RMB. Entering the field raises your Q/E drain to 1.75×."
   - key: world.anomaly.berserk.pinnedDescription
-    ru: "Враги быстрее; расход Q/E ×1,75."
-    en: "Faster enemies; Q/E energy cost ×1.75."
+    ru: "Враги и стрельба быстрее. Внутри расход Q/E ×1,75."
+    en: "Faster enemies and guns. Q/E drain ×1.75 inside."
   - key: world.anomaly.explosivezone.displayName
     ru: "ПОДАВЛЕНИЕ"
     en: "SUPPRESSION"
@@ -1067,11 +1073,20 @@ MonoBehaviour:
     ru: "ГЛИТЧ"
     en: "GLITCH"
   - key: world.anomaly.glitch.description
-    ru: "Раз в 10 секунд оружие меняет крепления внутри своего уровня. Пурпурная вспышка предупреждает за секунду. Выход восстанавливает геометрию."
-    en: "Every 10 seconds, weapons swap mounts within their level. A purple flash warns one second ahead. Leaving restores the geometry."
+    ru: "Каждые 8 с поле усиливает один модуль и отключает другой на 3 с. Знаки появляются за секунду. Выведите любую цель, чтобы отменить импульс."
+    en: "Every 8 s the field boosts one module and disables another for 3 s. Marks appear 1 s early. Move either out before the pulse to cancel it."
   - key: world.anomaly.glitch.pinnedDescription
-    ru: "Перестановка пушек раз в 10 с; пурпурное предупреждение за 1 с."
-    en: "Weapons shuffle every 10 s; purple warning 1 s ahead."
+    ru: "Раз в 8 с один модуль усилен, другой отключён на 3 с."
+    en: "Every 8 s one module is boosted and another disabled for 3 s."
+  - key: world.anomaly.glitch.warning
+    ru: "ГЛИТЧ · Выведи один из отмеченных модулей"
+    en: "GLITCH · Move either marked module out"
+  - key: world.anomaly.glitch.active
+    ru: "ГЛИТЧ · Плюс усиливает, черта отключает"
+    en: "GLITCH · Plus boosts, slash disables"
+  - key: world.anomaly.glitch.block
+    ru: "Модуль временно отключён Глитчем"
+    en: "Module temporarily disabled by Glitch"
   - key: world.anomaly.gravity.displayName
     ru: "ГРАВИТАЦИЯ"
     en: "GRAVITY"
@@ -1094,11 +1109,11 @@ MonoBehaviour:
     ru: "СТАЗИС"
     en: "STASIS"
   - key: world.anomaly.stasis.description
-    ru: "Игрок и враги замедлены. Скорость поворота Q/E вдвое ниже при обычном расходе энергии."
-    en: "Player and enemies move slower. Q/E rotation is half as fast at normal energy cost."
+    ru: "Герой, враги и пули замедляются внутри поля. Когда герой внутри, станция вращается вдвое медленнее при обычном расходе Q/E."
+    en: "The field slows you, enemies and bullets. While you are inside, the station turns at half speed with normal Q/E drain."
   - key: world.anomaly.stasis.pinnedDescription
-    ru: "Движение замедлено; скорость Q/E ×0,5."
-    en: "Slower movement; Q/E rotation speed ×0.5."
+    ru: "Движение и пули замедлены. Вращение ×0,5."
+    en: "Slower movement and bullets. Half rotation speed."
   - key: run.message.start.title
     ru: "СЕКТОР АКТИВЕН"
     en: "SECTOR ACTIVE"
@@ -1394,8 +1409,8 @@ MonoBehaviour:
     ru: "УЗЕЛ СВЯЗИ"
     en: "LINK NODE"
   - key: onboarding.movement
-    ru: "WASD — движение"
-    en: "WASD — move"
+    ru: "WASD — движение · Space — рывок"
+    en: "WASD to move · Space to dash"
   - key: onboarding.autoAttack
     ru: "Оружие атакует автоматически"
     en: "Weapons attack automatically"
@@ -1403,11 +1418,20 @@ MonoBehaviour:
     ru: "Собирай опыт и усиливай сборку"
     en: "Collect XP and strengthen your build"
   - key: onboarding.orbitalControls
-    ru: "Q / E — ПОВОРОТ ЗА ЭНЕРГИЮ\nПКМ — ЦЕНТР К КУРСОРУ\nSHIFT — ЗАМЕДЛЕНИЕ"
-    en: "Q / E — ROTATE (USES ENERGY)\nRMB — STEER TOWARD CURSOR\nSHIFT — SLOW TIME"
+    ru: "Q/E — ПОВОРОТ ЗА ЭНЕРГИЮ\nПКМ — ЦЕНТР К КУРСОРУ\nSHIFT — ЗАМЕДЛЕНИЕ ВРЕМЕНИ\nTAB — СБОРКА НА ПАУЗЕ"
+    en: "Q/E — ROTATE USING ENERGY\nRMB — MOVE CENTER TO CURSOR\nSHIFT — SLOW TIME\nTAB — PAUSE AND BUILD"
+  - key: onboarding.orbitalControls.gera
+    ru: "Q/E — ПОВОРОТ ЗА ЭНЕРГИЮ\nПКМ — ЦЕНТР К КУРСОРУ\nSHIFT — ЗАМЕДЛЕНИЕ ВРЕМЕНИ\nГЕРА БЫСТРЕЕ ЗАРЯЖАЕТ Q/E"
+    en: "Q/E — ROTATE USING ENERGY\nRMB — MOVE CENTER TO CURSOR\nSHIFT — SLOW TIME\nGERA RECHARGES Q/E FASTER"
+  - key: onboarding.orbitalControls.dimag
+    ru: "Q/E — ПОВОРОТ ЗА ЭНЕРГИЮ\nПКМ — ЦЕНТР К КУРСОРУ\nSHIFT — ЗАМЕДЛЕНИЕ ВРЕМЕНИ\nВРАЩЕНИЕ ОСТАЁТСЯ ПРЕЖНИМ"
+    en: "Q/E — ROTATE USING ENERGY\nRMB — MOVE CENTER TO CURSOR\nSHIFT — SLOW TIME\nSPIN SPEED STAYS THE SAME"
+  - key: onboarding.orbitalControls.vika
+    ru: "Q/E — ПОВОРОТ ЗА ЭНЕРГИЮ\nПКМ — ЦЕНТР К КУРСОРУ\nSHIFT — ЗАМЕДЛЕНИЕ ВРЕМЕНИ\nВИКА ВЫНОСИТ ЦЕНТР ДАЛЬШЕ"
+    en: "Q/E — ROTATE USING ENERGY\nRMB — MOVE CENTER TO CURSOR\nSHIFT — SLOW TIME\nVIKA CAN REACH FARTHER WITH RMB"
   - key: onboarding.slowField
-    ru: "ПКМ — вести станцию к курсору; Shift — замедлить время"
-    en: "Hold RMB to steer the station; Shift slows time"
+    ru: "Удерживайте Shift, чтобы замедлить время. У Shift свой запас энергии."
+    en: "Hold Shift to slow time. Shift uses its own energy bar."
   - key: reward.panel.special
     ru: "УСИЛЕННАЯ АНОМАЛИЯ"
     en: "ENHANCED ANOMALY"
@@ -2036,7 +2060,7 @@ MonoBehaviour:
     ru: "Зоны стазиса чаще"
     en: "More stasis zones"
   - key: map.anomaly.bias.Berserk
-    ru: "Зоны берсерка чаще"
+    ru: "Зоны ярости чаще"
     en: "More berserk zones"
   - key: map.anomaly.bias.Glitch
     ru: "Зоны глитча чаще"
@@ -2433,21 +2457,6 @@ MonoBehaviour:
   - key: bunker.subject.card_level
     ru: "УР. {0}"
     en: "LV. {0}"
-  - key: bunker.subject.effect.circle
-    ru: "Оружие вращается вокруг героя."
-    en: "Weapons orbit the subject."
-  - key: bunker.subject.effect.eight
-    ru: "Оружие движется по восьмёрке."
-    en: "Weapons follow a figure eight."
-  - key: bunker.subject.effect.custom
-    ru: "Траекторию оружия задаёте вы."
-    en: "You draw the weapon's path."
-  - key: character.pattern.figure_eight
-    ru: "ВОСЬМЁРКА"
-    en: "FIGURE EIGHT"
-  - key: character.trait.figure_eight
-    ru: "Оружие движется по орбите в форме восьмёрки."
-    en: "Weapons follow a figure-eight orbit."
   - key: station.module.pistol
     ru: "GUN"
     en: "GUN"

@@ -17,10 +17,14 @@ MonoBehaviour:
   characterName: Gera
   orbitalPath: 0
   nameKey: character.gera.name
-  orbitalPatternKey: character.pattern.circle
-  traitKey: character.trait.circle
+  orbitalPatternKey: character.gera.specialty
+  traitKey: character.gera.trait
   descriptionKey: character.gera.description
+  controlsHintKey: onboarding.orbitalControls.gera
   combatType: 0
+  rotationRecoveryMultiplier: 1.5
+  keepRotationDuringBulletTime: 0
+  centerRangeMultiplier: 1
   portrait: {fileID: -1355447741393180930, guid: e4a213a041071994daa5664d7c0e1020, type: 3}
   gameplayIcon: {fileID: -386401705748685234, guid: 8c6d4adfa9a298d42a0aca3f3de80a59, type: 3}
   productionPrefab: {fileID: 6095222015538505522, guid: 8522b3d6a57df2648903eb77fc00ecb6, type: 3}

@@ -325,7 +325,7 @@ public sealed class TelekineticProductionTests
         Assert.That(build.ValidateInventory(), Is.False);
     }
 
-    [Test] public void WholeItemGlitchPreservesValidLayoutAndRejectsInvalidPairs()
+    [Test] public void WholeItemSwapPreservesValidLayoutAndRejectsInvalidPairs()
     {
         var build=new TelekineticBuild { AvailableRadius=2 };
         Assert.That(build.Place(TelekineticPart.Shotgun,new Vector2Int(0,1)),Is.True);
@@ -338,11 +338,18 @@ public sealed class TelekineticProductionTests
         Assert.That(build.Place(TelekineticPart.Sniper,new Vector2Int(-1,0),2),Is.True);
         int count=build.Items.Count; var ids=build.Items.Select(i=>i.Id).ToArray();
         Assert.That(build.TrySwap(pistol,build.Items.Last()),Is.True);
-        for (int i=0;i<20;i++) { build.TryGlitch(new System.Random(i)); Assert.That(build.Validate(),Is.True); }
+        for (int i=0;i<20;i++)
+        {
+            var a=build.Items[i%count];
+            var b=build.Items[(i+1)%count];
+            bool valid=build.CanSwap(a,b);
+            Assert.That(build.TrySwap(a,b),Is.EqualTo(valid));
+            Assert.That(build.Validate(),Is.True);
+        }
         Assert.That(build.Items.Select(i=>i.Id),Is.EqualTo(ids)); Assert.That(build.Items.Count,Is.EqualTo(count));
         Assert.That(shotgun.Remaining,Is.EqualTo(.37f));
         var noPair=new TelekineticBuild(); noPair.Place(TelekineticPart.Pistol,Vector2Int.right);
-        before=JsonUtility.ToJson(noPair); Assert.That(noPair.TryGlitch(new System.Random(42)),Is.False);
+        before=JsonUtility.ToJson(noPair); Assert.That(noPair.TrySwap(noPair.Items[0],noPair.Items[0]),Is.False);
         Assert.That(JsonUtility.ToJson(noPair),Is.EqualTo(before));
     }
     [Test] public void ReserveIdentityFootprintsMergeAndSerializationSurviveRestore()
@@ -526,7 +533,7 @@ public sealed class TelekineticProductionTests
                 // admit an ordinary authored zone through the existing production registry.
                 MoveNeutral(station);
                 var data=AssetDatabase.LoadAssetAtPath<LocalAnomalyData>($"Assets/_Project/Data/Anomalies/LocalAnomaly_{type}.asset");
-                zone=controller.SpawnSiteZone(data,station.Owner.Transform.position,new Vector2(2,2));
+                zone=controller.SpawnSiteZone(data,station.Owner.Transform.position,Vector2.one*(type==LocalAnomalyType.Glitch?6:2));
                 Assert.That(zone,Is.Not.Null);
             }
             MovePlayer(station,zone.FocusArea.bounds.center);
@@ -545,17 +552,20 @@ public sealed class TelekineticProductionTests
             }
             if(type==LocalAnomalyType.Glitch)
             {
-                rig.Tick(9.1f,false,false,true); Assert.That(rig.GlitchWarning,Is.True);
+                rig.AutoRotate=false;
+                var cells=rig.Build.Items.Select(item=>item.Position).ToArray();
+                rig.Tick(7.1f,false,false,true); Assert.That(rig.GlitchWarning,Is.True);
                 Assert.That(station.Interaction.OpenConstructor(), Is.True);
                 rig.Tick(1, false, false, false);
                 station.Interaction.CloseConstructor();
                 Assert.That(rig.GlitchWarning, Is.True, "Tab must not restart the countdown");
                 rig.Tick(1,false,false,true); Assert.That(rig.Build.Validate(),Is.True);
                 Assert.That(rig.GlitchWarning, Is.False);
-                string scrambled = JsonUtility.ToJson(rig.Build);
+                Assert.That(rig.Build.Items.Select(item=>item.Position),Is.EqualTo(cells));
+                string duringPulse = JsonUtility.ToJson(rig.Build);
                 Assert.That(station.Interaction.OpenConstructor(), Is.True);
                 station.Interaction.CloseConstructor();
-                Assert.That(JsonUtility.ToJson(rig.Build), Is.EqualTo(scrambled));
+                Assert.That(JsonUtility.ToJson(rig.Build), Is.EqualTo(duringPulse));
             }
             if(type==LocalAnomalyType.ExplosiveZone)
             {

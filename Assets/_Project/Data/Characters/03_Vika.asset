@@ -16,11 +16,15 @@ MonoBehaviour:
   characterId: 3
   characterName: Vika
   nameKey: character.vika.name
-  orbitalPatternKey: character.pattern.experimental
-  traitKey: character.trait.custom
+  orbitalPatternKey: character.vika.specialty
+  traitKey: character.vika.trait
   descriptionKey: character.vika.description
+  controlsHintKey: onboarding.orbitalControls.vika
   orbitalPath: 2
   combatType: 0
+  rotationRecoveryMultiplier: 1
+  keepRotationDuringBulletTime: 0
+  centerRangeMultiplier: 1.25
   portrait: {fileID: -4156162664150254173, guid: a5b1c7aa692913c49b908b8a80a34de6, type: 3}
   gameplayIcon: {fileID: -1190413957669400606, guid: 8933b1a6a383df5418697065cc734d8b, type: 3}
   productionPrefab: {fileID: 8899567883607463258, guid: 50fd004411bc2bc40bb6a21478296cc8, type: 3}

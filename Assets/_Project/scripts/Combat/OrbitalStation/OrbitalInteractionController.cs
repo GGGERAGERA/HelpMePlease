@@ -21,7 +21,8 @@ namespace Subject42.Combat.OrbitalStation
         private bool bulletTimeAudioActive;
         private float bulletBaseScale, bulletScale, bulletBaseFixedStep, bulletFixedStep;
         private CharacterMovement2D movement;
-        public float BulletTimeBlend => ownsBulletTime ? Mathf.InverseLerp(1f, station.BulletTime.WorldTimeScale, bulletScale / bulletBaseScale) : 0f;
+        internal float BulletTimeScale => ownsBulletTime ? bulletScale / bulletBaseScale : 1f;
+        public float BulletTimeBlend => ownsBulletTime ? Mathf.InverseLerp(1f, station.BulletTime.WorldTimeScale, BulletTimeScale) : 0f;
         private OrbitalInteractionMode beforeDraw;
         private float beforeDrawScale;
         public bool IsCustomDrawing => Mode == OrbitalInteractionMode.CustomDrawing || station != null && station.HasPendingCustomRings;

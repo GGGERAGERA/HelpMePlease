@@ -231,6 +231,12 @@ namespace Subject42.Combat.Telekinetic
                 if (lifted) continue;
                 Vector2 point = ToUi(item.Kind == TelekineticPart.RIC ? item.Position : item.Center);
                 DrawOrientedIcon(point, item.IsWeapon ? 46 : 33, item);
+                if (item.IsModule)
+                    foreach (var pair in pairs)
+                    {
+                        if (pair.Boost?.Id == item.Id) DrawGlitchMark(point, true);
+                        if (pair.Block?.Id == item.Id) DrawGlitchMark(point, false);
+                    }
                 if (item.IsModule && (Suppressed || !HasRecipient(item)))
                 {
                     Vector2 corner = CellRect(item.Position).min + new Vector2(48, 48);
@@ -279,6 +285,7 @@ namespace Subject42.Combat.Telekinetic
             if (!occupiedCells.TryGetValue(p + side, out var next) || item == next) return;
             if (moving && (held == item && item != null || held == next && next != null)) return;
             bool active = !Suppressed && item != null && next != null &&
+                ModuleFactor(item) != 0 && ModuleFactor(next) != 0 &&
                 (FeedsWeapon(item, next) && HasRecipient(item) || FeedsWeapon(next, item) && HasRecipient(next) ||
                  item.Kind == TelekineticPart.Energy && EnergyAffects(next) ||
                  next.Kind == TelekineticPart.Energy && EnergyAffects(item));
@@ -721,12 +728,13 @@ namespace Subject42.Combat.Telekinetic
                 TelekineticPart.Slow => $"Замедляет на {Mathf.Min(modifier.SlowReduction, 1 - MinSlowFactor):P0} на {Modules.SlowSeconds:0.##} с. Предел {1 - MinSlowFactor:P0}.",
                 TelekineticPart.Shred => "Атака обходит щиты",
                 TelekineticPart.Knock => $"Добавляет {Mathf.Clamp01(modifier.Knockback / MaxKnockback):P0} разницы между базовым толчком и пределом {MaxKnockback:0.##}.",
-                TelekineticPart.Echo => $"Через {Modules.EchoDelay:0.##} с повторяет атаку из прежней точки с {TelekineticModuleTuning.EchoFraction(item.Level):P0} урона.",
-                TelekineticPart.Link => $"Два разных ствола рядом. Попади обоими в одну цель за {TelekineticModuleTuning.LinkSeconds:0.#} с для бонуса {TelekineticModuleTuning.LinkFraction(item.Level):P0} от первого удара.",
+                TelekineticPart.Echo => $"Через {Modules.EchoDelay:0.##} с повторяет атаку из прежней точки с {modifier.EchoFractions?[0] ?? 0:P0} урона.",
+                TelekineticPart.Link => $"Два разных ствола рядом. Попади обоими в одну цель за {TelekineticModuleTuning.LinkSeconds:0.#} с для бонуса {modifier.Links?[0].Fraction ?? 0:P0} от первого удара.",
                 _ => "Соединяет части конструкции"
             };
             if (!Build.Items.Contains(item)) return effect;
             if (Suppressed) return "Отключён аномалией";
+            if (ModuleFactor(item) == 0) return LocalizationService.Instance.Get("world.anomaly.glitch.block");
             if (!item.IsModule) return effect;
             int recipients = LinkedWeapons(item);
             if (item.Kind == TelekineticPart.Link && recipients < 2)
@@ -777,6 +785,7 @@ namespace Subject42.Combat.Telekinetic
             }
             foreach (var module in LinkedModules(item, Build))
             {
+                if (ModuleFactor(module) == 0) continue;
                 string name = ItemName(module, showFirstLevel: true);
                 float energy = ModuleEnergyBonus(module, Build);
                 lines.Add(energy > 0 ? $"{name} · ENERGY +{energy:P0}" : name);
@@ -925,30 +934,62 @@ namespace Subject42.Combat.Telekinetic
             }
         }
 
+        private void DrawGlitchMark(Vector2 point, bool boost)
+        {
+            // Different silhouettes during both phases. The line counts down to the
+            // pulse or to recovery, even when combat is paused in the constructor.
+            bool warning = GlitchWarning;
+            var color = boost ? Good : Bad;
+            var box = new Rect(Mathf.Round(point.x) + 7, Mathf.Round(point.y) - 30, 24, 24);
+            Fill(box, new Color(.015f, .022f, .05f, .96f));
+            Border(box, warning ? new Color(1f, .84f, .32f) : color, warning ? 1 : 2);
+            var p = box.center;
+            if (boost)
+            {
+                Link(p + Vector2.left * 7, p + Vector2.right * 7, color, 3);
+                Link(p + Vector2.down * 7, p + Vector2.up * 7, color, 3);
+            }
+            else
+            {
+                Border(Inset(box, 6), color, 2);
+                Link(p + new Vector2(-8, 8), p + new Vector2(8, -8), color, 3);
+            }
+            float remaining = warning ? GlitchPeriod - glitchClock : 1 - glitchClock / GlitchDuration;
+            Fill(new Rect(box.x, box.yMax + 1, box.width * Mathf.Clamp01(remaining), 3), warning ? Color.yellow : color);
+        }
+
         private void DrawCombatHud()
         {
-            var camera=station.InputOwner.PointerCamera;
-            if (camera != null && Event.current.type == EventType.Repaint) DrawAttackTimers(camera);
-            if (camera!=null && (GlitchWarning || Suppressed))
-                foreach (var item in Build.Items)
+            var camera = station.InputOwner.PointerCamera;
+            if (camera == null || Event.current.type != EventType.Repaint) return;
+            DrawAttackTimers(camera);
+            foreach (var item in Build.Items)
+            {
+                if (item.IsWeapon && FieldRate(item) > 1)
                 {
-                    if (!GlitchWarning && !item.IsModule && item.Kind!=TelekineticPart.Energy) continue;
-                    Vector3 screen=camera.WorldToScreenPoint(views[item.Id].transform.position);
-                    Vector2 point=new(screen.x/UiScale,(Screen.height-screen.y)/UiScale);
-                    Color color=GlitchWarning ? new Color(1,.25f,.9f) : Color.red;
-                    if (GlitchWarning)
+                    var point = HudPoint(camera, views[item.Id].transform.position) + Vector2.up * 32;
+                    for (int i = 0; i < 2; i++, point.y += 7)
                     {
-                        float alpha=.5f+.5f*Mathf.Sin(Time.time*18); color.a=alpha;
-                        Link(point+new Vector2(-18,-18),point+new Vector2(18,-18),color,3);
-                        Link(point+new Vector2(-18,18),point+new Vector2(18,18),color,3);
-                    }
-                    else
-                    {
-                        Link(point+new Vector2(-10,-10),point+new Vector2(10,10),color,3);
-                        Link(point+new Vector2(-10,10),point+new Vector2(10,-10),color,3);
+                        Link(point + new Vector2(-8, 5), point, PartColor(TelekineticPart.FR), 3);
+                        Link(point + new Vector2(8, 5), point, PartColor(TelekineticPart.FR), 3);
                     }
                 }
-            GUI.Label(new Rect(36,705,650,28),GlitchWarning?"⚠ GLITCH: ПЕРЕСТАНОВКА":Suppressed?"МОДУЛИ ПОДАВЛЕНЫ":ActiveAnomaly?.ToString()??"",smallStyle);
+                if (Suppressed && (item.IsModule || item.Kind == TelekineticPart.Energy))
+                {
+                    var p = HudPoint(camera, views[item.Id].transform.position);
+                    Link(p - Vector2.one * 10, p + Vector2.one * 10, Color.red, 3);
+                    Link(p + new Vector2(-10, 10), p + new Vector2(10, -10), Color.red, 3);
+                }
+            }
+            foreach (var pair in pairs)
+            {
+                if (pair.Boost != null) DrawGlitchMark(HudPoint(camera, views[pair.Boost.Id].transform.position), true);
+                if (pair.Block != null) DrawGlitchMark(HudPoint(camera, views[pair.Block.Id].transform.position), false);
+            }
+            string text = pairs.Count > 0
+                ? LocalizationService.Instance.Get(GlitchWarning ? "world.anomaly.glitch.warning" : "world.anomaly.glitch.active")
+                : zone != null ? zone.Presentation.Title : null;
+            if (!string.IsNullOrEmpty(text)) GUI.Label(new Rect(36, 705, 650, 28), text, smallStyle);
         }
     }
 }

@@ -57,7 +57,7 @@ public class CharacterSpawner : MonoBehaviour
         rewards?.BindOrbitalStation(orbital);
         if (onboardingPrefab != null && orbital != null && orbital.IsInitialized)
             Instantiate(onboardingPrefab, player.transform.position, Quaternion.identity)
-                .Bind(player.GetComponent<CharacterMovement2D>(), orbital.GetComponent<OrbitalCenterShift>());
+                .Bind(player.GetComponent<CharacterMovement2D>(), orbital.GetComponent<OrbitalCenterShift>(), SpawnedCharacterData);
 
         SpawnedPlayer = player;
         CharacterSpawned?.Invoke(player);

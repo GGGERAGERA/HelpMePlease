@@ -523,6 +523,37 @@ public class HUDManager : MonoBehaviour
             lowHpVignette.alpha = 0f;
     }
 
+    // The marker and HUD panels share the screen-space overlay canvas.
+    internal float LimitEventMarkerY(float x, float y, float halfWidth, float clearance, float labelDepth)
+    {
+        if (!IsInformationVisible) return y;
+        if (y <= Screen.height * .5f)
+        {
+            if (targetTracker != null && targetTracker.LayoutRoot is { } panel && panel.gameObject.activeInHierarchy)
+            {
+                panel.GetWorldCorners(framingCorners);
+                if (x - halfWidth < framingCorners[2].x && x + halfWidth > framingCorners[0].x)
+                    y = Mathf.Max(y, framingCorners[2].y + Mathf.Max(clearance, labelDepth) + clearance * .25f);
+            }
+            return y;
+        }
+        if (combatVitals != null && constructorHint != null)
+        {
+            ((RectTransform)combatVitals.transform).GetWorldCorners(framingCorners);
+            if (x - halfWidth < framingCorners[2].x)
+            {
+                ((RectTransform)constructorHint.transform).GetWorldCorners(framingCorners);
+                y = Mathf.Min(y, framingCorners[0].y - clearance);
+            }
+        }
+        if (IsTacticalMapVisible && tacticalMap.LayoutRoot != null)
+        {
+            tacticalMap.LayoutRoot.GetWorldCorners(framingCorners);
+            if (x + halfWidth > framingCorners[0].x) y = Mathf.Min(y, framingCorners[0].y - clearance);
+        }
+        return y;
+    }
+
     public void ShowWorldEventMarker(WorldEvent owner, Transform target, string label)
     {
         worldEventMarkerOwner = owner;

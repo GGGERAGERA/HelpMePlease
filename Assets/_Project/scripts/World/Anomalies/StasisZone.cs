@@ -47,9 +47,11 @@ public sealed class StasisZone : LocalAnomalyZone
     private AnomalyArtHooks artHookRuntime;
     private MaterialPropertyBlock visualProperties;
     private CharacterMovement2D affectedMovement;
+    private bool slowingPlayer;
     private float speedMultiplier = 0.65f;
     private float enemySpeedMultiplier = 0.65f;
     private float projectileSpeedMultiplier = 0.45f;
+    internal float ProjectileScale => projectileSpeedMultiplier;
     private float pickupSpeedMultiplier = 0.5f;
     private float visualFade;
     private float targetVisualFade;
@@ -108,6 +110,7 @@ public sealed class StasisZone : LocalAnomalyZone
 
     private void Update()
     {
+        if (affectedMovement != null) RefreshPlayerSpeed();
         if (visualRenderer == null)
             return;
 
@@ -171,7 +174,7 @@ public sealed class StasisZone : LocalAnomalyZone
             if (playerColliderCount > 1)
                 return;
 
-            ApplyEffect(movement);
+            RefreshPlayerSpeed();
             Controller?.NotifyLocalZoneEntered(this, Data);
             return;
         }
@@ -219,6 +222,8 @@ public sealed class StasisZone : LocalAnomalyZone
 
         IAnomalySpeedProjectile projectile = FindProjectile(other);
 
+        // EnemyProjectile integrates the portion of its sweep inside the field itself.
+        if (projectile is EnemyProjectile && Controller != null && Controller.UsesSegmentedOrbitAnomalies) return;
         if (projectile == null || projectile.ProjectileComponent == null)
             return;
 
@@ -326,16 +331,18 @@ public sealed class StasisZone : LocalAnomalyZone
         projectile.RemoveAnomalySpeedMultiplier(this);
     }
 
-    private void ApplyEffect(CharacterMovement2D movement)
+    private void RefreshPlayerSpeed()
     {
-        if (movement == null)
-            return;
-
-        movement.SetAnomalySpeedMultiplier(this, speedMultiplier);
+        bool inside = Controller == null || !Controller.UsesSegmentedOrbitAnomalies || Controller.PlayerZone == this;
+        if (slowingPlayer == inside) return;
+        slowingPlayer = inside;
+        if (inside) affectedMovement.SetAnomalySpeedMultiplier(this, speedMultiplier);
+        else affectedMovement.RemoveAnomalySpeedMultiplier(this);
     }
 
     private void RemoveEffect(CharacterMovement2D movement)
     {
+        slowingPlayer = false;
         if (ReferenceEquals(movement, null))
             return;
 

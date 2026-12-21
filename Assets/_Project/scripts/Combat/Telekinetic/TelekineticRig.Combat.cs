@@ -29,7 +29,7 @@ namespace Subject42.Combat.Telekinetic
                     if (module.Kind == TelekineticPart.FR && TelekineticBuild.Adjacent(module, item))
                         ApplyModule(ref rate, module, Build);
                 }
-            return rate.RateMultiplier;
+            return rate.RateMultiplier * FieldRate(item);
         }
         public int ExtraShots(TelekineticItem item) => ActiveModifiers(item).ExtraAttacks;
         public int Ricochets(TelekineticItem item) => ActiveModifiers(item).Ricochets;
@@ -92,8 +92,10 @@ namespace Subject42.Combat.Telekinetic
 
         private void ApplyModule(ref WeaponModifiers result, TelekineticItem module, TelekineticBuild layout)
         {
+            float factor = ModuleFactor(module);
+            if (factor == 0) return;
             float strength = (module.Kind == TelekineticPart.RIC ? module.Level : Modules.Strength(module))
-                * (1 + ModuleEnergyBonus(module, layout));
+                * (1 + ModuleEnergyBonus(module, layout)) * factor;
             switch (module.Kind)
             {
                 case TelekineticPart.DMG: result.DamageBonus += (Modules.DamageMultiplier - 1) * strength; break;
@@ -108,10 +110,10 @@ namespace Subject42.Combat.Telekinetic
                 case TelekineticPart.Shred: result.BypassShields = true; break;
                 case TelekineticPart.Knock: result.Knockback += Modules.KnockBonus * strength; break;
                 case TelekineticPart.Echo:
-                    (result.EchoFractions ??= new()).Add(TelekineticModuleTuning.EchoFraction(module.Level));
+                    (result.EchoFractions ??= new()).Add(TelekineticModuleTuning.EchoFraction(module.Level) * factor);
                     break;
                 case TelekineticPart.Link:
-                    (result.Links ??= new()).Add((module, TelekineticModuleTuning.LinkFraction(module.Level)));
+                    (result.Links ??= new()).Add((module, TelekineticModuleTuning.LinkFraction(module.Level) * factor));
                     break;
             }
         }

@@ -20,7 +20,7 @@ namespace Subject42.Combat.OrbitalStation
         private bool pointerHeld, pointerNeedsRelease;
         public bool IsPointerControlConfigured => pointerCamera != null;
         public bool IsPointerSteering => pointerHeld;
-        public float MaximumOffset => maximumOffset;
+        public float MaximumOffset => maximumOffset * (station?.Rig?.Character?.centerRangeMultiplier ?? 1f);
         public Vector3 RangeCenter => station.Owner.Transform.position;
 
         public void ConfigurePointerControl(Camera camera, float speedMultiplier)
@@ -41,9 +41,8 @@ namespace Subject42.Combat.OrbitalStation
             Vector2 previous = Offset;
             if (pointerHeld)
             {
-                // Convert to the same player-relative world axes used by Shift steering.
                 Vector2 origin = (Vector2)transform.position - Offset;
-                Vector2 target = Vector2.ClampMagnitude(world - origin, maximumOffset);
+                Vector2 target = Vector2.ClampMagnitude(world - origin, MaximumOffset);
                 if (station.Rig!=null) target=station.Rig.DistortCenter(target);
                 Offset = Vector2.MoveTowards(Offset, target, moveSpeed * deltaTime);
                 movement.SetAnomalySpeedMultiplier(this, steeringSpeedMultiplier);
@@ -127,7 +126,7 @@ namespace Subject42.Combat.OrbitalStation
         private void Advance(Vector2 direction, bool held, float deltaTime)
         {
             Vector2 previous = Offset;
-            Offset = AdvanceOffset(Offset, direction, held, deltaTime, maximumOffset, moveSpeed, returnSpeed);
+            Offset = AdvanceOffset(Offset, direction, held, deltaTime, MaximumOffset, moveSpeed, returnSpeed);
             // Moving back, hitting the limit, a pause or holding Shift alone is not completion.
             if (held && direction.sqrMagnitude > .01f && (Offset - previous).sqrMagnitude > .000001f)
                 Shifted?.Invoke();

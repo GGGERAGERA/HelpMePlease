@@ -179,7 +179,8 @@ namespace Subject42.Combat.OrbitalStation
                     FailRestore(error);
                     return;
                 }
-                if (!TryResolveCharacterGeometry(config, out OrbitalPathGeometry geometry, out error))
+                var character = boundCharacter != null ? boundCharacter : runStateManager.SelectedCharacter;
+                if (!TryResolveCharacterGeometry(character, config, out OrbitalPathGeometry geometry, out error))
                 {
                     FailRestore(error);
                     return;
@@ -244,7 +245,8 @@ namespace Subject42.Combat.OrbitalStation
                 if (UsesTelekineticRig)
                 {
                     if (config.TelekineticRigPrefab==null) throw new System.InvalidOperationException("Authored TelekineticRig prefab is missing");
-                    Rig=Instantiate(config.TelekineticRigPrefab,transform,false); Rig.Bind(this);
+                    Rig=Instantiate(config.TelekineticRigPrefab,transform,false);
+                    Rig.Bind(this, character);
                 }
                 initialized = true;
                 if (UsesSegmentedOrbit) LevelAnomalyController.Instance?.UseSegmentedOrbitAnomalies();
@@ -288,14 +290,12 @@ namespace Subject42.Combat.OrbitalStation
         }
 
         private bool TryResolveCharacterGeometry(
+            CharacterData character,
             OrbitalPresentationConfig config,
             out OrbitalPathGeometry geometry,
             out string error)
         {
             geometry = null;
-            CharacterData character = boundCharacter != null
-                ? boundCharacter
-                : runStateManager.SelectedCharacter;
             if (character == null)
             {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -337,13 +337,15 @@ namespace Subject42.Combat.OrbitalStation
             if (!UsesSegmentedOrbit) UpdateCustomDrawing();
             authoredView.CenterShift.Refresh();
             if (HasPendingCustomRings) { ReleaseBulletTime(); return; }
-            UpdateRightMouse(Time.unscaledDeltaTime);
             if (UsesTelekineticRig)
             {
+                // deltaTime reflects the previous Shift blend. Consume it before setting next frame's scale.
                 Rig.Tick(Time.deltaTime,Application.isFocused && InputOwner.CanUseDebugPlacement && Input.GetKey(KeyCode.Q),Application.isFocused && InputOwner.CanUseDebugPlacement && Input.GetKey(KeyCode.E),
                     Owner.CanControl && !IsRunEnded && Time.timeScale>0 && InputOwner.IsIdle && !InputOwner.IsGameplayInputBlocked && InputOwner.IsRewardQueueIdle);
+                UpdateRightMouse(Time.unscaledDeltaTime);
                 UpdateFlashes(); return;
             }
+            UpdateRightMouse(Time.unscaledDeltaTime);
             TickOrbitAnomaly(Time.deltaTime);
             if (UsesSegmentedOrbit)
                 TickManualRotation(Time.deltaTime, Input.GetKey(KeyCode.Q), Input.GetKey(KeyCode.E),

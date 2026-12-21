@@ -24,6 +24,7 @@ public sealed class GameplayTargetTracker : MonoBehaviour
     private TargetKind? displayedKind;
 
 
+    public RectTransform LayoutRoot => panel != null ? (RectTransform)panel.transform : null;
     public void BindPlayer(Transform target) => player = target;
 
     private void Awake()
