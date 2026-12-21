@@ -32,7 +32,9 @@ public sealed class Subject42RewardProgressionTests
     }
 
     [UnityTest]
-    public IEnumerator WorldLootChestReelGrantsExactlyTheStoppedReward()
+    public IEnumerator WorldLootChestReelGrantsExactlyTheStoppedReward() => CheckChest();
+
+    internal static IEnumerator CheckChest()
     {
         BunkerDebugTools.SetGameView1600();
         var station = Object.FindFirstObjectByType<OrbitalStationRuntime>();

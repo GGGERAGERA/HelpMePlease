@@ -1474,9 +1474,42 @@ MonoBehaviour:
   - key: site.startDescription
     ru: "Выполните два события, чтобы получить новое кольцо."
     en: "Complete two events to acquire a new ring."
-  - key: site.rigStartDescription
-    ru: "Выполните два события, чтобы расширить поле конструкции."
-    en: "Complete two events to expand the construction area."
+  - key: site.power.GravityOrb
+    ru: "Гравитационная сфера"
+    en: "Gravity Orb"
+  - key: site.power.ArcNode
+    ru: "Электрический узел"
+    en: "Arc Node"
+  - key: site.power.RedBeam
+    ru: "Красный луч"
+    en: "Red Beam"
+  - key: site.start.GravityOrb
+    ru: "Два события за сферу, которая стягивает врагов и наносит урон."
+    en: "Complete two events for an orb that pulls enemies in and deals damage."
+  - key: site.start.ArcNode
+    ru: "Два события за узел, который бьёт на вылете и на обратном пути."
+    en: "Complete two events for a node that hits on the way out and back."
+  - key: site.start.RedBeam
+    ru: "Два события за луч, который вращается вокруг героя и рассекает толпу."
+    en: "Complete two events for a rotating beam that cuts through crowds."
+  - key: site.maxDescription
+    ru: "Способность на максимуме. Выполните два события за выбор одной из трёх наград."
+    en: "Power at maximum. Complete two events to choose one of three rewards."
+  - key: site.maxChoice
+    ru: "выбор награды"
+    en: "reward choice"
+  - key: site.powerGranted
+    ru: "СПОСОБНОСТЬ АКТИВНА"
+    en: "POWER ACTIVE"
+  - key: site.effect.GravityOrb
+    ru: "Гравитационная сфера стягивает врагов и наносит урон."
+    en: "The Gravity Orb pulls enemies in and deals damage."
+  - key: site.effect.ArcNode
+    ru: "Электрический узел бьёт на вылете и на обратном пути."
+    en: "The Arc Node hits on the way out and back."
+  - key: site.effect.RedBeam
+    ru: "Красный луч вращается вокруг героя и рассекает толпу."
+    en: "The Red Beam rotates around you and cuts through crowds."
   - key: reward.panel.rigExpansion
     ru: "ПРОСТРАНСТВО КОНСТРУКЦИИ РАСШИРЕНО"
     en: "CONSTRUCTION AREA EXPANDED"
@@ -1894,6 +1927,12 @@ MonoBehaviour:
   - key: event.relay.retry
     ru: "Попробуйте снова: ведите орбитальное оружие к активному ядру удержанием ПКМ. Shift — замедление времени."
     en: "Try again: hold RMB to guide orbital weapons to the active core. Shift activates Bullet Time."
+  - key: tutorial.firstWeapon
+    ru: "Выбери второе оружие. Оно появится в запасе."
+    en: "Choose a second weapon. It goes into your reserve."
+  - key: tutorial.rigPlacement
+    ru: "Перетащи оружие слева на подсвеченные клетки. Tab — продолжить."
+    en: "Drag the weapon on the left onto the highlighted cells. Tab to continue."
   - key: tutorial.relay
     ru: "Коснитесь активного ядра орбитальным оружием. Стабилизируйте три ядра, затем набирайте золото. ПКМ — вести станцию; Shift — замедление времени."
     en: "Touch the active core with orbital weapons. Stabilize three cores, then earn gold. RMB steers the station; Shift activates Bullet Time."

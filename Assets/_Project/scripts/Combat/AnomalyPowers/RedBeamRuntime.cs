@@ -85,6 +85,7 @@ internal sealed class RedBeamRuntime :
 
     private void Update()
     {
+        if (Time.deltaTime <= 0f) return;
         float attackSize = Mathf.Max(
             0.01f,
             OffensiveAttackContext.GetAttackSize(gameObject));
@@ -110,9 +111,11 @@ internal sealed class RedBeamRuntime :
 
         constructVisual.position = center;
         constructVisual.rotation = Quaternion.Euler(0f, 0f, rotationAngle);
-        SetLineGeometry(glowLine, endpointB, endpointA, segmentWidth * 2.1f * attackSize);
-        SetLineGeometry(coreLine, endpointB, endpointA, segmentWidth * attackSize);
+        SetLineGeometry(glowLine, endpointB, endpointA, BeamWidth(attackSize) * 2.1f);
+        SetLineGeometry(coreLine, endpointB, endpointA, BeamWidth(attackSize));
     }
+
+    private float BeamWidth(float size) => segmentWidth * size * AnomalyPowerLevelProfiles.BeamWidth(level);
 
     private void ApplyContactDamage(float attackSize)
     {
@@ -120,7 +123,7 @@ internal sealed class RedBeamRuntime :
         Vector2 center = GetAnchorPosition() + direction * orbitRadius;
         Vector2 size = new(
             segmentLength * attackSize,
-            segmentWidth * attackSize);
+            BeamWidth(attackSize));
         int overlapCount = Physics2D.OverlapBox(
             center,
             size,
@@ -145,7 +148,7 @@ internal sealed class RedBeamRuntime :
             Vector2 hitPoint = collider.ClosestPoint(center);
             OffensiveAttackContext attack = OffensiveAttackContext.Resolve(
                 gameObject,
-                contactDamage);
+                contactDamage * AnomalyPowerLevelProfiles.BeamDamage(level));
             enemy.TakeDamage(attack.Damage, hitPoint, attack.IsCritical);
         }
     }

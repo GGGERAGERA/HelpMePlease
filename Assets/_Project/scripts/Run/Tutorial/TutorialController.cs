@@ -114,7 +114,7 @@ public sealed class TutorialController : MonoBehaviour
         Station = player.GetComponentInChildren<OrbitalStationRuntime>();
         // Production starts with one occupied mount. Prepare exactly one free tutorial target
         // through the existing transaction; never mutate the normal starting state/config.
-        if (Station != null && Station.IsInitialized && Station.State.FreeBuiltMounts == 0)
+        if (Station != null && Station.IsInitialized && !Station.UsesTelekineticRig && Station.State.FreeBuiltMounts == 0)
         {
             var ring = Station.Rings.FirstOrDefault(r => r.State.MountCount < r.State.MountCapacity);
             if (ring == null || !Station.AddMount(ring.RingId, out _))

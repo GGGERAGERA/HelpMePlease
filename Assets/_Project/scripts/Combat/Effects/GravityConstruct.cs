@@ -25,6 +25,12 @@ public sealed class GravityConstruct :
     [Min(0.05f)]
     [SerializeField] private float damageTickInterval = 0.42f;
 
+    [SerializeField, Min(0f)] private float pullRadius = 2.4f;
+    [SerializeField, Min(0f)] private float pullSpeed = 5f;
+    private const float PullDuration = .16f;
+    private readonly List<EnemyMovement> pulled = new();
+    private float pullRemaining;
+
     [SerializeField] private float angleOffset;
 
     private readonly List<EnemyHealth> enemySnapshot = new();
@@ -80,8 +86,25 @@ public sealed class GravityConstruct :
 
     private void Update()
     {
+        if (Time.deltaTime <= 0f) return;
         UpdateOrbit();
         ApplyBaseGravityDamage();
+    }
+
+    private void FixedUpdate()
+    {
+        if (pulled.Count == 0) return;
+        if (pullRemaining <= 0) ReleasePull();
+        else pullRemaining -= Time.fixedDeltaTime;
+    }
+
+    private void OnDisable() => ReleasePull();
+
+    private void ReleasePull()
+    {
+        foreach (var movement in pulled)
+            if (movement != null) movement.RemoveAnomalyExternalVelocity(this);
+        pulled.Clear();
     }
 
     private void UpdateOrbit()
@@ -112,6 +135,8 @@ public sealed class GravityConstruct :
             return;
 
         damageTickTimer = 0f;
+        ReleasePull();
+        pullRemaining = PullDuration;
         enemySnapshot.Clear();
 
         foreach (EnemyHealth enemy in EnemyHealth.ActiveInstances)
@@ -121,15 +146,24 @@ public sealed class GravityConstruct :
         OffensiveAttackContext attack = OffensiveAttackContext.Resolve(
             gameObject,
             baseDamage * AnomalyPowerLevelProfiles.GravityDamage(level));
-        float scaledRadius = damageRadius *
-            AnomalyPowerLevelProfiles.GravitySize(level) *
-            attack.AttackSizeMultiplier;
+        float size = AnomalyPowerLevelProfiles.GravitySize(level) * attack.AttackSizeMultiplier;
+        float scaledRadius = damageRadius * size;
+        float reach = pullRadius * size;
         float radiusSquared = scaledRadius * scaledRadius;
         foreach (EnemyHealth enemy in enemySnapshot)
         {
             if (enemy == null || enemy.IsDead)
                 continue;
 
+            // Pull toward the pulse origin, without teleporting, overriding other fields
+            // or dragging a group all the way around the orbit.
+            Vector2 delta = hitPoint - (Vector2)enemy.transform.position;
+            if (!enemy.IsBoss && delta.sqrMagnitude < reach * reach &&
+                enemy.TryGetComponent<EnemyMovement>(out var movement) && movement.isActiveAndEnabled)
+            {
+                movement.SetAnomalyExternalVelocity(this, Vector2.ClampMagnitude(delta / PullDuration, pullSpeed));
+                pulled.Add(movement);
+            }
             Vector2 damagePoint = GetClosestDamagePoint(enemy, hitPoint);
             Vector2 offset = damagePoint - hitPoint;
 

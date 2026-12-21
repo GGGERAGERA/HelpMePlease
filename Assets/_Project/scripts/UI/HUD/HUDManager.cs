@@ -340,22 +340,22 @@ public class HUDManager : MonoBehaviour
             { exitAvailable = true; break; }
         }
 
-        bool specialAvailable = false;
+        ProductionAnomalySite special = null;
         if (runFlow.Phase == RunPhase.NormalSector)
         {
             var sites = ProductionAnomalySite.ActiveSites;
             for (int i = 0; i < sites.Count; i++)
             {
                 var site = sites[i];
-                if (site.gameObject.scene == gameObject.scene && site.IsSpecial && site.IsMapVisible)
-                { specialAvailable = true; break; }
+                if (site.gameObject.scene == gameObject.scene && site.IsSpecial && site.IsMapVisible && !site.IsCompleted)
+                { special = site; break; }
             }
         }
 
         string objective = runStateManager.CurrentConfig.IsEscapeFinal && !runStateManager.FinalObjectiveSatisfied && runFlow.Phase == RunPhase.NormalSector
             ? "escape.final.relay_objective" : ResolveObjectiveKey(runFlow.Phase, exitAvailable);
         routeProgressView.ShowObjective(runStateManager.CurrentSector.SectorNumber,
-            ProductionSectorCount, objective, specialAvailable);
+            ProductionSectorCount, objective, special, runStateManager.AnomalyInventory);
     }
 
     private void RefreshRunCounters()

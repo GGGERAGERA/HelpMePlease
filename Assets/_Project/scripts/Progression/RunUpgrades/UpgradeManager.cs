@@ -445,19 +445,31 @@ public sealed partial class UpgradeManager : MonoBehaviour
         );
     }
 
-    public void GrantSpecialAnomalyRing()
+    internal void GrantSpecialAnomaly(AnomalyPowerType? power)
     {
         if (shuttingDown) return;
-        // Use the existing reward barrier: do not mutate targets during a flight,
-        // and finish this grant before allowing a queued sector transition.
+        // A qualified Relay can have its own card and constructor still open.
+        // Resolve the site's separate reward before the route reward is built.
         RunWhenRewardQueueIsIdle(() =>
         {
-            var ring = orbitalRewardProvider?.GetDefinition(OrbitalRewardKind.NewRing);
-            if (!TryBeginDirectReward(ring, _ =>
-                    RunMessageService.Instance?.ShowCustom("reward.panel.special",
-                        RunStateManager.Instance?.OrbitalStationState?.UsesTelekineticRig==true ? "reward.panel.rigExpansion" : "reward.panel.newRing", 2f)))
-                // Preserve the special-site contract when a ring cannot be granted.
+            var run = RunStateManager.Instance;
+            if (shuttingDown || run == null || run.IsRunEnded) return;
+            if (run.OrbitalStationState?.UsesTelekineticRig != true)
+            {
+                // Legacy ring lab.
+                var ring = orbitalRewardProvider?.GetDefinition(OrbitalRewardKind.NewRing);
+                if (!TryBeginDirectReward(ring, _ => RunMessageService.Instance?.ShowCustom(
+                        "reward.panel.special", "reward.panel.newRing", 2f))) ShowUpgradeChoices();
+                return;
+            }
+
+            var result = run.TryGrantAnomalyItem(power.HasValue ? AnomalyItemCatalog.Find(power.Value) : null);
+            if (result is AnomalyGrantResult.Accepted or AnomalyGrantResult.Upgraded)
+                RunMessageService.Instance?.ShowCustom("site.powerGranted", "site.effect." + power, 3f);
+            else if (result == AnomalyGrantResult.Maxed)
                 ShowUpgradeChoices();
+            else
+                Debug.LogError($"[UpgradeManager] Special site {power} could not pay its reward ({result}).");
         });
     }
 

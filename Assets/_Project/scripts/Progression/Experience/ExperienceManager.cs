@@ -233,9 +233,7 @@ public class ExperienceManager : MonoBehaviour
         if (levelData == null)
             return 100;
 
-        return Mathf.FloorToInt(
-            levelData.baseExpToNextLevel * Mathf.Pow(levelData.expGrowth, level - 1)
-        );
+        return levelData.RequiredExperience(level);
     }
 
     public int GetRequiredExpForCurrentLevel()

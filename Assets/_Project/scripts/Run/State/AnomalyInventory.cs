@@ -24,6 +24,7 @@ public sealed class AnomalyInventory
     public int Level { get; private set; }
     public int Capacity => MaxSlots;
     public bool IsEmpty => CurrentItem == null;
+    public bool AtMaximum => !IsEmpty && Level >= CurrentItem.MaxLevel;
 
     public AnomalyGrantResult TryGrant(AnomalyItemData item)
     {

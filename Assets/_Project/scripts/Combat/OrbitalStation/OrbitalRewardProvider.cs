@@ -71,37 +71,62 @@ namespace Subject42.Combat.OrbitalStation
 
         public List<UpgradeData> BuildChoices(int count, bool offerNewRing = false)
             => BuildChoices(count, RunStateManager.Instance?.OrbitalStationState,
-                RunStateManager.Instance?.ItemSlots, offerNewRing);
+                RunStateManager.Instance?.ItemSlots, offerNewRing, RunStateManager.Instance?.CurrentLevel ?? 1);
 
         public List<UpgradeData> BuildChoices(int count, OrbitalRunState state,
-            RunItemSlots slots, bool offerNewRing = false)
+            RunItemSlots slots, bool offerNewRing = false, int sector = 1)
         {
-            RefreshPresentation(state);
             List<OrbitalRewardData> pool = GetEligibleNormalRewards(state, slots)
                 .Cast<OrbitalRewardData>().ToList();
             List<UpgradeData> result = new();
+            if (state?.UsesTelekineticRig == true && pool.Count > 0)
+            {
+                var build = state.Telekinetic;
+                // Expansion is a deliberate choice, never the automatic result of a chest spin.
+                if (count >= 3 && CanOfferExpansion(build, sector))
+                    result.Add(definitions.Single(d => d.RewardKind == OrbitalRewardKind.RigExpansion));
+                TakeCard(RigRewardCardType.Weapon);
+                TakeCard(RigRewardCardType.Module);
+                if (count >= 3 && result.Count < 3) TakeCard(RigRewardCardType.Upgrade);
+
+                void TakeCard(RigRewardCardType type)
+                {
+                    if (result.Count >= count) return;
+                    var candidates = pool.Where(card => card.CardType == type).ToList();
+                    if (candidates.Count == 0) return;
+                    if (type == RigRewardCardType.Weapon && build.Items.Concat(build.Reserve).Count(item => item.IsWeapon) < 2)
+                    {
+                        var missing = candidates.Where(card => !build.Items.Concat(build.Reserve)
+                            .Any(item => item.Kind == GetRigPart(card.RewardKind))).ToList();
+                        if (missing.Count > 0) candidates = missing;
+                    }
+                    var selected = Draw(candidates);
+                    result.Add(selected);
+                    pool.Remove(selected);
+                }
+            }
             if (count > 0 && offerNewRing && state != null && !state.UsesSegmentedOrbit && state.CanAddRing(out _))
                 result.Add(definitions.Find(d => d.RewardKind == OrbitalRewardKind.NewRing));
             while (result.Count < count && pool.Count > 0)
             {
-                float total = pool.Sum(value => Mathf.Max(0.01f, value.Weight));
-                float roll = RewardRandom.value * total;
-                int selectedIndex = pool.Count - 1;
-                for (int i = 0; i < pool.Count; i++)
-                {
-                    roll -= Mathf.Max(0.01f, pool[i].Weight);
-                    if (roll <= 0f)
-                    {
-                        selectedIndex = i;
-                        break;
-                    }
-                }
-                result.Add(pool[selectedIndex]);
-                pool.RemoveAt(selectedIndex);
+                var selected = Draw(pool);
+                result.Add(selected);
+                pool.Remove(selected);
             }
             return state?.UsesTelekineticRig == true
                 ? OrderRigCards(result.Cast<OrbitalRewardData>()).Cast<UpgradeData>().ToList()
                 : result;
+        }
+
+        private static OrbitalRewardData Draw(List<OrbitalRewardData> pool)
+        {
+            float roll = RewardRandom.value * pool.Sum(value => Mathf.Max(.01f, value.Weight));
+            foreach (var card in pool)
+            {
+                roll -= Mathf.Max(.01f, card.Weight);
+                if (roll <= 0) return card;
+            }
+            return pool[pool.Count - 1];
         }
 
         public static bool IsDemoReward(OrbitalRewardKind kind) =>
@@ -176,7 +201,8 @@ namespace Subject42.Combat.OrbitalStation
                     state,
                     slots,
                     demoOnly: true)
-                .Where(value => value.RewardKind != OrbitalRewardKind.NewRing || state.UsesSegmentedOrbit)
+                .Where(value => value.RewardKind != OrbitalRewardKind.RigExpansion &&
+                    (value.RewardKind != OrbitalRewardKind.NewRing || state.UsesSegmentedOrbit))
                 .Cast<UpgradeData>()
                 .ToArray();
         }

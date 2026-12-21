@@ -30,7 +30,9 @@ public sealed class TutorialOverlayPresenter : MonoBehaviour
     private void LateUpdate()
     {
         if (tutorial == null) return;
+        // The rig draws its own placement instruction alongside the reserve.
         bool visible = tutorial.Step != TutorialStep.Completed && !SceneTransitionOverlay.IsTransitioning &&
+            !(tutorial.Step == TutorialStep.OrbitalPlacement && tutorial.Station?.Rig != null) &&
             !(tutorial.Step >= TutorialStep.SectorGoal && UpgradeManager.Instance != null && !UpgradeManager.Instance.IsRewardQueueIdle);
         caption.enabled = visible;
         holes.Clear();
@@ -52,7 +54,12 @@ public sealed class TutorialOverlayPresenter : MonoBehaviour
         if (shownStep != tutorial.Step)
         {
             shownStep = tutorial.Step;
-            caption.text = shownStep == TutorialStep.FirstEvent ? LocalizationService.EnsureExists().Get("tutorial.relay") : Descriptions[(int)shownStep];
+            caption.text = shownStep switch
+            {
+                TutorialStep.FirstEvent => LocalizationService.EnsureExists().Get("tutorial.relay"),
+                TutorialStep.FirstReward => LocalizationService.EnsureExists().Get("tutorial.firstWeapon"),
+                _ => Descriptions[(int)shownStep]
+            };
         }
 
         if (tutorial.Step == TutorialStep.FirstReward && tutorial.RewardPanel != null)

@@ -1459,30 +1459,12 @@ public sealed class ProductionExplorationSectorController : MonoBehaviour
 
     private AnomalyPowerType SelectSpecialPower()
     {
-        if (RunDevelopmentOverrides.SpecialPower is AnomalyPowerType debugPower)
-        {
-            return debugPower;
-        }
-
         RunStateManager runState = RunStateManager.Instance;
         if (runState != null && !runState.AnomalyInventory.IsEmpty)
             return runState.AnomalyInventory.CurrentItem.PowerType;
 
-        List<AnomalyPowerType> available = new();
-
-        for (int i = 0; i < config.SpecialPowerPool.Length; i++)
-        {
-            AnomalyPowerType power = config.SpecialPowerPool[i];
-
-            available.Add(power);
-        }
-
-        if (available.Count > 0)
-            return available[Random.Range(0, available.Count)];
-
-        return config.SpecialPowerPool[
-            Random.Range(0, config.SpecialPowerPool.Length)
-        ];
+        return RunDevelopmentOverrides.SpecialPower ??
+            config.SpecialPowerPool[Random.Range(0, config.SpecialPowerPool.Length)];
     }
 
     private static void Shuffle<T>(List<T> values)

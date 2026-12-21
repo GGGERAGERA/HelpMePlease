@@ -44,7 +44,7 @@ public partial class EnemySpawner
     private readonly List<SpawnedEnemy> assaultEnemies = new();
     private readonly List<EnemyHealth> currentAssault = new();
     // Separate RNG: formations must not consume the Threat/normal spawn random stream.
-    private readonly System.Random assaultRandom = new();
+    private System.Random assaultRandom = new();
     private float assaultElapsed, assaultNextAt, assaultRemaining;
     private AssaultEventType? pendingAssault;
     private bool pendingAssaultIsAutomatic;
@@ -82,6 +82,11 @@ public partial class EnemySpawner
         breathRemaining = recoveryRemaining = 0f;
         assaultElapsed = 0f;
         var sector = RunStateManager.Instance?.CurrentSector;
+#if UNITY_EDITOR
+        // Reproduce formations in paired trials without consuming normal spawns or reward rolls.
+        if (GameplayRandom.IsActive)
+            assaultRandom = new System.Random(unchecked(GameplayRandom.Seed * 397 ^ (sector?.SectorNumber ?? 0)));
+#endif
         float lead = Mathf.Lerp(Mathf.Clamp(exitAssaultLeadTime.x, 10f, 15f),
             Mathf.Clamp(exitAssaultLeadTime.y, 10f, 15f), (float)assaultRandom.NextDouble());
         assaultNextAt = sector?.StageProfile != null ? Mathf.Max(0f, sector.Duration - lead) :

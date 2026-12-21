@@ -429,6 +429,9 @@ public sealed class RunStateManager : MonoBehaviour
         if (player == null)
             return;
 
+        if (!anomalyInventory.IsEmpty)
+            AnomalyPowerRuntime.EnsurePower(player, anomalyInventory.CurrentItem.PowerType, anomalyInventory.Level);
+
         if (!upgradesAppliedToCurrentScene)
         {
             if (upgradeApplier != null)
@@ -580,9 +583,7 @@ public sealed class RunStateManager : MonoBehaviour
     }
 #endif
 
-    // Legacy sandbox commands only; production rewards use UpgradeManager.
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-    public AnomalyGrantResult DebugTryGrantAnomalyItem(AnomalyItemData item)
+    internal AnomalyGrantResult TryGrantAnomalyItem(AnomalyItemData item)
     {
         AnomalyGrantResult result = runEnded
             ? AnomalyGrantResult.Invalid
@@ -604,6 +605,9 @@ public sealed class RunStateManager : MonoBehaviour
 
         return result;
     }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+    public AnomalyGrantResult DebugTryGrantAnomalyItem(AnomalyItemData item) => TryGrantAnomalyItem(item);
 
     public void DebugClearAnomalyItem()
     {

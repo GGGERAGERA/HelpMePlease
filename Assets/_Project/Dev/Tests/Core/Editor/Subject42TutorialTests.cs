@@ -15,7 +15,9 @@ public sealed class Subject42TutorialTests
     private const string Key = "Subject42.Tutorial.Completed";
     [SetUp] public void Setup()
     {
-        CoreTestSupport.PreservePreferences();
+        if (!PlayerPrefs.IsSandboxActive) PlayerPrefs.BeginSandbox(true);
+        PlayerPrefs.SetInt(BunkerIntroController.ViewedPreferenceKey, 1);
+        BunkerDebugTools.SetGameView1600();
         PlayerPrefs.DeleteKey(Key);
     }
     [UnityTearDown] public IEnumerator Cleanup()
@@ -23,6 +25,7 @@ public sealed class Subject42TutorialTests
         Subject42OnboardingTests.EndPlacementDiagnostics();
         var cleanup = CoreTestSupport.CleanupPlayMode();
         while (cleanup.MoveNext()) yield return cleanup.Current;
+        PlayerPrefs.EndSandbox();
     }
     [UnityTest, Timeout(240000)] public IEnumerator AllEightStepsPersistAcrossRestartAndReset()
     {
@@ -90,17 +93,24 @@ public sealed class Subject42TutorialTests
         Assert.That(choices, Is.Not.Empty);
         Assert.That(choices.All(reward => reward.RequiresArenaSelection &&
             OrbitalRewardProvider.GetModuleKind(reward.RewardKind).HasValue && reward.RewardKind != OrbitalRewardKind.LinkPair), Is.True);
+        var rig = controller.Station.Rig;
+        var installed = rig.Build.Items.Single();
+        Assert.That(rig.Build.Reserve, Is.Empty);
         yield return ClickCard();
         Assert.That(controller.Step, Is.EqualTo(TutorialStep.OrbitalPlacement));
+        Assert.That(rig.Editing, Is.True);
+        var weapon = rig.Build.Reserve.Single();
+        Assert.That(weapon.IsWeapon, Is.True);
+        Assert.That(weapon.Kind, Is.EqualTo(OrbitalRewardProvider.GetRigPart(choices[0].RewardKind)));
         yield return Capture("05-mount");
-        // Cancellation must return to the same hand and not count as placement.
-        controller.Station.RewardFlow.CancelForSceneTransition();
-        Assert.That(controller.Step, Is.EqualTo(TutorialStep.FirstReward));
-        yield return ClickCard();
-        int modules = controller.Station.State.Modules.Count;
-        Assert.That(controller.Station.RewardFlow.DebugChooseFirstValidTarget(), Is.True);
+        // A rig card commits once, before placement. Reject occupied cells without losing the prize.
+        Assert.That(rig.Place(weapon.Kind, Vector2Int.zero), Is.False);
+        Assert.That(rig.Build.Reserve.Single(), Is.SameAs(weapon));
+        Assert.That(rig.Place(weapon.Kind, -installed.Position), Is.True);
+        Assert.That(controller.Station.InputOwner.TryToggleConstructor(), Is.True);
         yield return CoreTestSupport.Await(() => controller.Step == TutorialStep.SectorGoal);
-        Assert.That(controller.Station.State.Modules.Count, Is.EqualTo(modules + 1));
+        Assert.That(rig.Build.Items, Is.EquivalentTo(new[] { installed, weapon }));
+        Assert.That(rig.Build.Reserve, Is.Empty);
         Assert.That(earlyChest.CanInteract, Is.False, "Level 0 must not introduce extra rewards.");
         Object.Destroy(earlyChest.gameObject);
         yield return Capture("06-sector");
@@ -117,8 +127,7 @@ public sealed class Subject42TutorialTests
         yield return CoreTestSupport.Await(() => UpgradeManager.Instance.IsChoosingUpgrade);
         Assert.That(controller.GoalCompleted, Is.False, "Exit waits for the relay Upgrade queue.");
         yield return ClickCard();
-        if (controller.Station.RewardFlow.PendingReward.HasValue)
-            Assert.That(controller.Station.RewardFlow.DebugChooseFirstValidTarget(), Is.True);
+        yield return RewardScenarioAssertions.FinishReward();
         while (controller.Step != TutorialStep.Exit && Time.realtimeSinceStartup < deadline) yield return null;
         movement.MovementIntent = () => Vector2.zero;
         Assert.That(phases, Does.Contain(OrbitalRelayPhase.Stabilization));
@@ -182,7 +191,13 @@ public sealed class Subject42TutorialTests
         Assert.That(overlay, Is.Not.Null);
         Assert.That(overlay.canvasRenderer, Is.Not.Null, "Dim/frame/arrow need a real CanvasRenderer.");
         var mesh = overlay.canvasRenderer.GetMesh();
-        Assert.That(mesh.vertexCount, Is.GreaterThan(0), "Tutorial focus overlay must draw geometry.");
+        if (name == "05-mount")
+        {
+            Assert.That(TutorialController.Active.Station.Rig.Editing, Is.True, "The rig owns the reserve and placement hint.");
+            Assert.That(mesh == null || mesh.vertexCount == 0, Is.True, "Do not mask the grid with legacy mount highlights.");
+        }
+        else
+            Assert.That(mesh.vertexCount, Is.GreaterThan(0), "Tutorial focus overlay must draw geometry.");
         Directory.CreateDirectory("Artifacts/GeneratedQA/Tutorial");
         ScreenCapture.CaptureScreenshot("Artifacts/GeneratedQA/Tutorial/" + name + ".png");
         yield return null;

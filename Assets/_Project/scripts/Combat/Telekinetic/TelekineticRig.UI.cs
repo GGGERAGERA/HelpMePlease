@@ -115,6 +115,8 @@ namespace Subject42.Combat.Telekinetic
             DrawStock(WeaponPanel, true, ref weaponScroll);
             DrawStock(ModulePanel, false, ref moduleScroll);
             DrawActions();
+            if (TutorialController.Active?.Step == TutorialStep.OrbitalPlacement)
+                GUI.Label(new Rect(351, 111, 847, 42), LocalizationService.Instance.Get("tutorial.rigPlacement"), actionStyle);
 
             if (held != null && moving)
             {

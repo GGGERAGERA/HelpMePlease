@@ -13,13 +13,22 @@ using Object = UnityEngine.Object;
 public sealed class ProductionAnomalyRewardFlowTests
 {
     [SetUp]
-    public void PreservePreferences() => CoreTestSupport.PreservePreferences();
+    public void PreservePreferences()
+    {
+        if (!PlayerPrefs.IsSandboxActive) PlayerPrefs.BeginSandbox(false);
+        CoreTestSupport.PreservePreferences();
+    }
 
     [UnitySetUp]
     public IEnumerator BeginRun() => CoreTestSupport.BeginRun();
 
     [UnityTearDown]
-    public IEnumerator Cleanup() => CoreTestSupport.CleanupPlayMode();
+    public IEnumerator Cleanup()
+    {
+        var cleanup = CoreTestSupport.CleanupPlayMode();
+        while (cleanup.MoveNext()) yield return cleanup.Current;
+        PlayerPrefs.EndSandbox();
+    }
 
     [UnityTest, Timeout(60000)]
     public IEnumerator CombatRewardPauseAndRestartLifecycleSmoke()
@@ -190,24 +199,39 @@ public sealed class ProductionAnomalyRewardFlowTests
     {
         yield return CoreTestSupport.Await(() => ProductionAnomalySite.ActiveSites.Any(value => value != null && !value.IsSpecial));
         var site = ProductionAnomalySite.ActiveSites.First(value => value != null && !value.IsSpecial);
-        int containers = WorldBreakable.ActiveInstances.Count;
+        // Contact with the player legitimately breaks containers. Keep the fixture's
+        // original containers away from the Relay so a replacement or extra drop is visible.
+        var containers = WorldBreakable.ActiveInstances.ToArray();
+        var farthest = ProductionAnomalySite.ActiveSites.Where(s => s != null && s != site)
+            .OrderByDescending(s => (s.transform.position - site.transform.position).sqrMagnitude).First();
+        for (int i = 0; i < containers.Length; i++)
+            containers[i].transform.position = farthest.transform.position + Vector3.right * (i - containers.Length / 2f);
+        Physics2D.SyncTransforms();
         yield return CompleteSiteEvent(site);
         Assert.That(UpgradeManager.Instance.DebugCurrentChoices, Has.Count.EqualTo(3));
-        Assert.That(WorldBreakable.ActiveInstances.Count, Is.EqualTo(containers));
+        Assert.That(WorldBreakable.ActiveInstances, Is.EquivalentTo(containers));
         Assert.That(site.IsCompleted, Is.False, "The site must wait for the reward grant.");
         yield return RewardScenarioAssertions.ClickDisplayedCardAndVerifyGrant();
         Assert.That(site.IsCompleted, Is.True);
         Assert.That(site.IsMapVisible, Is.False);
+        Assert.That(WorldBreakable.ActiveInstances, Is.EquivalentTo(containers));
     }
 
-    [UnityTest]
-    public IEnumerator SpecialAnomalyGrantsOneRingAfterBothEvents()
+    [UnityTest, Timeout(120000)]
+    public IEnumerator SpecialAnomalyGrantsOnePowerAfterBothEvents()
     {
         // UnitySetUp enters Play Mode; create captured locals after its domain reload.
-        yield return VerifySpecialAnomalyRingReward();
+        float previousStep = Time.captureDeltaTime;
+        try
+        {
+            // Advance both full Relay timers at a repeatable frame step, including the bonus phases.
+            Time.captureFramerate = 30;
+            yield return VerifySpecialAnomalyReward();
+        }
+        finally { Time.captureDeltaTime = previousStep; }
     }
 
-    private static IEnumerator VerifySpecialAnomalyRingReward()
+    private static IEnumerator VerifySpecialAnomalyReward()
     {
         yield return CoreTestSupport.Await(() => ProductionAnomalySite.ActiveSites.Any(value => value != null && value.IsSpecial));
         var site = ProductionAnomalySite.ActiveSites.Single(value => value != null && value.IsSpecial);
@@ -217,24 +241,37 @@ public sealed class ProductionAnomalyRewardFlowTests
         Assert.That(station.State.UsesSegmentedOrbit, Is.True);
         int unlockedLevels = station.State.UnlockedSegmentedLevels;
         var ringIds = station.State.Rings.Select(value => value.StableRingId).ToArray();
-        var nextLevel = station.State.Rings.Single(value => value.Order == unlockedLevels);
-        Assert.That(station.State.IsRingActive(nextLevel), Is.False);
+        var build = station.Rig.Build;
+        int radius = build.AvailableRadius;
+        var inventory = RunStateManager.Instance.AnomalyInventory;
+        Assert.That(inventory.IsEmpty);
+        Assert.That(site.SpecialPower.HasValue);
+        // Count only the Relay cards. Kills during a long contact run can also open a level-up.
+        Object.FindFirstObjectByType<EnemySpawner>().StopSpawning();
+        int commits = 0;
+        UpgradeManager.Instance.RewardCommitted += _ => commits++;
         yield return CompleteSiteEvent(site);
         Assert.That(site.CompletedMainEvents, Is.EqualTo(1));
         Assert.That(site.IsCompleted, Is.False);
         Assert.That(station.State.UnlockedSegmentedLevels, Is.EqualTo(unlockedLevels));
         yield return ResolveNonRingSelection(station);
-        yield return CoreTestSupport.Await(() => Object.FindFirstObjectByType<WorldEventSpawner>()
-            .SpawnedEvents.Any(value => value != null && site.ContainsWorldPosition(value.transform.position)));
+        Assert.That(inventory.IsEmpty);
+        Assert.That(commits, Is.EqualTo(1));
+        var activeEvent = typeof(ProductionAnomalySite).GetField("activeEvent", BindingFlags.Instance | BindingFlags.NonPublic);
+        yield return CoreTestSupport.Await(() => activeEvent.GetValue(site) is WorldEvent next && next != null);
         yield return CompleteSiteEvent(site);
         yield return ResolveNonRingSelection(station);
         Assert.That(site.CompletedMainEvents, Is.EqualTo(2));
         Assert.That(site.IsCompleted, Is.True);
-        Assert.That(station.State.UnlockedSegmentedLevels, Is.EqualTo(unlockedLevels + 1));
-        Assert.That(station.State.Rings.Count, Is.EqualTo(OrbitalRunState.SegmentedLevels));
+        Assert.That(station.State.UnlockedSegmentedLevels, Is.EqualTo(unlockedLevels));
+        Assert.That(build.AvailableRadius, Is.EqualTo(radius));
         Assert.That(station.State.Rings.Select(value => value.StableRingId), Is.EqualTo(ringIds));
-        Assert.That(station.State.IsRingActive(nextLevel), Is.True);
-        Assert.That(station.Rings.Single(value => value.RingId == nextLevel.StableRingId).IsActive, Is.True);
+        Assert.That(commits, Is.EqualTo(2), "One selection per paid Relay, no extra ordinary site grant.");
+        Assert.That(inventory.Level, Is.EqualTo(1));
+        Assert.That(inventory.CurrentItem.PowerType, Is.EqualTo(site.SpecialPower));
+        var runtime = station.Owner.Transform.GetComponents<IAnomalyPowerRuntime>().Single();
+        Assert.That(runtime.Type, Is.EqualTo(site.SpecialPower));
+        Assert.That(runtime.Level, Is.EqualTo(1));
         Assert.That(station.State.Validate(out string error), Is.True, error);
     }
 
@@ -395,6 +432,7 @@ public sealed class ProductionAnomalyRewardFlowTests
         movement.transform.position = body.position;
         OrbitalRelayResult? result = null;
         relay.Finished += value => result = value;
+        Debug.Log($"[SiteQA] Enter Relay {site.CompletedMainEvents + 1}, t={Time.time:F1}");
         movement.MovementIntent = () => relay == null ? Vector2.zero : relay.IsStarted
             ? OrbitalRelayBotSteering.GetDesiredMovement(relay, station, movement.transform.position)
             : Vector2.ClampMagnitude(relay.transform.position - movement.transform.position, 1f);
@@ -404,6 +442,8 @@ public sealed class ProductionAnomalyRewardFlowTests
             while (!result.HasValue && Time.realtimeSinceStartup < deadline)
             {
                 if (relay != null && relay.CanInteract) relay.Interact();
+                if (!result.HasValue && (UpgradeManager.Instance == null || station == null || station.RewardFlow == null))
+                    Assert.Fail($"Lost reward owner at t={Time.time:F1}, playing={Application.isPlaying}, manager={UpgradeManager.Instance}, station={station}, phase={RunFlowController.Instance?.Phase}.");
                 if (!result.HasValue && UpgradeManager.Instance.IsChoosingUpgrade && station.RewardFlow.PendingReward == null)
                     yield return ResolveNonRingSelection(station);
                 if (!result.HasValue && station.RewardFlow.PendingReward.HasValue)

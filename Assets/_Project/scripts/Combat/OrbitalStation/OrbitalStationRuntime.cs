@@ -13,6 +13,9 @@ namespace Subject42.Combat.OrbitalStation
         public RmbMode RightMouseMode { get; set; } = RmbMode.BulletTime;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         public bool DebugBulletTimeHeld { get; set; }
+#if UNITY_EDITOR
+        public int? TestRigTurn { get; set; }
+#endif
         public bool LabShiftBulletTime { get; set; }
         public System.Func<float, bool, bool, bool> LabShiftInput { get; set; }
         public System.Action LabInputSuspended { get; set; }
@@ -340,7 +343,12 @@ namespace Subject42.Combat.OrbitalStation
             if (UsesTelekineticRig)
             {
                 // deltaTime reflects the previous Shift blend. Consume it before setting next frame's scale.
-                Rig.Tick(Time.deltaTime,Application.isFocused && InputOwner.CanUseDebugPlacement && Input.GetKey(KeyCode.Q),Application.isFocused && InputOwner.CanUseDebugPlacement && Input.GetKey(KeyCode.E),
+                bool keyboard = Application.isFocused && InputOwner.CanUseDebugPlacement;
+                bool q = keyboard && Input.GetKey(KeyCode.Q), e = keyboard && Input.GetKey(KeyCode.E);
+#if UNITY_EDITOR
+                if (TestRigTurn is int turn) { q = turn > 0; e = turn < 0; }
+#endif
+                Rig.Tick(Time.deltaTime,q,e,
                     Owner.CanControl && !IsRunEnded && Time.timeScale>0 && InputOwner.IsIdle && !InputOwner.IsGameplayInputBlocked && InputOwner.IsRewardQueueIdle);
                 UpdateRightMouse(Time.unscaledDeltaTime);
                 UpdateFlashes(); return;
@@ -861,6 +869,9 @@ namespace Subject42.Combat.OrbitalStation
             LabShiftInput = null;
             LabInputSuspended = null;
             DebugBulletTimeHeld = DebugRotationPaused = false;
+#if UNITY_EDITOR
+            TestRigTurn = null;
+#endif
 #endif
             rotationSign = 1;
             repulseCooldown = 0f;

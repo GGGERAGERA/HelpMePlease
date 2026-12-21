@@ -84,7 +84,7 @@ internal sealed class ArcNodeRuntime : MonoBehaviour, IAnomalyPowerRuntime
 
     private void Update()
     {
-        if (nodeVisual == null)
+        if (nodeVisual == null || Time.deltaTime <= 0f)
             return;
 
         float attackSize = Mathf.Max(0.01f, OffensiveAttackContext.GetAttackSize(gameObject));
@@ -213,7 +213,7 @@ internal sealed class ArcNodeRuntime : MonoBehaviour, IAnomalyPowerRuntime
             Vector2 hitPoint = collider.ClosestPoint(currentPosition);
             OffensiveAttackContext attack = OffensiveAttackContext.Resolve(
                 gameObject,
-                BaseDamage);
+                BaseDamage * AnomalyPowerLevelProfiles.ArcDamage(level));
             enemy.TakeDamage(attack.Damage, hitPoint, attack.IsCritical);
             hitFlashUntil = Time.time + HitFlashDuration;
         }

@@ -30,6 +30,11 @@ namespace Subject42.Combat.OrbitalStation
             _=>null
         };
 
+        // Check the owned size at presentation time. Skipping and a casino start
+        // both keep the next step eligible without a second progression counter.
+        private static bool CanOfferExpansion(TelekineticBuild build, int sector) =>
+            build.AvailableRadius switch { 2 => sector >= 3, 3 => sector >= 5, _ => false };
+
         private static bool IsUsefulRigReward(OrbitalRewardKind kind, TelekineticBuild build)
         {
             // Earned parts and explicit test grants remain valid even when not offered.

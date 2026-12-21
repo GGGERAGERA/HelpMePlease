@@ -53,6 +53,7 @@ public sealed class ProductionAnomalySite : MonoBehaviour
 
     public bool IsCompleted => completed;
     public bool IsSpecial => isSpecial;
+    public AnomalyPowerType? SpecialPower => specialDefinition?.Type;
     public int CompletedMainEvents => completedMainEvents;
     public bool HasStartedSpecialAssault => specialAssaultStarted;
     public bool IsMapVisible => initialized && !environmentRetired &&
@@ -599,7 +600,7 @@ public sealed class ProductionAnomalySite : MonoBehaviour
             CompleteSite();
             // Completion owns duplicate protection; the existing queue owns
             // cards, staged placement, cancellation and sector-transition gating.
-            UpgradeManager.Instance.GrantSpecialAnomalyRing();
+            UpgradeManager.Instance.GrantSpecialAnomaly(SpecialPower);
             return;
         }
 
@@ -655,8 +656,11 @@ public sealed class ProductionAnomalySite : MonoBehaviour
                 if (Mathf.Abs(offset.x) < siteSize.x * 0.5f && Mathf.Abs(offset.y) < siteSize.y * 0.5f)
                 {
                     specialInstructionsShown = true;
-                    RunMessageService.Instance?.ShowCustom("site.start",
-                        RunStateManager.Instance?.OrbitalStationState?.UsesTelekineticRig==true ? "site.rigStartDescription" : "site.startDescription", 4f);
+                    var run = RunStateManager.Instance;
+                    string description = run?.OrbitalStationState?.UsesTelekineticRig != true
+                        ? "site.startDescription"
+                        : run.AnomalyInventory.AtMaximum ? "site.maxDescription" : "site.start." + SpecialPower;
+                    RunMessageService.Instance?.ShowCustom("site.start", description, 4f);
                 }
             }
         }
