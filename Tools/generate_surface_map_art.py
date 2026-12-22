@@ -75,20 +75,6 @@ base.save(OUT/'AshTerrain.png')
 
 # Miniatures are existing project sprites; terrain/route rebuilding leaves them unchanged.
 
-# A single reusable pixel cloud. Closed nodes and their full roads are hidden separately in the view.
-base=Image.new('RGBA',(320,240)); d=ImageDraw.Draw(base)
-bayer=((0,8,2,10),(12,4,14,6),(3,11,1,9),(15,7,13,5))
-for y in range(0,240,2):
-    for x in range(0,320,2):
-        u=(x-160)/157; v=(y-120)/118; a=math.atan2(v,u)
-        radius=u*u+v*v; edge=1+.06*math.sin(a*7)+.025*math.sin(a*13)
-        coverage=min(1,max(0,(edge-radius)/(edge-.22)))**.85
-        value=190*coverage
-        # Ordered alpha steps on the logical pixel grid, never a smooth Unity blur.
-        alpha=max(0,min(192,int(value/16+(bayer[(y//2)%4][(x//2)%4]+.5)/16)*16))
-        if alpha:d.rectangle((x,y,x+1,y+1),fill=(29,37,39,alpha))
-base.save(OUT/'UnexploredFog.png')
-
 paths=[('B','A1',[(294,237),(267,227),(250,202),(215,194),(190,177),(172,164)]),
 ('A1','A2',[(167,148),(152,135),(154,112),(134,97),(125,84)]),
 ('B','C1',[(312,233),(343,228),(365,207),(385,207),(407,183),(420,170)]),
@@ -116,4 +102,4 @@ for seed,(start,end,points) in enumerate(paths):
     paint_trail(points,seed,.6).save(OUT/(name+'-HintFrom.png'))
     paint_trail(list(reversed(points)),seed,.6).save(OUT/(name+'-HintTo.png'))
 base=Image.new('RGBA',(9,5));ImageDraw.Draw(base).polygon([(0,0),(8,0),(4,4)],fill='white');base.save(OUT/'Selected.png')
-print('Rebuilt ColdAsh terrain, reusable pixel fog and route continuations; existing miniature sprites preserved.')
+print('Rebuilt ColdAsh terrain and route continuations. Existing miniature sprites preserved.')

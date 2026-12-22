@@ -52,8 +52,13 @@ internal sealed class SurfaceRouteRoads : MaskableGraphic
         {
             if (i == selectedTrack) continue;
             var (points, state) = tracks[i];
-            Paint(mesh, points, plannedTracks.Contains(i) ? State.Planned : state);
+            bool planned = plannedTracks.Contains(i);
+            if (Metro && planned) continue;
+            Paint(mesh, points, planned ? State.Planned : state);
         }
+        // Keep the selected route and its next choices continuous through crossings.
+        if (Metro)
+            foreach (int i in plannedTracks) PaintMetro(mesh, tracks[i].points, State.Planned);
         if (selectedTrack >= 0) Paint(mesh, tracks[selectedTrack].points, State.Selected);
     }
 
@@ -95,33 +100,24 @@ internal sealed class SurfaceRouteRoads : MaskableGraphic
 
     private static void PaintMetro(VertexHelper mesh, Vector2[] points, State state)
     {
-        Color signal = state switch
+        Color32 signal = state switch
         {
-            State.Open => new Color32(80, 238, 224, 255),
-            State.Travelled => new Color32(60, 180, 163, 255),
+            State.Open => new Color32(98, 182, 180, 255),
+            State.Travelled => new Color32(75, 141, 139, 255),
             State.Selected => SurfaceRoutePresentation.Signal,
-            State.Planned => new Color32(254, 182, 91, 255),
-            State.Ahead => new Color32(85, 140, 171, 255),
-            _ => new Color32(44, 71, 96, 255)
+            State.Planned => new Color32(211, 157, 83, 255),
+            State.Ahead => new Color32(77, 111, 137, 255),
+            _ => new Color32(53, 74, 92, 255)
         };
-        bool bright = state is State.Open or State.Selected or State.Planned or State.Travelled;
-        float width = state == State.Selected ? 11f : bright ? 7f : 4f;
-        var glow = signal;
-        glow.a = .12f;
-        if (bright)
+        float width = state switch
         {
-            Stroke(width + 27f, glow);
-            Stroke(width + 14f, glow);
-        }
-        Stroke(width + 5f, new Color32(5, 15, 26, 255));
-        Stroke(width, signal);
-        if (bright) Stroke(width * .32f, Color.Lerp(signal, Color.white, .62f));
-
-        void Stroke(float size, Color tint)
-        {
-            for (int i = 1; i < points.Length; i++)
-                Segment(mesh, points[i - 1], points[i], size, tint);
-        }
+            State.Selected => 7f,
+            State.Open or State.Planned => 5f,
+            State.Travelled => 4f,
+            _ => 3f
+        };
+        for (int i = 1; i < points.Length; i++)
+            Segment(mesh, points[i - 1], points[i], width, signal);
     }
 
     private static void Segment(VertexHelper mesh, Vector2 from, Vector2 to, float width, Color color)

@@ -29,199 +29,57 @@ public class UpgradePanelView : MonoBehaviour
     private string displayedTitleKey;
     private string displayedSubtitleKey;
     private int? displayedLevel;
+
+    private readonly List<CanvasGroup> rewardCardGroups = new();
+    private Coroutine rewardRevealRoutine;
+
     private void OnEnable() => LocalizationService.EnsureExists().LanguageChanged += RefreshLanguage;
+
     private void RefreshLanguage(GameLanguage language)
     {
-        SetText(titleText, displayedLevel.HasValue
-            ? string.Format(LocalizationService.EnsureExists().Get("reward.panel.level"), displayedLevel.Value)
-            : displayedTitleKey);
-        SetText(subtitleText, displayedSubtitleKey);
+        var localization = LocalizationService.EnsureExists();
+        string title = localization.Get(displayedTitleKey ?? string.Empty);
+        if (titleText != null)
+            titleText.text = displayedLevel.HasValue ? string.Format(title, displayedLevel.Value) : title;
+        if (subtitleText != null)
+            subtitleText.text = localization.Get(displayedSubtitleKey ?? string.Empty);
     }
-    private RectTransform cardsRoot;
-    private RectTransform panelContent;
-    private HorizontalLayoutGroup cardsLayout;
-    private Vector2 defaultCardsRootSize;
-    private Vector2 defaultPanelContentSize;
-    private float defaultCardsSpacing;
-    private readonly List<Vector2> defaultCardSizes = new();
-    private readonly List<CanvasGroup> rewardCardGroups = new();
-    private bool layoutDefaultsCaptured;
-    private Coroutine rewardRevealRoutine;
-    private bool textDefaultsCaptured;
-    private bool defaultTitleAutoSizing;
-    private bool defaultSubtitleAutoSizing;
-    private float defaultTitleFontSizeMin;
-    private float defaultTitleFontSizeMax;
-    private float defaultSubtitleFontSizeMin;
-    private float defaultSubtitleFontSizeMax;
-    private float defaultTitleFontSize;
-    private float defaultSubtitleFontSize;
 
     private void Awake()
     {
         if (panelAnimation == null)
             panelAnimation = GetComponent<UpgradePanelAnimation>();
-
-        CaptureLayoutDefaults();
-        CaptureTextDefaults();
     }
 
-    public void Show(int level, IReadOnlyList<UpgradeData> upgrades, Action<UpgradeData> onUpgradeSelected)
+    public void Show(int level, IReadOnlyList<UpgradeData> upgrades, Action<UpgradeData> onUpgradeSelected) =>
+        Open("reward.panel.level", "reward.panel.chooseUpgrade", upgrades, onUpgradeSelected, level: level);
+
+    public void Show(string title, string subtitle, IReadOnlyList<UpgradeData> upgrades,
+        Action<UpgradeData> onUpgradeSelected) =>
+        Open(title, subtitle, upgrades, onUpgradeSelected);
+
+    public void ShowWorldEventReward(string title, string subtitle, IReadOnlyList<UpgradeData> upgrades,
+        Action<UpgradeData> onUpgradeSelected) =>
+        Open(title, subtitle, upgrades, onUpgradeSelected, reveal: true);
+
+    private void Open(string title, string subtitle, IReadOnlyList<UpgradeData> upgrades,
+        Action<UpgradeData> onUpgradeSelected, int? level = null, bool reveal = false)
     {
-        Show(
-            string.Format(LocalizationService.EnsureExists().Get("reward.panel.level"), level),
-            "reward.panel.chooseUpgrade",
-            upgrades,
-            onUpgradeSelected
-        );
+        StopRewardReveal();
         displayedLevel = level;
-    }
-
-    public void Show(
-        string title,
-        string subtitle,
-        IReadOnlyList<UpgradeData> upgrades,
-        Action<UpgradeData> onUpgradeSelected
-    )
-    {
-        StopRewardReveal();
-        RestoreDefaultLayout();
-        RestoreDefaultTextLayout();
-        gameObject.SetActive(true);
-        transform.SetAsLastSibling();
-
-        displayedLevel = null;
         displayedTitleKey = title;
         displayedSubtitleKey = subtitle;
-        RefreshLanguage(LocalizationService.EnsureExists().CurrentLanguage);
-        SetupUpgradeCards(upgrades, onUpgradeSelected);
-
-        RebuildCardsLayout();
-        panelAnimation?.PlayShow();
-    }
-
-    public void ShowWorldEventReward(
-        string title,
-        string subtitle,
-        IReadOnlyList<UpgradeData> upgrades,
-        Action<UpgradeData> onUpgradeSelected
-    )
-    {
-        StopRewardReveal();
-        RestoreDefaultLayout();
-        RestoreDefaultTextLayout();
         gameObject.SetActive(true);
         transform.SetAsLastSibling();
-
-        displayedLevel = null;
-        displayedTitleKey = title;
-        displayedSubtitleKey = subtitle;
         RefreshLanguage(LocalizationService.EnsureExists().CurrentLanguage);
         SetupUpgradeCards(upgrades, onUpgradeSelected);
-        PrepareRewardCards();
+        if (reveal) PrepareRewardCards();
         RebuildCardsLayout();
         panelAnimation?.PlayShow();
-        rewardRevealRoutine = StartCoroutine(RevealRewardCards());
+        if (reveal) rewardRevealRoutine = StartCoroutine(RevealRewardCards());
     }
 
-    public void Hide()
-    {
-        StopRewardReveal();
-        gameObject.SetActive(false);
-    }
-
-    private void CaptureLayoutDefaults()
-    {
-        if (layoutDefaultsCaptured || cardViews == null ||
-            cardViews.Length == 0 || cardViews[0] == null)
-        {
-            return;
-        }
-
-        RectTransform firstCard = cardViews[0].transform as RectTransform;
-        cardsRoot = firstCard != null
-            ? firstCard.parent as RectTransform
-            : null;
-        panelContent = cardsRoot != null
-            ? cardsRoot.parent as RectTransform
-            : null;
-        cardsLayout = cardsRoot != null
-            ? cardsRoot.GetComponent<HorizontalLayoutGroup>()
-            : null;
-
-        if (cardsRoot == null || panelContent == null || cardsLayout == null)
-            return;
-
-        defaultCardsRootSize = cardsRoot.sizeDelta;
-        defaultPanelContentSize = panelContent.sizeDelta;
-        defaultCardsSpacing = cardsLayout.spacing;
-        defaultCardSizes.Clear();
-
-        for (int i = 0; i < cardViews.Length; i++)
-        {
-            RectTransform card = cardViews[i] != null
-                ? cardViews[i].transform as RectTransform
-                : null;
-            defaultCardSizes.Add(card != null ? card.sizeDelta : Vector2.zero);
-        }
-
-        layoutDefaultsCaptured = true;
-    }
-
-    private void RestoreDefaultLayout()
-    {
-        CaptureLayoutDefaults();
-
-        if (!layoutDefaultsCaptured)
-            return;
-
-        cardsRoot.sizeDelta = defaultCardsRootSize;
-        panelContent.sizeDelta = defaultPanelContentSize;
-        cardsLayout.spacing = defaultCardsSpacing;
-
-        for (int i = 0; i < cardViews.Length; i++)
-        {
-            RectTransform card = cardViews[i] != null
-                ? cardViews[i].transform as RectTransform
-                : null;
-
-            if (card != null)
-                card.sizeDelta = defaultCardSizes[i];
-        }
-    }
-
-    private void CaptureTextDefaults()
-    {
-        if (textDefaultsCaptured || titleText == null || subtitleText == null)
-            return;
-
-        defaultTitleAutoSizing = titleText.enableAutoSizing;
-        defaultSubtitleAutoSizing = subtitleText.enableAutoSizing;
-        defaultTitleFontSizeMin = titleText.fontSizeMin;
-        defaultTitleFontSizeMax = titleText.fontSizeMax;
-        defaultSubtitleFontSizeMin = subtitleText.fontSizeMin;
-        defaultSubtitleFontSizeMax = subtitleText.fontSizeMax;
-        defaultTitleFontSize = titleText.fontSize;
-        defaultSubtitleFontSize = subtitleText.fontSize;
-        textDefaultsCaptured = true;
-    }
-
-    private void RestoreDefaultTextLayout()
-    {
-        CaptureTextDefaults();
-
-        if (!textDefaultsCaptured)
-            return;
-
-        titleText.enableAutoSizing = defaultTitleAutoSizing;
-        titleText.fontSizeMin = defaultTitleFontSizeMin;
-        titleText.fontSizeMax = defaultTitleFontSizeMax;
-        titleText.fontSize = defaultTitleFontSize;
-        subtitleText.enableAutoSizing = defaultSubtitleAutoSizing;
-        subtitleText.fontSizeMin = defaultSubtitleFontSizeMin;
-        subtitleText.fontSizeMax = defaultSubtitleFontSizeMax;
-        subtitleText.fontSize = defaultSubtitleFontSize;
-    }
+    public void Hide() => gameObject.SetActive(false);
 
     private void SetupUpgradeCards(
         IReadOnlyList<UpgradeData> upgrades,
@@ -371,29 +229,11 @@ public class UpgradePanelView : MonoBehaviour
 
     private void RebuildCardsLayout()
     {
-        if (cardViews == null)
-            return;
-
-        for (int i = 0; i < cardViews.Length; i++)
+        foreach (var card in cardViews)
         {
-            RectTransform card = cardViews[i] != null
-                ? cardViews[i].transform as RectTransform
-                : null;
-            RectTransform cardsRoot = card != null
-                ? card.parent as RectTransform
-                : null;
-
-            if (cardsRoot == null)
-                continue;
-
-            LayoutRebuilder.ForceRebuildLayoutImmediate(cardsRoot);
-            return;
+            if (card == null || card.transform.parent is not RectTransform root) continue;
+            LayoutRebuilder.ForceRebuildLayoutImmediate(root);
+            break;
         }
-    }
-
-    private void SetText(TextMeshProUGUI text, string value)
-    {
-        if (text != null)
-            text.text = LocalizationService.EnsureExists().Get(value ?? string.Empty);
     }
 }

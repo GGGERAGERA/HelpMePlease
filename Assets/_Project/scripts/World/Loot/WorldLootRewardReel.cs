@@ -29,13 +29,14 @@ public sealed class WorldLootRewardReel : MonoBehaviour
         Closing
     }
 
+    [Serializable]
     private sealed class RewardCard
     {
         public RectTransform Rect;
         public Image Background;
         public Image Icon;
         public TextMeshProUGUI Label;
-        public ReelReward Reward;
+        [NonSerialized] public ReelReward Reward;
     }
 
     [Header("Spin")]
@@ -75,7 +76,6 @@ public sealed class WorldLootRewardReel : MonoBehaviour
     private bool viewValid;
 
     private readonly List<ReelReward> rewards = new();
-    private readonly List<RewardCard> cards = new();
 
     [SerializeField] private GameObject canvasRoot;
     [SerializeField] private RectTransform canvasRect;
@@ -86,6 +86,9 @@ public sealed class WorldLootRewardReel : MonoBehaviour
     [SerializeField] private RectTransform markerRect;
     [SerializeField] private Image markerImage;
     [SerializeField] private RectTransform cardsRoot;
+    [SerializeField] private List<RewardCard> cards = new();
+    [SerializeField] private Color cardColor = new(0.1f, 0.14f, 0.2f, 1f);
+    [SerializeField] private Color winnerColor = new(0.22f, 0.64f, 0.72f, 1f);
     [SerializeField] private Button stopButton;
     [SerializeField] private TextMeshProUGUI stopButtonText;
     [SerializeField] private GameObject revealRoot;
@@ -252,9 +255,12 @@ public sealed class WorldLootRewardReel : MonoBehaviour
             gameObject.SetActive(false);
             return;
         }
-        int count = Mathf.Clamp(visibleCardCount, 7, 11);
-        for (int i = 0; i < count; i++)
-            cards.Add(CreateCard(cardsRoot, i));
+        if (cards.Count == 0)
+        {
+            int count = Mathf.Clamp(visibleCardCount, 7, 11);
+            for (int i = 0; i < count; i++)
+                cards.Add(CreateCard(cardsRoot, i));
+        }
         stopButton.onClick.AddListener(BeginBraking);
         canvasRoot.SetActive(false);
         state = ReelState.Hidden;
@@ -629,7 +635,7 @@ public sealed class WorldLootRewardReel : MonoBehaviour
             card.Rect.anchoredPosition =
                 new Vector2((i - center) * cardSpacing, 0f);
             card.Rect.localScale = Vector3.one;
-            card.Background.color = new Color(0.1f, 0.14f, 0.2f, 1f);
+            card.Background.color = cardColor;
             AssignReward(card, RollWeightedReward());
         }
     }
@@ -719,7 +725,7 @@ public sealed class WorldLootRewardReel : MonoBehaviour
             return;
 
         winningCard.Rect.localScale = Vector3.one * 1.12f;
-        winningCard.Background.color = new Color(0.22f, 0.64f, 0.72f, 1f);
+        winningCard.Background.color = winnerColor;
     }
 
     private ReelReward RollWeightedReward()
@@ -749,7 +755,6 @@ public sealed class WorldLootRewardReel : MonoBehaviour
     {
         card.Reward = reward;
         card.Label.text = reward != null ? reward.DisplayName : "—";
-        card.Background.color = new Color(0.1f, 0.14f, 0.2f, 1f);
         bool hasIcon = reward != null && reward.Icon.Sprite != null;
         card.Icon.gameObject.SetActive(hasIcon);
 
@@ -877,19 +882,6 @@ public sealed class WorldLootRewardReel : MonoBehaviour
         rect.pivot = new Vector2(0.5f, 0.5f);
         rect.anchoredPosition = position;
         rect.sizeDelta = size;
-    }
-
-    private static void Stretch(
-        RectTransform rect,
-        float left = 0f,
-        float right = 0f,
-        float bottom = 0f,
-        float top = 0f)
-    {
-        rect.anchorMin = Vector2.zero;
-        rect.anchorMax = Vector2.one;
-        rect.offsetMin = new Vector2(left, bottom);
-        rect.offsetMax = new Vector2(-right, -top);
     }
 
     private void OnDestroy()

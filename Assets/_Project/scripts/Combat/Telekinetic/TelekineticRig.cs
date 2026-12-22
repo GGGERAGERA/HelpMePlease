@@ -15,6 +15,7 @@ namespace Subject42.Combat.Telekinetic
         public TelekineticStructureView StructureView;
         [SerializeField] private GameObject constructorPanelPrefab;
         private GameObject constructorPanel;
+        private TelekineticConstructorPanel panelView;
         [Min(.4f)] public float CellSpacing=1.05f;
         [Min(1)] public float RotationSpeed=90, RotationCapacity=100;
         [Min(0)] public float RotationDrain=25, RotationRecovery=12, AutoRotationSpeed=12;
@@ -64,8 +65,19 @@ namespace Subject42.Combat.Telekinetic
             CancelSelection();
             if (visible)
             {
-                if (constructorPanel == null) constructorPanel = Instantiate(constructorPanelPrefab);
+                if (constructorPanel == null)
+                {
+                    constructorPanel = Instantiate(constructorPanelPrefab);
+                    constructorPanel.TryGetComponent(out panelView);
+                }
                 constructorPanel.SetActive(true);
+                if (panelView != null)
+                {
+                    var flow = station.RewardFlow;
+                    var awarded = flow.IsAwaitingConstructor && flow.PendingReward is { } kind
+                        ? OrbitalRewardProvider.GetRigPart(kind) : null;
+                    panelView.Open(this, awarded);
+                }
                 ResetBoardFeedback();
             }
             else if (constructorPanel != null) constructorPanel.SetActive(false);
@@ -108,6 +120,7 @@ namespace Subject42.Combat.Telekinetic
                 SyncViews();
                 UpdateItemZones();
                 ValidatePairs(true);
+                if (panelView != null) panelView.Refresh();
             }
             return changed;
         }

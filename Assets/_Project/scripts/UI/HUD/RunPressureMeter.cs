@@ -6,9 +6,9 @@ using UnityEngine.UI;
 /// <summary>The same continuous pressure display in combat and on the route map.</summary>
 public sealed class RunPressureMeter : MonoBehaviour
 {
-    private RectTransform fill;
-    private Image fillImage;
-    private TMP_Text percentage;
+    [SerializeField] private RectTransform fill;
+    [SerializeField] private Image fillImage;
+    [SerializeField] private TMP_Text percentage;
     public float Value { get; private set; }
 
     public static RunPressureMeter Create(RectTransform parent, TMP_FontAsset font, Vector2 size,

@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
+using Subject42.Combat.OrbitalStation;
+using Subject42.Combat.Telekinetic;
 using Subject42.DebugLabs;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -82,6 +84,273 @@ public sealed class Workshop42BunkerTests
     }
 
     [UnityTest, Timeout(180000)]
+    public IEnumerator ConstructorAndReserve()
+    {
+        StartIn(ScenePath);
+        yield return new EnterPlayMode();
+        yield return Depart();
+        yield return CheckConstructor();
+    }
+
+    private static IEnumerator CheckConstructor()
+    {
+        var station = Object.FindFirstObjectByType<OrbitalStationRuntime>();
+        var rig = station.Rig;
+        var build = rig.Build;
+        Assert.That(PlayerPrefs.IsSandboxActive, Is.True);
+        Assert.That(new Vector2Int(Screen.width, Screen.height), Is.EqualTo(new Vector2Int(1600, 900)));
+        var hint = Object.FindFirstObjectByType<ConstructorHudHint>().GetComponent<Button>();
+        Click(hint);
+        yield return Frames(4);
+        Assert.That(rig.Editing, Is.True);
+        Assert.That(Time.timeScale, Is.Zero);
+        yield return Capture("RigStart");
+        station.Interaction.CloseConstructor();
+        var damage = build.Grant(TelekineticPart.DMG);
+        var duplicate = build.Grant(TelekineticPart.DMG);
+        build.Grant(TelekineticPart.FR);
+        build.Grant(TelekineticPart.Shotgun);
+        build.Grant(TelekineticPart.Saw);
+        build.Grant(TelekineticPart.Sniper);
+        build.Grant(TelekineticPart.RIC);
+        Assert.That(station.Interaction.OpenConstructor(), Is.True);
+        EditorWindow.GetWindow(typeof(Editor).Assembly.GetType("UnityEditor.GameView")).Focus();
+        yield return Frames(5);
+        yield return Capture("RigStock");
+        var panel = Object.FindFirstObjectByType<TelekineticConstructorPanel>();
+        Assert.That(panel, Is.Not.Null);
+        bool auto = rig.AutoRotate;
+        Click(Reference<Button>(panel, "rotate"));
+        Assert.That(rig.AutoRotate, Is.Not.EqualTo(auto));
+        yield return RigEvent(EventType.KeyDown, Vector2.zero, KeyCode.F);
+        Assert.That(rig.AutoRotate, Is.EqualTo(auto));
+        var gun = build.Items.First(item => item.IsWeapon);
+        float angle = rig.Angle, cooldown = gun.ShotRemaining;
+        Vector2 core = new(800, 441), first = new(1367, 210), above = new(800, 337);
+        yield return RigEvent(EventType.MouseDown, first);
+        yield return RigEvent(EventType.MouseDrag, core);
+        yield return Capture("RigInvalid");
+        yield return RigEvent(EventType.MouseUp, core);
+        Assert.That(build.Reserve, Does.Contain(damage));
+        yield return RigEvent(EventType.MouseDown, first);
+        yield return RigEvent(EventType.KeyDown, first, KeyCode.R);
+        yield return RigEvent(EventType.MouseDrag, above);
+        yield return Capture("RigPreview");
+        yield return RigEvent(EventType.MouseUp, above);
+        Assert.That(build.At(Vector2Int.up), Is.SameAs(damage));
+        Assert.That(damage.QuarterTurns, Is.EqualTo(1));
+        yield return new WaitForSecondsRealtime(.42f);
+        yield return Capture("RigInstalled");
+        yield return RigEvent(EventType.KeyDown, above, KeyCode.M);
+        yield return Capture("RigMerge");
+        yield return RigEvent(EventType.MouseDown, first);
+        yield return RigEvent(EventType.MouseUp, first);
+        Assert.That(damage.Level, Is.EqualTo(2));
+        Assert.That(build.Reserve.Contains(duplicate), Is.False);
+        yield return RigEvent(EventType.MouseDown, above);
+        yield return RigEvent(EventType.MouseDrag, above + Vector2.left * 104);
+        yield return RigEvent(EventType.MouseUp, above + Vector2.left * 104);
+        Assert.That(build.At(new Vector2Int(-1, 1)), Is.SameAs(damage));
+        yield return Capture("RigMoved");
+        var muzzle = core + new Vector2(gun.Position.x, -gun.Position.y) * 104;
+        var source = above - Vector2.right * 104;
+        var socket = muzzle + Vector2.right * 104;
+        float baseDamage = rig.DamageFactor(gun);
+        yield return RigEvent(EventType.MouseDown, source);
+        yield return RigEvent(EventType.MouseDrag, socket);
+        yield return Capture("RigBuffPreview");
+        yield return RigEvent(EventType.MouseUp, socket);
+        Assert.That(rig.DamageFactor(gun), Is.GreaterThan(baseDamage));
+        yield return RigEvent(EventType.MouseDown, muzzle);
+        yield return RigEvent(EventType.MouseUp, muzzle);
+        yield return new WaitForSecondsRealtime(.42f);
+        yield return Capture("RigLinked");
+        Assert.That(Reference<TMPro.TextMeshProUGUI>(panel, "linkCount").text, Is.EqualTo("1"));
+        Assert.That(Reference<TMPro.TextMeshProUGUI>(panel, "bonus").text, Does.Contain("→"));
+        yield return RigEvent(EventType.MouseDown, socket);
+        yield return RigEvent(EventType.MouseDrag, first);
+        yield return RigEvent(EventType.MouseUp, first);
+        Assert.That(build.Reserve, Does.Contain(damage));
+        Assert.That(damage.Level, Is.EqualTo(2));
+        Assert.That(rig.DamageFactor(gun), Is.EqualTo(baseDamage));
+        float heading = gun.Heading;
+        yield return RigEvent(EventType.MouseDown, muzzle);
+        yield return RigEvent(EventType.MouseUp, muzzle);
+        yield return RigEvent(EventType.ScrollWheel, muzzle, delta: Vector2.up);
+        Assert.That(Mathf.DeltaAngle(heading, gun.Heading), Is.EqualTo(-45).Within(.01f));
+        Assert.That(gun.ShotRemaining, Is.EqualTo(cooldown));
+        Assert.That(rig.Angle, Is.EqualTo(angle));
+        Assert.That(build.ValidateInventory(), Is.True);
+        yield return Capture("RigAimed");
+        Click(Reference<Button>(panel, "close"));
+        Assert.That(rig.Editing, Is.False);
+        foreach (var part in new[] { TelekineticPart.Link, TelekineticPart.Knock, TelekineticPart.Echo,
+                     TelekineticPart.Slow, TelekineticPart.Splash, TelekineticPart.Chain })
+            build.Grant(part);
+        for (int side = 7; side <= 9; side += 2)
+        {
+            Assert.That(build.Expand(), Is.True);
+            Assert.That(station.Interaction.OpenConstructor(), Is.True);
+            yield return Frames(4);
+            yield return Capture("RigArea" + side);
+            yield return RigEvent(EventType.ScrollWheel, first, delta: new Vector2(0, 30));
+            yield return Capture("RigScroll" + side);
+            Assert.That(build.ValidateInventory(), Is.True);
+            yield return RigEvent(EventType.ScrollWheel, first, delta: new Vector2(0, -30));
+            station.Interaction.CloseConstructor();
+        }
+
+        // A newly earned part below the fold must be visible and usable without scrolling.
+        var rewards = UpgradeManager.Instance;
+        Assert.That(rewards.DebugForceOrbitalReward(OrbitalRewardKind.DamageLink), Is.True);
+        var card = Object.FindFirstObjectByType<UpgradeCardView>().GetComponent<Button>();
+        yield return CoreTestSupport.Await(() => card.IsInteractable());
+        Click(card);
+        yield return CoreTestSupport.Await(() => rig.Editing);
+        yield return Frames(4);
+        var earned = build.Reserve.Last();
+        Assert.That(earned.Kind, Is.EqualTo(TelekineticPart.DMG));
+        yield return Capture("RigEarned");
+        var lastRow = new Vector2(1367, 401);
+        var landing = core + new Vector2(62, 62);
+        yield return RigEvent(EventType.MouseDown, lastRow);
+        yield return RigEvent(EventType.MouseDrag, landing);
+        yield return RigEvent(EventType.MouseUp, landing);
+        Assert.That(build.At(new Vector2Int(1, -1)), Is.SameAs(earned));
+        yield return RigEvent(EventType.KeyDown, landing, KeyCode.Delete);
+        Assert.That(build.Reserve, Does.Contain(earned));
+        Assert.That(build.ValidateInventory(), Is.True);
+        Click(Reference<Button>(panel, "close"));
+        yield return CoreTestSupport.Await(() => rewards.IsRewardQueueIdle);
+        yield return Frames(3);
+        yield return Capture("RigReturn");
+        Assert.That(Time.timeScale, Is.GreaterThan(0));
+    }
+
+    private static IEnumerator RigEvent(EventType type, Vector2 position, KeyCode key = KeyCode.None, Vector2 delta = default)
+    {
+        EditorGUIUtility.QueueGameViewInputEvent(new Event
+            { type = type, button = 0, mousePosition = position, keyCode = key, delta = delta });
+        yield return Frames(3);
+    }
+
+    [UnityTest, Timeout(180000)]
+    public IEnumerator RewardChoicesAndSectorExit()
+    {
+        StartIn(ScenePath);
+        yield return new EnterPlayMode();
+        yield return Depart();
+        yield return CheckRewardChoices();
+    }
+
+    private static IEnumerator CheckRewardChoices()
+    {
+        var hero = Object.FindFirstObjectByType<CharacterSpawner>().SpawnedPlayer;
+        hero.GetComponent<PlayerHealth>().DebugInvulnerable = true;
+        ExperienceManager.Instance.AddXpGainPercent(-1f);
+
+        var manager = UpgradeManager.Instance;
+        var panel = Reference<UpgradePanelView>(manager, "upgradePanelView");
+        Assert.That(Object.FindObjectsByType<UpgradePanelView>(FindObjectsInactive.Include,
+            FindObjectsSortMode.None), Is.EqualTo(new[] { panel }));
+        yield return CheckRewardCatalogue(panel);
+        manager.ShowLevelUpChoices(2);
+        yield return ChooseReward(panel, "RewardLevel");
+        int completions = 0;
+        manager.RequestNormalAnomalyChoices(() => completions++);
+        yield return ChooseReward(panel, "RewardEvent", index: 1);
+        Assert.That(completions, Is.EqualTo(1));
+        yield return Subject42RewardProgressionTests.CheckChest();
+        yield return CoreTestSupport.LeaveSectorViaExit(selectReward: false);
+        var build = RunStateManager.Instance.OrbitalStationState.Telekinetic;
+        var before = build.Items.Concat(build.Reserve).ToDictionary(item => item, item => item.Level);
+        yield return ChooseReward(panel, "RewardSector", sector: true);
+        yield return CoreTestSupport.Await(() => Object.FindFirstObjectByType<SurfaceMapView>() != null);
+        var changes = build.Items.Concat(build.Reserve)
+            .Select(item => item.Level - (before.TryGetValue(item, out var level) ? level : 1))
+            .Where(change => change != 0);
+        Assert.That(changes, Is.EqualTo(new[] { 1 }));
+    }
+
+    private static IEnumerator CheckRewardCatalogue(UpgradePanelView panel)
+    {
+        var language = LocalizationService.Instance;
+        var original = language.CurrentLanguage;
+        using var provider = new OrbitalRewardProvider(UpgradeManager.Instance.AllUpgrades.ToArray());
+        float speed = Time.timeScale;
+        Time.timeScale = 0f;
+        try
+        {
+            foreach (var locale in new[] { GameLanguage.Russian, GameLanguage.English })
+            {
+                language.SetLanguage(locale);
+                var active = provider.GetActiveCatalogue(RunStateManager.Instance.OrbitalStationState);
+                Assert.That(active, Is.Not.Empty);
+                // Inspect conditional labels even if the starter lacks a saw or a second weapon.
+                var conditional = new[] { OrbitalRewardKind.ContactDamage, OrbitalRewardKind.ContactSize, OrbitalRewardKind.RigLink };
+                var rewards = conditional.Select(kind => provider.GetDefinition(kind)).Union(active).ToArray();
+                for (int i = 0; i < rewards.Length; i += panel.CardViews.Count)
+                {
+                    var choices = rewards.Skip(i).Take(panel.CardViews.Count).ToArray();
+                    panel.Show(2, choices, _ => Assert.Fail("Preview must not grant rewards."));
+                    yield return CoreTestSupport.Await(() => panel.CardViews[0].GetComponent<Button>().IsInteractable());
+                    yield return Capture("Rewards" + locale + i);
+                    Assert.That(panel.CardViews.Count(c => c.isActiveAndEnabled), Is.EqualTo(choices.Length));
+                    foreach (var text in panel.GetComponentsInChildren<TMPro.TMP_Text>())
+                        Assert.That(text.isTextOverflowing || text.isTextTruncated, Is.False, $"{locale} {text.name} / {text.text}");
+                }
+            }
+        }
+        finally
+        {
+            panel.Hide();
+            language.SetLanguage(original);
+            Time.timeScale = speed;
+        }
+    }
+
+    private static IEnumerator ChooseReward(UpgradePanelView panel, string capture, bool sector = false, int index = 0)
+    {
+        var manager = UpgradeManager.Instance;
+        yield return CoreTestSupport.Await(() => panel.isActiveAndEnabled && manager.IsChoosingUpgrade);
+        var cards = panel.CardViews.Where(c => c.isActiveAndEnabled).ToArray();
+        Assert.That(cards.Length, Is.EqualTo(manager.DebugCurrentChoices.Count));
+        Assert.That(cards.Length, Is.InRange(1, 3));
+        yield return CoreTestSupport.Await(() => cards.All(c => c.GetComponent<Button>().IsInteractable()));
+        yield return Frames(3);
+        yield return Capture(capture);
+        var button = cards[index].GetComponent<Button>();
+        var pointer = PointAt(button);
+        ExecuteEvents.Execute(button.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+        yield return new WaitForSecondsRealtime(.18f);
+        yield return Capture(capture + "Hover");
+        ExecuteEvents.Execute(button.gameObject, pointer, ExecuteEvents.pointerDownHandler);
+        yield return new WaitForSecondsRealtime(.1f);
+        yield return Capture(capture + "Pressed");
+        ExecuteEvents.Execute(button.gameObject, pointer, ExecuteEvents.pointerUpHandler);
+
+        if (sector)
+        {
+            Click(button);
+            yield break;
+        }
+
+        UpgradeData choice = manager.DebugCurrentChoices[index];
+        UpgradeData granted = null;
+        int grants = 0;
+        void Record(UpgradeData item) { granted = item; grants++; }
+        manager.DebugRewardCommitted += Record;
+        try
+        {
+            Click(button);
+            yield return RewardScenarioAssertions.FinishReward();
+            Assert.That(grants, Is.EqualTo(1));
+            Assert.That(granted, Is.SameAs(choice));
+        }
+        finally { manager.DebugRewardCommitted -= Record; }
+    }
+
+    [UnityTest, Timeout(180000)]
     public IEnumerator ExpeditionVictory()
     {
         StartIn(ScenePath);
@@ -107,7 +376,12 @@ public sealed class Workshop42BunkerTests
             var map = Object.FindFirstObjectByType<SurfaceMapView>();
             var options = map.GetComponentsInChildren<Button>().Where(b =>
                 b.name.StartsWith("Route location ") && b.IsInteractable()).ToArray();
-            Assert.That(options.Length, Is.EqualTo(run.CurrentSector.RouteNode.Next.Count));
+            Assert.That(options.Select(b => b.name), Is.EquivalentTo(run.CurrentSector.RouteNode.Next
+                .Select(n => $"Route location {n.SectorNumber}-{n.Row + 1}")));
+            var from = run.CurrentSector.RouteNode;
+            var cleared = map.GetComponentsInChildren<SurfaceMapNodeFeedback>()
+                .Single(p => p.name == $"Route location {from.SectorNumber}-{from.Row + 1}");
+            Assert.That(cleared.GetComponent<Button>(), Is.Null);
             Click(options[0]);
             yield return Capture("NextRoute" + (level + 1));
             Click(map.GetComponentsInChildren<Button>().Single(b => b.name == "Route confirm"));
@@ -476,6 +750,21 @@ public sealed class Workshop42BunkerTests
         yield return Frames(4);
         yield return SelectFirstLocation(map);
         yield return Capture("DirectRoute");
+        var language = LocalizationService.Instance;
+        var originalLanguage = language.CurrentLanguage;
+        try
+        {
+            foreach (var locale in new[] { GameLanguage.Russian, GameLanguage.English })
+            {
+                language.SetLanguage(locale);
+                yield return Capture("Route" + locale);
+                var briefing = map.GetComponentInChildren<SurfaceRouteCard>();
+                foreach (var label in briefing.GetComponentsInChildren<TMPro.TMP_Text>())
+                    Assert.That(label.isTextOverflowing, Is.False, $"{locale} {label.name}: {label.text}");
+                Assert.That(briefing.GetComponentInChildren<Button>().isActiveAndEnabled, Is.True);
+            }
+        }
+        finally { language.SetLanguage(originalLanguage); }
         Click(map.GetComponentsInChildren<Button>().Single(b => b.name == "Route confirm"));
         var world = Object.FindFirstObjectByType<LevelModifiersApplier>();
         yield return CoreTestSupport.Await(() => world.IsInitialized);
@@ -727,15 +1016,48 @@ public sealed class Workshop42BunkerTests
             yield return null;
             if (RaycastButton(first, out _) == first) break;
         } while (Time.realtimeSinceStartup < deadline);
+        Assert.That(AssetDatabase.GetAssetPath(Reference<SurfaceRoutePresentation>(map, "routePrefab")),
+            Is.EqualTo(Lab + "Dispatch/PF_RouteControls.prefab"));
+        Assert.That(map.GetComponentsInChildren<SurfaceRouteCard>(true).Length, Is.EqualTo(1));
+        var hidden = map.GetComponentsInChildren<SurfaceMapPlate>().Single(p => p.name == "Route location 5-1");
+        Assert.That(hidden.raycastTarget, Is.False);
+        Assert.That(hidden.GetComponent<SurfaceMapNodeFeedback>(), Is.Null);
+        Assert.That(hidden.GetComponent<Button>(), Is.Null);
+        yield return Capture("RouteOverview");
+
         Click(first);
+        var briefing = map.GetComponentInChildren<SurfaceRouteCard>();
+        var launch = briefing.GetComponentInChildren<Button>();
+        var frame = first.transform.parent.GetComponentsInChildren<SurfaceMapPlate>()
+            .Single(p => p.name == "Route selection outline");
+        var title = Reference<TMPro.TMP_Text>(briefing, "title");
+        string selectedTitle = title.text;
+        var preview = map.GetComponentsInChildren<SurfaceMapNodeFeedback>()
+            .Single(p => p.name == "Route location 2-2");
+        Assert.That(preview.GetComponent<Button>(), Is.Null);
+        Assert.That(RaycastAt((RectTransform)preview.transform, out var pointer), Is.SameAs(preview.gameObject));
+        ExecuteEvents.Execute(preview.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+        Assert.That(title.text, Is.Not.EqualTo(selectedTitle));
+        Assert.That(launch.isActiveAndEnabled, Is.False);
+        Assert.That(briefing.GetComponent<Image>().raycastTarget, Is.False);
+        yield return Capture("RoutePreview");
+        ExecuteEvents.Execute(preview.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+        Assert.That(frame.isActiveAndEnabled, Is.True);
+        Assert.That(title.text, Is.EqualTo(selectedTitle));
+        Assert.That(launch.isActiveAndEnabled, Is.True);
     }
 
     // Test the visible face of the control, including any artwork layered over it.
     private static Button RaycastButton(Button button, out PointerEventData pointer)
     {
+        var hit = RaycastAt((RectTransform)button.transform, out pointer);
+        return hit == null ? null : hit.GetComponentInParent<Button>();
+    }
+
+    private static GameObject RaycastAt(RectTransform rect, out PointerEventData pointer)
+    {
         Canvas.ForceUpdateCanvases();
-        var canvas = button.GetComponentInParent<Canvas>().rootCanvas;
-        var rect = (RectTransform)button.transform;
+        var canvas = rect.GetComponentInParent<Canvas>().rootCanvas;
         var camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
         pointer = new PointerEventData(EventSystem.current)
         {
@@ -744,7 +1066,7 @@ public sealed class Workshop42BunkerTests
         };
         var hits = new List<RaycastResult>();
         EventSystem.current.RaycastAll(pointer, hits);
-        return hits.Count == 0 ? null : hits[0].gameObject.GetComponentInParent<Button>();
+        return hits.Count == 0 ? null : hits[0].gameObject;
     }
 
     private static PointerEventData PointAt(Button button)

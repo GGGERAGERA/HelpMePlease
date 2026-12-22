@@ -115,7 +115,6 @@ public sealed partial class UpgradeManager : MonoBehaviour
         var targets = build.RouteRewardTargets(weapon).Take(upgradePanelView.CardViews.Count).ToList();
         if (targets.Count == 0) targets.Add(null);
         var cards = new List<UpgradeData>(targets.Count);
-        var localization = LocalizationService.EnsureExists();
         foreach (var target in targets)
         {
             var part = target?.Kind ?? (weapon ? TelekineticPart.Pistol : TelekineticPart.DMG);
@@ -124,11 +123,9 @@ public sealed partial class UpgradeManager : MonoBehaviour
             card.hideFlags = HideFlags.HideAndDontSave;
             card.upgradeName = TelekineticBuild.Label(part);
             card.Part = part;
-            string change = target == null ? "II" : $"{TelekineticBuild.Roman(rank)} → {TelekineticBuild.Roman(rank + 1)}";
-            string slot = target == null || build.Reserve.Contains(target)
-                ? localization.Get("reward.route.reserve")
-                : string.Format(localization.Get("reward.route.installed"), target.Position.x, target.Position.y);
-            card.description = $"{change}\n{slot}";
+            card.RankChange = target == null ? "II" : $"{TelekineticBuild.Roman(rank)} → {TelekineticBuild.Roman(rank + 1)}";
+            if (target != null && !build.Reserve.Contains(target))
+                card.InstalledAt = target.Position;
             cards.Add(card);
         }
 

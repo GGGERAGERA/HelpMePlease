@@ -95,6 +95,12 @@ public class UpgradeData : ScriptableObject
 internal sealed class TelekineticRankRewardData : UpgradeData
 {
     internal Subject42.Combat.Telekinetic.TelekineticPart Part;
+    internal string RankChange;
+    internal Vector2Int? InstalledAt;
+
+    internal string Location => InstalledAt is { } position
+        ? string.Format(LocalizationService.EnsureExists().Get("reward.route.installed"), position.x, position.y)
+        : LocalizationService.EnsureExists().Get("reward.route.reserve");
 }
 
 public static class ProductionUpgradePresentation
@@ -103,6 +109,9 @@ public static class ProductionUpgradePresentation
     {
         if (upgrade == null)
             return string.Empty;
+
+        if (upgrade is TelekineticRankRewardData rank)
+            return $"{rank.RankChange}\n{rank.Location}";
 
         if (upgrade is Subject42.Combat.OrbitalStation.OrbitalRewardData { CompactDescription: { } compact })
             return compact;

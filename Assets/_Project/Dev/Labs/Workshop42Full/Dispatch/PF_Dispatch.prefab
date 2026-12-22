@@ -93,37 +93,13 @@ PrefabInstance:
       value: PF_Dispatch
       objectReference: {fileID: 0}
     - target: {fileID: 8938219815670753741, guid: daddb7da4e838994092be695301bb96c, type: 3}
-      propertyPath: routeSlip
+      propertyPath: routePrefab
       value: 
-      objectReference: {fileID: 21300000, guid: f2a862444b9035db30482a0e26fd0fcb, type: 3}
-    - target: {fileID: 8938219815670753741, guid: daddb7da4e838994092be695301bb96c, type: 3}
-      propertyPath: routeBezel
-      value: 
-      objectReference: {fileID: 21300000, guid: ebdac0e5b0eb7225d3efe629c5995494, type: 3}
+      objectReference: {fileID: 3722614525106297268, guid: b84cf40a7d3bd3d43ae7cf8de628acac, type: 3}
     - target: {fileID: 8938219815670753741, guid: daddb7da4e838994092be695301bb96c, type: 3}
       propertyPath: routeContour
       value: 
       objectReference: {fileID: 21300000, guid: 74d16e78a5a209e3c4cd4db41a71725c, type: 3}
-    - target: {fileID: 8938219815670753741, guid: daddb7da4e838994092be695301bb96c, type: 3}
-      propertyPath: dispatch.relay
-      value: 
-      objectReference: {fileID: 21300000, guid: 50fbbaec3d6ee522266521d501c55dda, type: 3}
-    - target: {fileID: 8938219815670753741, guid: daddb7da4e838994092be695301bb96c, type: 3}
-      propertyPath: dispatch.depart
-      value: 
-      objectReference: {fileID: 21300000, guid: abebc309a3c5dc3cde157e64efdf4316, type: 3}
-    - target: {fileID: 8938219815670753741, guid: daddb7da4e838994092be695301bb96c, type: 3}
-      propertyPath: dispatch.furnace
-      value: 
-      objectReference: {fileID: 21300000, guid: a7a2135bc5a06920a9eac52586f824ce, type: 3}
-    - target: {fileID: 8938219815670753741, guid: daddb7da4e838994092be695301bb96c, type: 3}
-      propertyPath: dispatch.condenser
-      value: 
-      objectReference: {fileID: 21300000, guid: f98274903ebfb0bc16ea4d9d56ef513e, type: 3}
-    - target: {fileID: 8938219815670753741, guid: daddb7da4e838994092be695301bb96c, type: 3}
-      propertyPath: landmarks.Array.data[0].Sprite
-      value: 
-      objectReference: {fileID: 21300000, guid: e647ae548112571230b703388f0f6efd, type: 3}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []

@@ -2014,6 +2014,15 @@ MonoBehaviour:
   - key: reward.segmentedShotgunDescription
     ru: "7 дробин со скоростью 10 м/с. Щит теряет не более 1 прочности за залп. +1 оружие в запас. Установка через Tab в ячейку O."
     en: "7 pellets at 10 m/s. A shield loses at most 1 durability per volley. +1 weapon in reserve. Place in an O slot via Tab."
+  - key: constructor.links
+    ru: "СВЯЗИ"
+    en: "LINKS"
+  - key: constructor.sideHint
+    ru: "Для связи оружие и совместимый модуль должны соприкасаться стороной."
+    en: "A weapon and a compatible module must share an edge."
+  - key: constructor.choosePart
+    ru: "Наведите курсор на деталь в запасе, чтобы увидеть её свойства."
+    en: "Hover over a part in storage to see its stats."
   - key: constructor.title
     ru: "ОРБИТАЛЬНЫЙ КОНСТРУКТОР"
     en: "ORBITAL CONSTRUCTOR"

@@ -9,14 +9,15 @@ public class UpgradeCardView : MonoBehaviour
 {
     [Header("Root")]
     [SerializeField] private Button button;
-    [SerializeField] private Image backgroundImage;
 
     [Header("Content")]
     [SerializeField] private Image iconImage;
+    [SerializeField, Min(0)] private float orbitalIconInset = 16f;
     [SerializeField] private TextMeshProUGUI titleText;
     [SerializeField] private TextMeshProUGUI descriptionText;
     [SerializeField] private TextMeshProUGUI rewardTypeLabel;
     [SerializeField] private TextMeshProUGUI rewardDetailLabel;
+    [SerializeField] private TextMeshProUGUI rankChangeText;
     [SerializeField] private Vector4 compactDescriptionMargins;
 
     [Header("Category Colors")]
@@ -25,32 +26,9 @@ public class UpgradeCardView : MonoBehaviour
 
     [SerializeField] private Image categoryFrameImage;
 
-    [Header("Choice-only Decorations")]
-    [SerializeField] private GameObject rarityDecorationRoot;
-    [SerializeField] private Image rarityGlowImage;
-
-    private void OnEnable() => LocalizationService.EnsureExists().LanguageChanged += RefreshLanguage;
-    private void OnDisable()
-    {
-        if (LocalizationService.Instance != null) LocalizationService.Instance.LanguageChanged -= RefreshLanguage;
-    }
-    private void RefreshLanguage(GameLanguage language)
-    {
-        if (currentUpgrade is OrbitalRewardData orbital)
-            orbital.PresentationOwner?.RefreshPresentation(RunStateManager.Instance?.OrbitalStationState);
-        if (currentUpgrade != null) Setup(currentUpgrade, onClicked);
-    }
     private UpgradeData currentUpgrade;
     private Action<UpgradeData> onClicked;
     private UICardHoverAnimation hoverAnimation;
-    [SerializeField] private Image iconFrameImage;
-    private Color defaultIconFrameColor;
-    private bool defaultIconFrameEnabled;
-    private bool defaultRarityGlowEnabled;
-    private bool defaultRarityDecorationActive;
-    private bool visualDefaultsCaptured;
-    private bool defaultIconPreserveAspect;
-    private Image.Type defaultIconType;
     private Vector2 defaultIconOffsetMin;
     private Vector2 defaultIconOffsetMax;
     private Vector4 defaultDescriptionMargins;
@@ -60,17 +38,30 @@ public class UpgradeCardView : MonoBehaviour
         if (button == null)
             button = GetComponent<Button>();
 
-        if (backgroundImage == null)
-            backgroundImage = GetComponent<Image>();
-
         hoverAnimation = GetComponent<UICardHoverAnimation>();
-        CaptureVisualDefaults();
+        if (descriptionText != null) defaultDescriptionMargins = descriptionText.margin;
+        if (iconImage != null && orbitalIconInset > 0f)
+        {
+            defaultIconOffsetMin = iconImage.rectTransform.offsetMin;
+            defaultIconOffsetMax = iconImage.rectTransform.offsetMax;
+        }
 
         if (button != null)
-        {
-            button.onClick.RemoveAllListeners();
             button.onClick.AddListener(HandleClick);
-        }
+    }
+
+    private void OnEnable() => LocalizationService.EnsureExists().LanguageChanged += RefreshLanguage;
+
+    private void OnDisable()
+    {
+        if (LocalizationService.Instance != null) LocalizationService.Instance.LanguageChanged -= RefreshLanguage;
+    }
+
+    private void RefreshLanguage(GameLanguage language)
+    {
+        if (currentUpgrade is OrbitalRewardData orbital)
+            orbital.PresentationOwner?.RefreshPresentation(RunStateManager.Instance?.OrbitalStationState);
+        if (currentUpgrade != null) RefreshContent(currentUpgrade);
     }
 
     private void OnDestroy()
@@ -81,53 +72,52 @@ public class UpgradeCardView : MonoBehaviour
 
     public void Setup(UpgradeData upgrade, Action<UpgradeData> clickCallback)
     {
-        // A card can be reused after an interrupted world-reward reveal.
-        var group = GetComponent<CanvasGroup>();
-        if (group != null) { group.alpha = 1f; group.interactable = true; group.blocksRaycasts = true; }
-        if (button != null) button.interactable = upgrade != null;
-        RestoreChoiceVisuals();
         currentUpgrade = upgrade;
         onClicked = clickCallback;
+        gameObject.SetActive(upgrade != null);
+        if (button != null) button.interactable = upgrade != null;
+        if (upgrade != null) RefreshContent(upgrade);
+    }
 
-        if (button != null)
-        {
-            button.onClick.RemoveListener(HandleClick);
-            button.onClick.AddListener(HandleClick);
-        }
-
-        if (upgrade == null)
-        {
-            SetText(titleText, string.Empty);
-            SetText(descriptionText, string.Empty);
-            SetCompactLabels(null);
-            SetIcon(null, Color.white);
-            gameObject.SetActive(false);
-            return;
-        }
-
-        gameObject.SetActive(true);
-
+    private void RefreshContent(UpgradeData upgrade)
+    {
         var orbitalReward = upgrade as OrbitalRewardData;
+        var rank = upgrade as TelekineticRankRewardData;
+        if (iconImage != null && orbitalIconInset > 0f)
+        {
+            float inset = orbitalReward != null || rank != null ? orbitalIconInset : 0f;
+            iconImage.rectTransform.offsetMin = defaultIconOffsetMin + Vector2.one * inset;
+            iconImage.rectTransform.offsetMax = defaultIconOffsetMax - Vector2.one * inset;
+        }
         bool compact = orbitalReward != null && orbitalReward.CardType != RigRewardCardType.None;
         if (descriptionText != null)
             descriptionText.margin = compact ? compactDescriptionMargins : defaultDescriptionMargins;
         SetText(titleText, LocalizationService.EnsureExists().Get(upgrade.upgradeName));
-        SetText(
-            descriptionText,
-            (!compact && orbitalReward != null ? OrbitalCategories.Label(orbitalReward.EffectCategory) + "\n\n" : "") +
-            ProductionUpgradePresentation.GetCardDescription(upgrade));
+        if (rankChangeText != null)
+        {
+            rankChangeText.gameObject.SetActive(rank != null);
+            SetText(rankChangeText, rank?.RankChange);
+        }
+
+        string description = rank != null && rankChangeText != null
+            ? rank.Location
+            : ProductionUpgradePresentation.GetCardDescription(upgrade);
+        if (!compact && orbitalReward != null)
+            description = OrbitalCategories.Label(orbitalReward.EffectCategory) + "\n\n" + description;
+        SetText(descriptionText, description);
 
         SetCompactLabels(orbitalReward);
         if (button is RewardCardButton rewardButton) rewardButton.SetReward(upgrade);
         if (categoryFrameImage != null)
             categoryFrameImage.color = compact && button != null ? button.colors.normalColor : GetCategoryColor(upgrade.category);
 
-        if (orbitalReward != null)
-            SetOrbitalIcon(OrbitalRewardIconResolver.Resolve(orbitalReward));
-        else if (upgrade is TelekineticRankRewardData rankReward)
-            SetOrbitalIcon(OrbitalRewardIconResolver.Resolve(rankReward.Part));
-        else
-            SetIcon(upgrade.icon, GetCategoryColor(upgrade.category));
+        if (iconImage != null)
+        {
+            var icon = orbitalReward != null ? OrbitalRewardIconResolver.Resolve(orbitalReward)
+                : rank != null ? OrbitalRewardIconResolver.Resolve(rank.Part)
+                : new OrbitalRewardIconResolver.Icon(upgrade.icon, GetCategoryColor(upgrade.category));
+            OrbitalRewardIconView.Set(iconImage, icon);
+        }
         hoverAnimation?.RefreshRestingState();
     }
 
@@ -137,80 +127,6 @@ public class UpgradeCardView : MonoBehaviour
             return;
 
         onClicked?.Invoke(currentUpgrade);
-    }
-
-    private void SetIcon(Sprite icon, Color tint)
-    {
-        if (iconImage != null) OrbitalRewardIconView.Set(iconImage, new OrbitalRewardIconResolver.Icon(icon, tint));
-    }
-
-    private void SetOrbitalIcon(OrbitalRewardIconResolver.Icon icon)
-    {
-        if (iconImage == null) return;
-        iconImage.type = Image.Type.Simple;
-        iconImage.preserveAspect = true;
-        // Inset only the image inside the existing upper icon frame.
-        iconImage.rectTransform.offsetMin = defaultIconOffsetMin + Vector2.one * 16f;
-        iconImage.rectTransform.offsetMax = defaultIconOffsetMax - Vector2.one * 16f;
-        OrbitalRewardIconView.Set(iconImage, icon);
-    }
-
-    private void CaptureVisualDefaults()
-    {
-        if (visualDefaultsCaptured)
-            return;
-
-        if (iconFrameImage == null && iconImage != null && iconImage.transform.parent != null)
-            iconFrameImage = iconImage.transform.parent.GetComponent<Image>();
-
-        if (descriptionText != null) defaultDescriptionMargins = descriptionText.margin;
-
-        if (iconImage != null)
-        {
-            defaultIconPreserveAspect = iconImage.preserveAspect;
-            defaultIconType = iconImage.type;
-            defaultIconOffsetMin = iconImage.rectTransform.offsetMin;
-            defaultIconOffsetMax = iconImage.rectTransform.offsetMax;
-        }
-
-        if (iconFrameImage != null)
-        {
-            defaultIconFrameColor = iconFrameImage.color;
-            defaultIconFrameEnabled = iconFrameImage.enabled;
-        }
-
-        if (rarityGlowImage != null)
-            defaultRarityGlowEnabled = rarityGlowImage.enabled;
-
-        if (rarityDecorationRoot != null)
-            defaultRarityDecorationActive = rarityDecorationRoot.activeSelf;
-
-        visualDefaultsCaptured = true;
-    }
-
-    private void RestoreChoiceVisuals()
-    {
-        CaptureVisualDefaults();
-
-        if (iconImage != null)
-        {
-            iconImage.preserveAspect = defaultIconPreserveAspect;
-            iconImage.type = defaultIconType;
-            iconImage.rectTransform.offsetMin = defaultIconOffsetMin;
-            iconImage.rectTransform.offsetMax = defaultIconOffsetMax;
-        }
-
-        if (iconFrameImage != null)
-        {
-            iconFrameImage.color = defaultIconFrameColor;
-            iconFrameImage.enabled = defaultIconFrameEnabled;
-        }
-
-        if (rarityGlowImage != null)
-            rarityGlowImage.enabled = defaultRarityGlowEnabled;
-
-        if (rarityDecorationRoot != null)
-            rarityDecorationRoot.SetActive(defaultRarityDecorationActive);
     }
 
     private void SetCompactLabels(OrbitalRewardData reward)

@@ -62,6 +62,7 @@ public sealed class Subject42RewardProgressionTests
         yield return null;
         stop.onClick.Invoke();
         yield return CoreTestSupport.Await(() => WorldLootRewardReel.LastStoppedUpgrade != null);
+        ScreenCapture.CaptureScreenshot("Artifacts/GeneratedQA/FirstCleanup/chest-result.png");
         var stopped = WorldLootRewardReel.LastStoppedUpgrade as OrbitalRewardData;
         Assert.That(stopped, Is.Not.Null);
         Assert.That(WorldLootRewardReel.LastClaimedUpgrade, Is.SameAs(stopped));

@@ -79,7 +79,7 @@ public static class CoreTestSupport
         Assert.That(choice.DebugSelectFirstRule(), Is.True);
     }
 
-    public static IEnumerator LeaveSectorViaExit()
+    public static IEnumerator LeaveSectorViaExit(bool selectReward = true)
     {
         var run = RunStateManager.Instance;
         var flow = RunFlowController.Instance;
@@ -94,7 +94,7 @@ public static class CoreTestSupport
         if (run.CurrentSector.RouteNode != null && run.OrbitalStationState.UsesTelekineticRig)
         {
             yield return Await(() => UpgradeManager.Instance.IsChoosingUpgrade);
-            Assert.That(UpgradeManager.Instance.DebugSelectCurrentChoice(0), Is.True);
+            if (selectReward) Assert.That(UpgradeManager.Instance.DebugSelectCurrentChoice(0), Is.True);
         }
     }
 

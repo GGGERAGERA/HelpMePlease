@@ -14,20 +14,7 @@ public sealed class SurfaceMapView : MonoBehaviour
     [SerializeField] private Material routeCardTextMaterial;
     [SerializeField] private Sprite routeContour;
     [SerializeField] private Sprite routeSlip;
-    [SerializeField] private Sprite routeBezel;
-    [System.Serializable]
-    internal sealed class DispatchArtwork
-    {
-        public Sprite relay, condenser, furnace, depart;
-
-        internal Sprite Site(RouteDifficulty difficulty) => difficulty switch
-        {
-            RouteDifficulty.Easy => relay,
-            RouteDifficulty.Hard => furnace,
-            _ => condenser
-        };
-    }
-    [SerializeField] private DispatchArtwork dispatch;
+    [SerializeField] private SurfaceRoutePresentation routePrefab;
     [SerializeField] private Button startButton;
     [SerializeField] private Button closeButton;
     [SerializeField] private ExpeditionTaskPicker taskPicker;
@@ -153,9 +140,12 @@ public sealed class SurfaceMapView : MonoBehaviour
         {
             card.gameObject.SetActive(false);
             closeButton.gameObject.SetActive(false);
-            routePresentation = new SurfaceRoutePresentation((RectTransform)transform, graph, world,
-                navigation, fog, details, routeCardFont, routeCardTextMaterial, Art("BUNKER")?.Sprite, locationIcons,
-                routeContour, routeSlip, routeBezel, dispatch?.depart != null ? dispatch : null);
+            var root = (RectTransform)transform;
+            routePresentation = routePrefab != null
+                ? Instantiate(routePrefab, root, false)
+                : SurfaceRoutePresentation.CreateDefault(root, details, routeCardFont, routeCardTextMaterial,
+                    routeSlip, Art("BUNKER")?.Sprite, locationIcons);
+            routePresentation.Initialize(root, graph, world, navigation, fog, routeContour, routePrefab != null);
         }
         var character = run?.SelectedCharacter ?? characterSelection?.SelectedCharacter ?? defaultCharacter;
         routePresentation.Show(route, path, available, confirm, close, alternate, alternateKey, character);
