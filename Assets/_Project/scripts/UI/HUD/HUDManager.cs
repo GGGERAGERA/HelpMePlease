@@ -68,11 +68,13 @@ public class HUDManager : MonoBehaviour
     [Header("Timer")]
     [SerializeField] private TextMeshProUGUI timerText;
     [SerializeField] private CombatVitalsHud combatVitals;
+    [SerializeField] private OrbitalRelayHud relayReadout;
+    internal OrbitalRelayHud RelayReadout => relayReadout;
     private OrbitalStationRuntime boundStation;
 
     [Header("Threat")]
     [SerializeField] private RectTransform threatPanel;
-    [SerializeField] private HudSegments threatSegments;
+    [SerializeField] private RunPressureMeter pressureMeter;
     [SerializeField] private BulletTimeHudView bulletTimeView;
     [SerializeField] private ConstructorHudHint constructorHint;
 
@@ -91,8 +93,6 @@ public class HUDManager : MonoBehaviour
     [SerializeField] private RunThreatController threat;
     [SerializeField] private CameraShake cameraShake;
     private EnemyHealth boundBoss;
-    private float pressureValue;
-    private RunPressureMeter pressureMeter;
 
     public bool IsInformationVisible => boundPlayer != null && !boundPlayer.IsDead &&
         runStateManager != null && !runStateManager.IsRunEnded &&
@@ -219,35 +219,15 @@ public class HUDManager : MonoBehaviour
 
         if (tacticalMap == null || targetTracker == null || lootReel == null || runFlow == null || pauseMenu == null ||
             informationGroup == null || interactionPrompt == null || runMessages == null ||
-            threatPanel == null || threatSegments == null || bulletTimeView == null)
+            threatPanel == null || pressureMeter == null || bulletTimeView == null)
         {
             Debug.LogError("[HUDManager] Authored HUD or scene references are missing.", this);
             enabled = false;
             return;
         }
 
-        if (timerText != null)
-        {
-            // Keep the existing pressure icon and surface; replace only its four segments.
-            foreach (Transform child in threatSegments.transform)
-                if (child.name.StartsWith("Segment", System.StringComparison.Ordinal))
-                    child.gameObject.SetActive(false);
-            pressureMeter = RunPressureMeter.Create(threatPanel, healthText.font,
-                new Vector2(124f, 26f), "Combat pressure");
-            ((RectTransform)pressureMeter.transform).anchoredPosition = new Vector2(14f, 0f);
-            pressureMeter.SetValue(pressureValue);
-        }
         combatVitals?.SetVisible(false);
         HideLowHpVignette();
-    }
-
-    private void OffsetCombatContext(float heightChange)
-    {
-        var offset = Vector2.down * heightChange;
-        threatPanel.anchoredPosition += offset;
-        ((RectTransform)killsCounter.transform).anchoredPosition += offset;
-        if (constructorHint != null)
-            ((RectTransform)constructorHint.transform).anchoredPosition += offset;
     }
 
     private void Start()
@@ -325,8 +305,9 @@ public class HUDManager : MonoBehaviour
         if (combatVitals != null)
         {
             combatVitals.SetVisible(visible);
-            float heightChange = combatVitals.Refresh(healthSlider, boundStation, runFlow.ActiveRelay);
-            if (heightChange != 0f) OffsetCombatContext(heightChange);
+            var relay = runFlow.ActiveRelay;
+            if (relayReadout != null) relayReadout.gameObject.SetActive(relay != null);
+            combatVitals.Refresh(boundStation, relayReadout == null ? relay : null);
         }
         if (runStateManager == null || runStateManager.CurrentSector == null || runFlow == null)
             return;
@@ -381,8 +362,7 @@ public class HUDManager : MonoBehaviour
 
     public void SetThreat(float value, ThreatTier tier)
     {
-        pressureValue = value;
-        pressureMeter?.SetValue(value);
+        pressureMeter.SetValue(value);
     }
 
     public void SetCurrentRunCurrency(int amount) => goldCounter.SetValue(amount);
@@ -528,14 +508,21 @@ public class HUDManager : MonoBehaviour
     internal float LimitEventMarkerY(float x, float y, float halfWidth, float clearance, float labelDepth)
     {
         if (!IsInformationVisible) return y;
-        if (y <= Screen.height * .5f)
+        bool bottom = y <= Screen.height * .5f;
+        void Avoid(RectTransform panel)
         {
-            if (targetTracker != null && targetTracker.LayoutRoot is { } panel && panel.gameObject.activeInHierarchy)
-            {
-                panel.GetWorldCorners(framingCorners);
-                if (x - halfWidth < framingCorners[2].x && x + halfWidth > framingCorners[0].x)
-                    y = Mathf.Max(y, framingCorners[2].y + Mathf.Max(clearance, labelDepth) + clearance * .25f);
-            }
+            if (panel == null || !panel.gameObject.activeInHierarchy) return;
+            panel.GetWorldCorners(framingCorners);
+            if (x - halfWidth >= framingCorners[2].x || x + halfWidth <= framingCorners[0].x) return;
+            y = bottom
+                ? Mathf.Max(y, framingCorners[2].y + Mathf.Max(clearance, labelDepth) + clearance * .25f)
+                : Mathf.Min(y, framingCorners[0].y - clearance);
+        }
+        if (bottom)
+        {
+            Avoid(targetTracker.LayoutRoot);
+            Avoid((RectTransform)dashCooldownView.transform);
+            Avoid(bulletTimeView.rectTransform);
             return y;
         }
         if (combatVitals != null && constructorHint != null)
@@ -547,11 +534,11 @@ public class HUDManager : MonoBehaviour
                 y = Mathf.Min(y, framingCorners[0].y - clearance);
             }
         }
-        if (IsTacticalMapVisible && tacticalMap.LayoutRoot != null)
-        {
-            tacticalMap.LayoutRoot.GetWorldCorners(framingCorners);
-            if (x + halfWidth > framingCorners[0].x) y = Mathf.Min(y, framingCorners[0].y - clearance);
-        }
+        Avoid((RectTransform)routeProgressView.transform);
+        Avoid(routeProgressView.RewardStrip);
+        if (IsTacticalMapVisible) Avoid(tacticalMap.LayoutRoot);
+        if (bossHpPanel != null) Avoid((RectTransform)bossHpPanel.transform);
+        if (relayReadout != null) Avoid((RectTransform)relayReadout.transform);
         return y;
     }
 

@@ -16,22 +16,10 @@ public sealed class TacticalMapHUD : MonoBehaviour
         new(0.96f, 0.58f, 0.14f, 0.92f);
     [SerializeField] private Color BreakableBorder =
         new(1f, 0.86f, 0.42f, 1f);
-    [SerializeField] private Color NormalSiteFill =
-        new(0.08f, 0.68f, 0.9f, 0.2f);
-    [SerializeField] private Color NormalSiteBorder =
-        new(0.18f, 0.88f, 1f, 0.95f);
-    [SerializeField] private Color SpecialSiteFill =
-        new(0.72f, 0.12f, 0.95f, 0.26f);
-    [SerializeField] private Color SpecialSiteBorder =
-        new(1f, 0.28f, 0.95f, 1f);
     [SerializeField] private Color ExitFill =
         new(0.18f, 1f, 0.42f, 0.95f);
     [SerializeField] private Color ExitBorder =
         new(0.62f, 1f, 0.72f, 1f);
-    [SerializeField] private Color BossFill =
-        new(0.95f, 0.12f, 0.08f, 0.95f);
-    [SerializeField] private Color BossBorder =
-        new(1f, 0.75f, 0.1f, 1f);
 
     [SerializeField] private bool visibleByDefault = true;
 
@@ -39,12 +27,19 @@ public sealed class TacticalMapHUD : MonoBehaviour
     public RectTransform LayoutRoot => mapRoot;
     [SerializeField] private RectTransform mapFrame;
     [SerializeField] private RectTransform projectionRoot;
-    [SerializeField] private RectTransform anomalyRoot;
     [SerializeField] private RectTransform eventRoot;
     [SerializeField] private RectTransform breakableRoot;
     [SerializeField] private TacticalMapMarker playerMarker;
     [SerializeField] private TacticalMapMarker exitMarker;
+    [SerializeField] private Image[] exitDoorway;
     [SerializeField] private TacticalMapMarker bossMarker;
+    [SerializeField] private TacticalMapMarker eventPrefab;
+    [SerializeField] private TacticalMapMarker containerPrefab;
+    [SerializeField] private Vector2 eventSize = new(16f, 16f);
+    [SerializeField] private Vector2 portalSize = new(16f, 16f);
+    [SerializeField] private Vector2 containerSize = new(12f, 12f);
+    [SerializeField] private Color lockedExitFill = new(.25f, .18f, .1f, .8f);
+    [SerializeField] private Color lockedExitBorder = new(.6f, .34f, .12f, .8f);
     [SerializeField] private GameplayAreaService gameplayArea;
     [SerializeField] private LevelAnomalyController anomalyController;
     [SerializeField] private WorldEventSpawner eventSpawner;
@@ -67,7 +62,6 @@ public sealed class TacticalMapHUD : MonoBehaviour
         anomalyZones = new();
     private readonly List<TacticalMapMarker> eventMarkers = new();
     private readonly List<TacticalMapMarker> breakableMarkers = new();
-    private Image[] exitDoorway;
     private readonly List<TacticalMapMarkerDescriptor> breakableDescriptors =
         new();
 
@@ -76,7 +70,8 @@ public sealed class TacticalMapHUD : MonoBehaviour
     private void Awake()
     {
         if (mapRoot == null || mapFrame == null || projectionRoot == null ||
-            anomalyRoot == null || eventRoot == null || breakableRoot == null ||
+            eventRoot == null || breakableRoot == null || eventPrefab == null || containerPrefab == null ||
+            exitDoorway == null || exitDoorway.Length != ProductionSectorExit.DoorwayStrokes.Length ||
             playerMarker == null || exitMarker == null || bossMarker == null || gameplayArea == null ||
             anomalyController == null || eventSpawner == null)
         {
@@ -86,27 +81,7 @@ public sealed class TacticalMapHUD : MonoBehaviour
             return;
         }
         ApplyMapLayout(MaxMapSize, MaxMapSize);
-        CreateExitDoorway();
         SetVisible(visibleByDefault);
-    }
-
-    private void CreateExitDoorway()
-    {
-        exitDoorway = new Image[ProductionSectorExit.DoorwayStrokes.Length];
-        exitMarker.Rect.sizeDelta = new Vector2(18f, 18f);
-        for (int i = 0; i < exitDoorway.Length; i++)
-        {
-            var stroke = ProductionSectorExit.DoorwayStrokes[i];
-            Vector2 direction = stroke.To - stroke.From;
-            var image = new GameObject("Exit doorway", typeof(RectTransform)).AddComponent<Image>();
-            image.raycastTarget = false;
-            var rect = image.rectTransform;
-            rect.SetParent(exitMarker.Rect, false);
-            rect.anchoredPosition = (stroke.From + stroke.To) * 8f;
-            rect.sizeDelta = new Vector2(direction.magnitude * 16f + 2f, 2f);
-            rect.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg);
-            exitDoorway[i] = image;
-        }
     }
 
     private void OnEnable()
@@ -283,20 +258,13 @@ public sealed class TacticalMapHUD : MonoBehaviour
                     continue;
                 }
 
-                EnsureMarkerCount(
-                    eventMarkers,
-                    eventCount + 1,
-                    "Event",
-                    eventRoot
-                );
-                TacticalMapMarker marker = eventMarkers[eventCount];
+                var marker = GetMarker(eventMarkers, eventCount++, eventPrefab, eventRoot);
                 marker.Rect.anchoredPosition = WorldToMap(
                     worldEvent.transform.position
                 );
                 marker.Rect.sizeDelta = eventSize;
                 marker.Rect.localRotation = Quaternion.identity;
                 SetMarkerStyle(marker, EventFill, Cyan);
-                eventCount++;
             }
         }
 
@@ -305,8 +273,7 @@ public sealed class TacticalMapHUD : MonoBehaviour
         {
             for (int i = 0; i < 2; i++)
             {
-                EnsureMarkerCount(eventMarkers, eventCount + 1, "Portal", eventRoot);
-                TacticalMapMarker marker = eventMarkers[eventCount++];
+                var marker = GetMarker(eventMarkers, eventCount++, eventPrefab, eventRoot);
                 marker.Rect.anchoredPosition = WorldToMap(i == 0 ? portals.PositionA : portals.PositionB);
                 marker.Rect.sizeDelta = portalSize;
                 marker.Rect.localRotation = Quaternion.Euler(0f, 0f, 45f);
@@ -329,16 +296,9 @@ public sealed class TacticalMapHUD : MonoBehaviour
                 chest?.CollectTacticalMapMarkers(breakableDescriptors);
         }
 
-        EnsureMarkerCount(
-            breakableMarkers,
-            breakableDescriptors.Count,
-            "Breakable",
-            breakableRoot
-        );
-
         for (int i = 0; i < breakableDescriptors.Count; i++)
         {
-            TacticalMapMarker marker = breakableMarkers[i];
+            var marker = GetMarker(breakableMarkers, i, containerPrefab, breakableRoot);
             marker.Rect.anchoredPosition = WorldToMap(
                 breakableDescriptors[i].Position
             );
@@ -346,6 +306,8 @@ public sealed class TacticalMapHUD : MonoBehaviour
             marker.Rect.localRotation = Quaternion.identity;
             SetMarkerStyle(marker, BreakableFill, BreakableBorder);
         }
+        SetMarkerCount(breakableMarkers, breakableDescriptors.Count);
+
         exitMarker.Rect.gameObject.SetActive(false);
         IReadOnlyList<ProductionSectorExit> exits =
             ProductionSectorExit.ActiveExits;
@@ -431,23 +393,11 @@ public sealed class TacticalMapHUD : MonoBehaviour
         );
     }
 
-    private void EnsureMarkerCount(
-        List<TacticalMapMarker> markers,
-        int required,
-        string prefix,
-        Transform parent)
+    private static TacticalMapMarker GetMarker(List<TacticalMapMarker> markers, int index,
+        TacticalMapMarker prefab, RectTransform parent)
     {
-        while (markers.Count < required)
-        {
-            TacticalMapMarker marker = CreateMarker(
-                prefix + " " + markers.Count,
-                parent
-            );
-            marker.Rect.gameObject.SetActive(false);
-            markers.Add(marker);
-        }
-
-        SetMarkerCount(markers, required);
+        if (index == markers.Count) markers.Add(Instantiate(prefab, parent));
+        return markers[index];
     }
 
     private static void SetMarkerCount(
@@ -468,33 +418,7 @@ public sealed class TacticalMapHUD : MonoBehaviour
         marker.Border.enabled = border.a > 0f;
     }
 
-    private void GetAnomalyColors(LocalAnomalyType type, out Color fill, out Color border)
-    {
-        int index = (int)type;
-        border = index >= 0 && index < anomalyColors.Length ? anomalyColors[index] : defaultAnomalyColor;
-        fill = border;
-        fill.a = anomalyOpacity;
-    }
-
     private static bool BoundsApproximatelyEqual(Bounds left, Bounds right) =>
         (left.center - right.center).sqrMagnitude < 0.0001f &&
         (left.size - right.size).sqrMagnitude < 0.0001f;
-
-    [SerializeField] private TacticalMapMarker anomalyPrefab;
-    [SerializeField] private TacticalMapMarker eventPrefab;
-    [SerializeField] private TacticalMapMarker containerPrefab;
-    [SerializeField] private Vector2 anomalySize = new(16f, 16f);
-    [SerializeField] private Vector2 eventSize = new(16f, 16f);
-    [SerializeField] private Vector2 portalSize = new(16f, 16f);
-    [SerializeField] private Vector2 containerSize = new(12f, 12f);
-    [SerializeField] private Color lockedExitFill = new(.25f, .18f, .1f, .8f);
-    [SerializeField] private Color lockedExitBorder = new(.6f, .34f, .12f, .8f);
-    [SerializeField] private Color[] anomalyColors;
-    [SerializeField] private Color defaultAnomalyColor = new(.2f, .8f, .9f, .85f);
-    [SerializeField] private float anomalyOpacity = .19f;
-    private TacticalMapMarker CreateMarker(string markerName, Transform parent)
-    {
-        var prefab = parent == anomalyRoot ? anomalyPrefab : parent == breakableRoot ? containerPrefab : eventPrefab;
-        return Instantiate(prefab, parent);
-    }
 }

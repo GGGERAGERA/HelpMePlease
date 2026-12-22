@@ -11,6 +11,7 @@ public sealed class RunMessageView : MonoBehaviour
     [SerializeField] private CanvasGroup canvasGroup;
     [SerializeField] private TextMeshProUGUI titleText;
     [SerializeField] private TextMeshProUGUI descriptionText;
+    [SerializeField] private Vector2 titleOnlySize;
     [SerializeField, Range(1f, 120f)]
     private float typewriterCharactersPerSecond = 45f;
 
@@ -123,6 +124,8 @@ public sealed class RunMessageView : MonoBehaviour
         displayedDescriptionKey = description;
         PrepareText(titleText, title, useTypewriter);
         PrepareText(descriptionText, description, useTypewriter);
+        panelRect.sizeDelta = titleOnlySize.y > 0f && string.IsNullOrWhiteSpace(description)
+            ? titleOnlySize : defaultPanelSizeDelta;
         ApplyDescriptionLayout(string.IsNullOrWhiteSpace(title));
 
         yield return FadeTo(1f, 0.15f);

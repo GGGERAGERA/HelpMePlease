@@ -27,7 +27,10 @@ public sealed class OrbitalRelayPresentation : MonoBehaviour
         bool active = snapshot.Phase == OrbitalRelayPhase.Stabilization || snapshot.Phase == OrbitalRelayPhase.Transition || snapshot.Phase == OrbitalRelayPhase.Bonus;
         if (!active && !inactive) { Clear(); return; }
         startZoneVisual.SetActive(inactive); nodesRoot.SetActive(active);
-        presentationCanvas.SetActive(active); arenaVisual.Show(active);
+        // Only the active relay can use the scene's shared readout.
+        var readout = active && HUDManager.Instance != null ? HUDManager.Instance.RelayReadout : null;
+        presentationCanvas.SetActive(active && readout == null);
+        arenaVisual.Show(active);
         if (!active) return;
         bool transition = snapshot.Phase == OrbitalRelayPhase.Transition;
         bool started = previousPhase == OrbitalRelayPhase.Inactive;
@@ -37,7 +40,7 @@ public sealed class OrbitalRelayPresentation : MonoBehaviour
             if (i < spawnFeedback.Length && !transition && i == snapshot.ActiveNodeIndex &&
                 (started || i != previousNode || previousPhase == OrbitalRelayPhase.Transition)) spawnFeedback[i].Play();
         }
-        hud.Render(snapshot, settings);
+        (readout != null ? readout : hud).Render(snapshot, settings);
         previousNode = snapshot.ActiveNodeIndex; previousPhase = snapshot.Phase;
     }
     public void PlayTransition()

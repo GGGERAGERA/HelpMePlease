@@ -9,6 +9,7 @@ public sealed class RunPressureMeter : MonoBehaviour
     [SerializeField] private RectTransform fill;
     [SerializeField] private Image fillImage;
     [SerializeField] private TMP_Text percentage;
+    private float lastPercentage = -1;
     public float Value { get; private set; }
 
     public static RunPressureMeter Create(RectTransform parent, TMP_FontAsset font, Vector2 size,
@@ -53,10 +54,12 @@ public sealed class RunPressureMeter : MonoBehaviour
     {
         Value = Mathf.Clamp(value, 0f, 100f);
         fill.anchorMax = new Vector2(Value / 100f, 1f);
-        fillImage.color = StageColor(ThreatTierPresentation.FromPressure(Value));
-        percentage.color = fillImage.color;
         // Truncate instead of rounding: 24.99 must never claim the 25% stage.
         float displayed = Mathf.Floor(Value * 10f) / 10f;
+        if (displayed == lastPercentage) return;
+        lastPercentage = displayed;
+        fillImage.color = StageColor(ThreatTierPresentation.FromPressure(Value));
+        percentage.color = fillImage.color;
         percentage.text = displayed.ToString("0.#", CultureInfo.InvariantCulture) + "%";
     }
 

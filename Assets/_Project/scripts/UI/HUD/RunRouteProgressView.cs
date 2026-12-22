@@ -1,6 +1,5 @@
 using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
 using Subject42.Combat.Telekinetic;
 
 /// <summary>Projects route state into authored gameplay and selection prefabs.</summary>
@@ -10,9 +9,10 @@ public sealed class RunRouteProgressView : MonoBehaviour
     [SerializeField] private TextMeshProUGUI objectiveText;
     [SerializeField] private CanvasGroup canvasGroup;
     [SerializeField] private GameObject specialIcon;
+    [SerializeField] private TextMeshProUGUI rewardText;
+    internal RectTransform RewardStrip => (RectTransform)rewardText.transform.parent;
     private int displayedSector, displayedTotal;
     private string displayedObjectiveKey;
-    private TextMeshProUGUI rewardText;
     private AnomalyPowerType? displayedPower;
     private int displayedRank, displayedEvents = -1;
     private bool atMaximum;
@@ -69,34 +69,9 @@ public sealed class RunRouteProgressView : MonoBehaviour
             objectiveText.alignment = tutorial ? TextAlignmentOptions.Center : objectiveAlignment;
         }
         if (specialIcon != null) specialIcon.SetActive(displayedEvents >= 0);
-        if (objectiveText == null || !displayedPower.HasValue || tutorial)
-        {
-            if (rewardText != null) rewardText.transform.parent.gameObject.SetActive(false);
-            return;
-        }
-        if (rewardText == null)
-        {
-            // Share the objective's canvas scale, font, visibility and language updates.
-            var strip = new GameObject("Anomaly reward", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
-            strip.raycastTarget = false;
-            strip.color = new Color(.045f, .025f, .09f, .92f);
-            var rect = strip.rectTransform;
-            rect.SetParent(transform, false);
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.right;
-            rect.pivot = new Vector2(.5f, 1);
-            rect.anchoredPosition = Vector2.down * 2;
-            rect.sizeDelta = new Vector2(0, 34);
-            rewardText = Instantiate(objectiveText, rect);
-            rewardText.name = "Power and progress";
-            rewardText.rectTransform.anchoredPosition = Vector2.zero;
-            rewardText.rectTransform.sizeDelta = new Vector2(348, 32);
-            rewardText.color = new Color(.9f, .78f, 1);
-            rewardText.enableAutoSizing = true;
-            rewardText.fontSizeMin = 14;
-            rewardText.fontSizeMax = 18;
-        }
-        rewardText.transform.parent.gameObject.SetActive(true);
+        bool showPower = displayedPower.HasValue && !tutorial;
+        RewardStrip.gameObject.SetActive(showPower);
+        if (!showPower) return;
         var language = LocalizationService.Instance;
         string title = language.Get("site.power." + displayedPower.Value);
         if (displayedRank > 0) title += " " + TelekineticBuild.Roman(displayedRank);

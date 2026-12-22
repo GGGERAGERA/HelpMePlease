@@ -83,6 +83,152 @@ public sealed class Workshop42BunkerTests
         pointer.enabled = false;
     }
 
+    [UnityTest, Timeout(150000)]
+    public IEnumerator CombatInterface()
+    {
+        StartIn(ScenePath);
+        yield return new EnterPlayMode();
+        yield return Depart();
+        yield return CheckCombatInterface();
+    }
+
+    private static IEnumerator CheckCombatInterface()
+    {
+        var hud = HUDManager.Instance;
+        var flow = RunFlowController.Instance;
+        var spawner = Object.FindFirstObjectByType<CharacterSpawner>();
+        var health = spawner.SpawnedPlayer.GetComponent<PlayerHealth>();
+        var xp = ExperienceManager.Instance;
+        var hpBar = Reference<Slider>(hud, "healthSlider");
+        var xpBar = Reference<Slider>(hud, "experienceSlider");
+        var timer = Reference<TMPro.TMP_Text>(hud, "timerText");
+        var route = Reference<RunRouteProgressView>(hud, "routeProgressView");
+        var objective = Reference<TMPro.TMP_Text>(route, "objectiveText");
+        var pressure = Reference<RunPressureMeter>(hud, "pressureMeter");
+        var tab = Reference<ConstructorHudHint>(hud, "constructorHint").GetComponent<Button>();
+        var map = Reference<TacticalMapHUD>(hud, "tacticalMap");
+        var marker = Reference<TacticalMapMarker>(map, "exitMarker");
+        Image barrier;
+        using (var data = new SerializedObject(map))
+            barrier = (Image)data.FindProperty("exitDoorway").GetArrayElementAtIndex(3).objectReferenceValue;
+        yield return CoreTestSupport.Await(() => hud.IsPlayerBound && hud.IsInformationVisible && tab.IsInteractable());
+        yield return CoreTestSupport.Await(() => marker.Rect.gameObject.activeInHierarchy);
+        Assert.That(barrier.isActiveAndEnabled && !flow.IsExitUnlocked, Is.True);
+        yield return Capture("HudStart");
+        string initialClock = timer.GetParsedText();
+        float hpBefore = health.CurrentHealth;
+        int xpBefore = xp.CurrentExp;
+        Assert.That(health.TakeDamage(health.MaxHealth * .25f, Vector2.zero), Is.True);
+        health.DebugInvulnerable = true;
+        xp.AddExperience(3);
+        xp.AddXpGainPercent(-1f);
+        yield return Capture("HudHit");
+        Assert.That(health.CurrentHealth, Is.LessThan(hpBefore));
+        Assert.That(hpBar.normalizedValue, Is.EqualTo(health.CurrentHealth / health.MaxHealth).Within(.001f));
+        Assert.That(xp.CurrentExp, Is.GreaterThan(xpBefore));
+        Assert.That(xpBar.normalizedValue, Is.EqualTo((float)xp.CurrentExp / xp.ExpToNextLevel).Within(.001f));
+        foreach (var rect in new[] { hpBar.fillRect, xpBar.fillRect, timer.rectTransform, (RectTransform)tab.transform,
+                     (RectTransform)pressure.transform, Reference<RectTransform>(map, "mapFrame"), marker.Rect })
+        {
+            Assert.That(rect.gameObject.activeInHierarchy && rect.rect.width > 0f && rect.rect.height > 0f, Is.True, rect.name);
+            var canvas = rect.GetComponentInParent<Canvas>().rootCanvas;
+            var camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+            var corners = new Vector3[4];
+            rect.GetWorldCorners(corners);
+            foreach (var corner in corners)
+            {
+                var point = RectTransformUtility.WorldToScreenPoint(camera, corner);
+                Assert.That(point.x, Is.InRange(-1f, Screen.width + 1f), rect.name);
+                Assert.That(point.y, Is.InRange(-1f, Screen.height + 1f), rect.name);
+            }
+        }
+        hud.SetTacticalMapVisible(false);
+        Assert.That(map.LayoutRoot.gameObject.activeInHierarchy, Is.False);
+        hud.SetTacticalMapVisible(true);
+        Assert.That(map.LayoutRoot.gameObject.activeInHierarchy, Is.True);
+        Click(tab);
+        yield return Frames(3);
+        Assert.That(Time.timeScale, Is.Zero);
+        Assert.That(spawner.Station.Rig.Editing && !hud.IsInformationVisible, Is.True);
+        Assert.That(spawner.Station.InputOwner.TryToggleConstructor(), Is.True);
+        yield return CoreTestSupport.Await(() => hud.IsInformationVisible && tab.IsInteractable());
+        yield return CoreTestSupport.Await(() => timer.GetParsedText() != initialClock);
+        Assert.That(pressure.Value, Is.GreaterThan(0f));
+        Assert.That(pressure.Value, Is.EqualTo(RunStateManager.Instance.ThreatValue).Within(.001f));
+        yield return Capture("HudLater");
+        yield return CoreTestSupport.Await(() => flow.SectorElapsedTime >= 7f);
+        yield return Capture("HudCombat");
+        yield return CheckMarkerClearance(hud, health.transform.position, route, map);
+        var readout = Reference<OrbitalRelayHud>(hud, "relayReadout");
+        Assert.That(readout.gameObject.activeSelf, Is.False);
+        var events = Object.FindFirstObjectByType<WorldEventSpawner>();
+        var prefab = AssetDatabase.LoadAssetAtPath<OrbitalRelayEvent>(OrbitalRelayAuthoring.PrefabPath);
+        // Free one site slot for a deterministic Relay, regardless of the sector's event roll.
+        ProductionAnomalySite.ActiveSites.First(site => !site.IsSpecial).ClearObjectiveForDebug();
+        Assert.That(events.SpawnDebugEventAt(prefab, health.transform.position, false, out var relay), Is.True);
+        yield return CoreTestSupport.Await(() => relay.CanInteract);
+        relay.Interact();
+        yield return CoreTestSupport.Await(() => readout.gameObject.activeInHierarchy);
+        yield return new WaitForSecondsRealtime(.35f);
+        Assert.That(Object.FindObjectsByType<OrbitalRelayHud>(FindObjectsSortMode.None), Is.EqualTo(new[] { readout }));
+        Assert.That(Reference<TMPro.TMP_Text>(readout, "activationsValue").text, Is.EqualTo("0 / 3"));
+        Assert.That(Reference<RectTransform>(Reference<Component>(hud, "combatVitals"), "relayRow").gameObject.activeSelf, Is.False);
+        yield return Capture("HudRelay");
+        relay.Cancel();
+        yield return CoreTestSupport.Await(() => !readout.gameObject.activeSelf);
+        yield return CoreTestSupport.Await(() => !RunMessageService.Instance.View.IsPanelVisible);
+        typeof(RunFlowController).GetProperty(nameof(RunFlowController.SectorElapsedTime))
+            .SetValue(flow, RunStateManager.Instance.CurrentSector.Duration);
+        yield return CoreTestSupport.Await(() => flow.IsExitUnlocked && !barrier.enabled);
+        yield return new WaitForSecondsRealtime(.18f);
+        yield return Capture("HudExit");
+        var notice = RunMessageService.Instance.View;
+        Assert.That(notice.IsPanelVisible, Is.True);
+        Assert.That(((RectTransform)notice.transform).rect.height, Is.LessThan(60f));
+        Assert.That(timer.GetParsedText(), Is.EqualTo("0:00"));
+        Assert.That(objective.text, Is.EqualTo(LocalizationService.Instance.Get("hud.objective.exit")));
+        Assert.That(marker.Rect.gameObject.activeInHierarchy, Is.True);
+        Assert.That(flow.IsLevelCompleted, Is.False);
+        Assert.That(ProductionSectorExit.ActiveExits.Single().IsAvailable, Is.True);
+    }
+
+    private static IEnumerator CheckMarkerClearance(HUDManager hud, Vector3 origin,
+        RunRouteProgressView route, TacticalMapHUD map)
+    {
+        var target = new GameObject("HUD marker test").transform;
+        var marker = hud.CreateWorldEventMarker(target, "event.relay.marker");
+        var arrow = Reference<RectTransform>(marker, "arrowTransform");
+        var label = Reference<TMPro.TMP_Text>(marker, "labelText").rectTransform;
+        var reward = (RectTransform)Reference<TMPro.TMP_Text>(route, "rewardText").transform.parent;
+        var controls = Reference<BulletTimeHudView>(hud, "bulletTimeView").rectTransform;
+        var tracker = Reference<GameplayTargetTracker>(hud, "targetTracker").LayoutRoot;
+        var panelCorners = new Vector3[4];
+        var markerCorners = new Vector3[4];
+        foreach (var (direction, panel, name) in new[] {
+            (Vector3.up, reward, "HudAbove"), (Vector3.down, controls, "HudBelow"),
+            (new Vector3(1, 1), map.LayoutRoot, "HudMap"), (new Vector3(-1, -1), tracker, "HudTarget")
+        })
+        {
+            target.position = origin + direction * 80;
+            yield return Frames(2);
+            Assert.That(marker.isActiveAndEnabled && panel.gameObject.activeInHierarchy, Is.True, name);
+            panel.GetWorldCorners(panelCorners);
+            if (direction.y > 0)
+            {
+                arrow.GetWorldCorners(markerCorners);
+                Assert.That(markerCorners.Max(p => p.y), Is.LessThan(panelCorners[0].y), name);
+            }
+            else
+            {
+                label.GetWorldCorners(markerCorners);
+                Assert.That(markerCorners[0].y, Is.GreaterThan(panelCorners[2].y), name);
+            }
+            yield return Capture(name);
+        }
+        hud.RemoveWorldEventMarker(marker);
+        Object.Destroy(target.gameObject);
+    }
+
     [UnityTest, Timeout(180000)]
     public IEnumerator ConstructorAndReserve()
     {

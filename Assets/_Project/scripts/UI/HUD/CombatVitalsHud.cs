@@ -9,7 +9,7 @@ internal sealed class CombatVitalsHud : MonoBehaviour
 {
     [SerializeField] private CanvasGroup visibility;
     [SerializeField] private Image portrait;
-    [SerializeField] private RectTransform healthFill, relayRow, energyStat, coreStat;
+    [SerializeField] private RectTransform relayRow, energyStat, coreStat;
     [SerializeField] private TMP_Text energy, cores, relayCaption, relayTime;
     [SerializeField] private float relayHeight = 106f;
 
@@ -27,17 +27,13 @@ internal sealed class CombatVitalsHud : MonoBehaviour
         portrait.enabled = portrait.sprite != null;
     }
 
-    internal float Refresh(Slider health, OrbitalStationRuntime station, OrbitalRelayEvent relay)
+    internal void Refresh(OrbitalStationRuntime station, OrbitalRelayEvent relay)
     {
         if (panel == null)
         {
             panel = (RectTransform)transform;
             compactHeight = panel.sizeDelta.y;
         }
-
-        float fraction = health.normalizedValue;
-        if (healthFill.anchorMax.x != fraction)
-            healthFill.anchorMax = new Vector2(fraction, 1f);
 
         var rig = station != null && station.IsInitialized ? station.Rig : null;
         energyStat.gameObject.SetActive(rig != null);
@@ -63,15 +59,13 @@ internal sealed class CombatVitalsHud : MonoBehaviour
 
         var snapshot = relay != null ? relay.Snapshot : default;
         bool stabilizing = snapshot.Phase == OrbitalRelayPhase.Stabilization;
-        float heightChange = 0f;
         if (relayRow.gameObject.activeSelf != stabilizing)
         {
             relayRow.gameObject.SetActive(stabilizing);
             float newHeight = stabilizing ? relayHeight : compactHeight;
-            heightChange = newHeight - panel.sizeDelta.y;
             panel.sizeDelta = new Vector2(panel.sizeDelta.x, newHeight);
         }
-        if (!stabilizing) return heightChange;
+        if (!stabilizing) return;
 
         var localization = LocalizationService.EnsureExists();
         relayCaption.text = localization.Get("hud.relay.stabilization");
@@ -85,6 +79,5 @@ internal sealed class CombatVitalsHud : MonoBehaviour
             relayFormat = format;
             relayTime.SetText(format, remaining, total);
         }
-        return heightChange * panel.localScale.y;
     }
 }

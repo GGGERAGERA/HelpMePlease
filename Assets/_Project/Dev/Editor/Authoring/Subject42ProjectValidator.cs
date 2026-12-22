@@ -200,9 +200,8 @@ public static class Subject42ProjectValidator
                 }
                 if (entry.path != GameplayScene) return;
                 UiRefs(RequireSingle<TacticalMapHUD>(scene, report), report,
-                    "mapRoot", "mapFrame", "projectionRoot", "anomalyRoot", "eventRoot", "breakableRoot",
-                    "legendRoot", "playerLegendRow", "normalSiteLegendRow", "specialSiteLegendRow",
-                    "exitLegendRow", "eventLegendRow", "breakableLegendRow", "bossLegendRow",
+                    "mapRoot", "mapFrame", "projectionRoot", "eventRoot", "breakableRoot",
+                    "playerMarker", "exitMarker", "bossMarker", "eventPrefab", "containerPrefab",
                     "gameplayArea", "anomalyController", "eventSpawner");
                 UiRefs(RequireSingle<WorldLootRewardReel>(scene, report), report,
                     "canvasRoot", "canvasRect", "panelRect", "panelCanvasGroup", "transferPacket",
@@ -223,7 +222,7 @@ public static class Subject42ProjectValidator
                 UiRefs(RequireSingle<RunResultView>(scene, report), report,
                     "death");
                 UiRefs(RequireSingle<HUDManager>(scene, report), report,
-                    "tacticalMap", "lootReel", "threatPanel", "threatLevelText", "threatValueText", "threatFill");
+                    "tacticalMap", "lootReel", "threatPanel", "pressureMeter", "healthBar", "experienceBar", "timerText", "routeProgressView");
                 UiRefs(RequireSingle<LevelModifiersApplier>(scene, report), report,
                     "threatController", "gameplayArea", "eventSpawner", "explorationConfig",
                     "runFlowController", "anomalyController", "worldRuleController");

@@ -88,6 +88,34 @@ public sealed class CompactHudTests
     }
 
     [Test]
+    public void MapExitUsesTheSameDoorwayAsTheSectorExit()
+    {
+        var root = AssetDatabase.LoadAssetAtPath<GameObject>(CompactHudTestData.Folder + "GameplayHUD.prefab");
+        var map = root.GetComponentInChildren<TacticalMapHUD>(true);
+        var data = new SerializedObject(map);
+        var marker = (TacticalMapMarker)data.FindProperty("exitMarker").objectReferenceValue;
+        var lines = data.FindProperty("exitDoorway");
+        var strokes = ((Vector2 From, Vector2 To)[])typeof(ProductionSectorExit).GetField(
+            "DoorwayStrokes", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).GetValue(null);
+
+        Assert.That(lines.arraySize, Is.EqualTo(strokes.Length));
+        for (int i = 0; i < strokes.Length; i++)
+        {
+            var line = (Image)lines.GetArrayElementAtIndex(i).objectReferenceValue;
+            Assert.That(line, Is.Not.Null, $"Exit stroke {i}");
+            Assert.That(line.raycastTarget, Is.False);
+            var rect = line.rectTransform;
+            Assert.That(rect.parent, Is.SameAs(marker.Rect));
+            Assert.That(rect.sizeDelta.y, Is.EqualTo(2f));
+            var extent = (Vector2)(rect.localRotation * Vector3.right) * ((rect.sizeDelta.x - 2f) / 2f);
+            Assert.That(Vector2.Distance(rect.anchoredPosition - extent, strokes[i].From * 16f),
+                Is.LessThan(.001f), $"Start of stroke {i}");
+            Assert.That(Vector2.Distance(rect.anchoredPosition + extent, strokes[i].To * 16f),
+                Is.LessThan(.001f), $"End of stroke {i}");
+        }
+    }
+
+    [Test]
     public void ExistingButtonsRemainClickable()
     {
         var prefab=AssetDatabase.LoadAssetAtPath<GameObject>(CompactHudTestData.Folder+"GameplayHUD.prefab");
@@ -140,15 +168,13 @@ public sealed class CompactHudPlayTests
         yield return new WaitForSecondsRealtime(7);
         Assert.That(Object.FindFirstObjectByType<BulletTimeHudView>(), Is.Not.Null);
         hud.SetThreat(78, ThreatTier.Tier4);
-        var segments = CompactHudTestData.Get<HudSegments>(hud,"threatSegments");
-        var data = new SerializedObject(segments);
-        var images = data.FindProperty("segments");
-        Assert.That(images.arraySize, Is.EqualTo(4));
-        for(int i=0;i<4;i++) Assert.That(((Image)images.GetArrayElementAtIndex(i).objectReferenceValue).color,
-            Is.EqualTo(data.FindProperty("activeColor").colorValue));
+        var meter = CompactHudTestData.Get<RunPressureMeter>(hud, "pressureMeter");
+        var fill = CompactHudTestData.Get<Image>(meter, "fillImage");
+        Assert.That(fill.rectTransform.anchorMax.x, Is.EqualTo(.78f).Within(.0001f));
+        Assert.That(fill.color, Is.EqualTo(RunPressureMeter.StageColor(ThreatTier.Tier4)));
         hud.SetThreat(0, ThreatTier.Tier1);
-        Assert.That(((Image)images.GetArrayElementAtIndex(1).objectReferenceValue).color,
-            Is.EqualTo(data.FindProperty("inactiveColor").colorValue));
+        Assert.That(fill.rectTransform.anchorMax.x, Is.Zero);
+        Assert.That(fill.color, Is.EqualTo(RunPressureMeter.StageColor(ThreatTier.Tier1)));
         var map = CompactHudTestData.Get<TacticalMapHUD>(hud,"tacticalMap");
         Assert.That(map.LayoutRoot.GetComponentsInChildren<TMP_Text>(true), Is.Empty);
         Directory.CreateDirectory("Artifacts/GeneratedQA/CompactHud");
