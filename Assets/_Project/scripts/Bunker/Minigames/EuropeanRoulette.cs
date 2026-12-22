@@ -5,6 +5,10 @@ using UnityEngine.UI;
 
 public sealed class EuropeanRoulette : ArcadeMinigame
 {
+    [SerializeField] private RouletteCabinet cabinetPrefab;
+    private RouletteCabinet cabinet;
+    protected override bool HasCabinet => cabinetPrefab != null;
+
     protected override string RecordKey => null;
     protected override string Title => "";
     public RouletteSession Session { get; private set; }
@@ -57,13 +61,24 @@ public sealed class EuropeanRoulette : ArcadeMinigame
         var cam = canvas.worldCamera;
         cameraStart = cam.transform.position; cameraSize = cam.orthographicSize;
         focusSize = Mathf.Max(760 * scale / 2, 1180 * scale / (2 * cam.aspect));
+        if (HasCabinet)
+        {
+            float height = focusSize * 2f / scale;
+            Box(Content, Vector2.zero, new Vector2(height * cam.aspect, height), new Color32(4, 9, 24, 158));
+        }
         focusTime = 0; focused = true;
         PresentationCamera.BeginWorldBoundsFocus(this, cameraStart, cameraSize);
     }
     protected override void BuildChrome()
     {
-        // Cover only the old betting cloth, leaving the authored red table,
-        // chairs and surrounding bunker visible around the playable surface.
+        if (HasCabinet)
+        {
+            cabinet = Instantiate(cabinetPrefab, Content, false);
+            cabinet.title.text = L("РУЛЕТКА", "ROULETTE");
+            Status = cabinet.wallet;
+            Bind(cabinet.exit, L("ВЫХОД  ESC", "EXIT  ESC"), Close);
+            return;
+        }
         Box(Content, Vector2.zero, new Vector2(920, 450), new Color32(78, 31, 33, 255), true);
         Box(Content, Vector2.zero, new Vector2(900, 430), new Color32(108, 42, 44, 255), true);
         Status = Label(Content, "", new Vector2(225, 182), new Vector2(380, 38), 24, Gold);
@@ -77,31 +92,51 @@ public sealed class EuropeanRoulette : ArcadeMinigame
         for (int i = 0; i < 3; i++)
         {
             int colour = i;
-            Vector2 pos = new Vector2(93 + i * 132, 100);
-            colourFrames[i] = Box(Content, pos, new Vector2(126, 86), Gold);
-            var button = Button(Content, names[i] + "\n×" + RouletteSession.Multiplier(i), pos, new Vector2(118, 78), () => SelectColour(colour), false);
-            button.name = "Colour " + i;
-            button.GetComponent<Image>().color = Colour(i);
-            button.GetComponentInChildren<TMP_Text>().fontSize = 22;
-            button.transition = Selectable.Transition.None;
+            string text = names[i] + "\n×" + RouletteSession.Multiplier(i);
+            Button button;
+            if (HasCabinet)
+            {
+                colourFrames[i] = cabinet.selectors[i];
+                button = Bind(cabinet.colours[i], text, () => SelectColour(colour));
+            }
+            else
+            {
+                Vector2 pos = new Vector2(93 + i * 132, 100);
+                colourFrames[i] = Box(Content, pos, new Vector2(126, 86), Gold);
+                button = Button(Content, text, pos, new Vector2(118, 78), () => SelectColour(colour), false);
+                button.name = "Colour " + i;
+                button.GetComponentInChildren<TMP_Text>().fontSize = 22;
+                button.transition = Selectable.Transition.None;
+            }
+            button.image.color = Colour(i);
             colourButtons[i] = button;
         }
-        amountButtons[0] = Button(Content, "-", new Vector2(68, -12), new Vector2(60, 52), () => SetAmount(SelectedAmount - 5), false);
-        amountButtons[1] = Button(Content, "+", new Vector2(382, -12), new Vector2(60, 52), () => SetAmount((int)Math.Min(int.MaxValue, (long)SelectedAmount + 5)), false);
-        var inputBody = Box(Content, new Vector2(225, -12), new Vector2(238, 52), Ink);
-        inputBody.raycastTarget = true;
-        amountInput = inputBody.gameObject.AddComponent<TMP_InputField>();
-        amountInput.targetGraphic = inputBody;
-        amountInput.textViewport = inputBody.rectTransform;
-        amountInput.textComponent = Label(inputBody.transform, "25", Vector2.zero, new Vector2(220, 46), 27, Gold);
+
+        Button BetControl(Button control, string text, Vector2 pos, Vector2 size, UnityEngine.Events.UnityAction click) =>
+            HasCabinet ? Bind(control, text, click) : Button(Content, text, pos, size, click, false);
+        amountButtons[0] = BetControl(cabinet?.decrease, "-", new Vector2(68, -12), new Vector2(60, 52), () => SetAmount(SelectedAmount - 5));
+        amountButtons[1] = BetControl(cabinet?.increase, "+", new Vector2(382, -12), new Vector2(60, 52), () => SetAmount((int)Math.Min(int.MaxValue, (long)SelectedAmount + 5)));
+        amountButtons[2] = BetControl(cabinet?.smallBet, "25", new Vector2(119, -80), new Vector2(94, 36), () => SetAmount(25));
+        amountButtons[3] = BetControl(cabinet?.largeBet, "100", new Vector2(225, -80), new Vector2(94, 36), () => SetAmount(100));
+        amountButtons[4] = BetControl(cabinet?.maximumBet, L("Всё", "All"), new Vector2(331, -80), new Vector2(94, 36), () => SetAmount(MaximumStake()));
+        if (HasCabinet) amountInput = cabinet.amount;
+        else
+        {
+            var inputBody = Box(Content, new Vector2(225, -12), new Vector2(238, 52), Ink);
+            inputBody.raycastTarget = true;
+            amountInput = inputBody.gameObject.AddComponent<TMP_InputField>();
+            amountInput.targetGraphic = inputBody;
+            amountInput.textViewport = inputBody.rectTransform;
+            amountInput.textComponent = Label(inputBody.transform, "25", Vector2.zero, new Vector2(220, 46), 27, Gold);
+        }
         amountInput.contentType = TMP_InputField.ContentType.IntegerNumber;
         amountInput.characterLimit = 10;
         amountInput.onEndEdit.AddListener(value => { if (long.TryParse(value, out long amount)) SetAmount((int)Math.Max(1, Math.Min(int.MaxValue, amount))); else RefreshStatus(); });
-        amountButtons[2] = Button(Content, "25", new Vector2(119, -80), new Vector2(94, 36), () => SetAmount(25), false);
-        amountButtons[3] = Button(Content, "100", new Vector2(225, -80), new Vector2(94, 36), () => SetAmount(100), false);
-        amountButtons[4] = Button(Content, L("Всё", "All"), new Vector2(331, -80), new Vector2(94, 36), () => SetAmount(MaximumStake()), false);
-        spinButton = Button(Content, "", new Vector2(225, -155), new Vector2(368, 58), () => { if (Session.Spinning) SkipSpin(); else Spin(); }, false);
+        void Act() { if (Session.Spinning) SkipSpin(); else Spin(); }
+        spinButton = HasCabinet ? Bind(cabinet.spin, "", Act, primary: true)
+            : Button(Content, "", new Vector2(225, -155), new Vector2(368, 58), Act, false);
         spinText = spinButton.GetComponentInChildren<TMP_Text>(); spinText.fontSize = 25;
+        if (HasCabinet) spinText.fontSizeMax = 25;
         sounds = Content.gameObject.AddComponent<AudioSource>();
         sounds.playOnAwake = false; sounds.spatialBlend = 0; sounds.ignoreListenerPause = true;
         AudioService.Instance?.RouteExternalSource(sounds, AudioCategory.UI);
@@ -114,6 +149,16 @@ public sealed class EuropeanRoulette : ArcadeMinigame
     }
     private void BuildWheel()
     {
+        if (HasCabinet)
+        {
+            wheel = cabinet.wheel;
+            rotor = wheel.rectTransform;
+            ballGraphic = cabinet.ball;
+            Result = cabinet.result;
+            for (int i = 0; i < RouletteSession.Wheel.Length; i++)
+                cabinet.numbers[i].text = RouletteSession.Wheel[i].ToString();
+            return;
+        }
         var assembly = Rect(Content, "Wheel", new Vector2(-225, 0), Vector2.one * 414);
         Box(assembly, Vector2.zero, Vector2.one * 414, new Color32(93, 65, 45, 255), true);
         Box(assembly, Vector2.zero, Vector2.one * 400, new Color32(169, 136, 79, 255), true);
@@ -224,11 +269,16 @@ public sealed class EuropeanRoulette : ArcadeMinigame
         for (int i = 0; i < colourButtons.Length; i++)
         {
             colourButtons[i].interactable = !spinning;
-            colourFrames[i].color = i == SelectedColour ? Gold : new Color32(65, 29, 31, 255);
+            colourFrames[i].color = i == SelectedColour ? Gold :
+                HasCabinet ? new Color32(59, 81, 87, 255) : new Color32(65, 29, 31, 255);
         }
         string winnings = Session.LastDelta.ToString("+0;-0;0");
-        Result.text = spinning || Session.LastNumber < 0 ? "" : Session.LastNumber
-            + "\n<size=16>" + L(winnings + " золота", winnings + " gold") + "</size>";
+        if (spinning || Session.LastNumber < 0)
+            Result.text = HasCabinet ? "<color=#88FFE8>42</color>" : "";
+        else if (HasCabinet)
+            Result.text = Session.LastNumber + "\n<size=50%>" + winnings + "\n" + L("золота", "gold") + "</size>";
+        else
+            Result.text = Session.LastNumber + "\n<size=16>" + L(winnings + " золота", winnings + " gold") + "</size>";
         Result.color = Session.LastDelta > 0 ? Gold : new Color32(224, 156, 140, 255);
         float pulse = resultPulse * Mathf.Abs(Mathf.Sin(resultPulse * 20));
         Result.rectTransform.localScale = Vector3.one * (1 + pulse * .18f);

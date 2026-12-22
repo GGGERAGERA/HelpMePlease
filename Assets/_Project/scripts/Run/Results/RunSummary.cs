@@ -10,6 +10,8 @@ public sealed class RunSummary
     public int GoldEarned;
     public int SectorNumber;
     public int PlayerLevel = 1;
+    public int GridSize;
+    public int InstalledWeapons;
     public int OrbitalRingCount;
     public int OrbitalModuleCount;
     public ExpeditionCoreRewards Cores;

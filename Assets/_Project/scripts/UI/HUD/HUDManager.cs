@@ -232,7 +232,7 @@ public class HUDManager : MonoBehaviour
             foreach (Transform child in threatSegments.transform)
                 if (child.name.StartsWith("Segment", System.StringComparison.Ordinal))
                     child.gameObject.SetActive(false);
-            pressureMeter = RunPressureMeter.Create(threatPanel, timerText.font,
+            pressureMeter = RunPressureMeter.Create(threatPanel, healthText.font,
                 new Vector2(124f, 26f), "Combat pressure");
             ((RectTransform)pressureMeter.transform).anchoredPosition = new Vector2(14f, 0f);
             pressureMeter.SetValue(pressureValue);
@@ -392,6 +392,7 @@ public class HUDManager : MonoBehaviour
     public void BindPlayer(GameObject player)
     {
         IsPlayerBound = player != null;
+        combatVitals?.ShowSubject(player != null ? RunStateManager.Instance?.SelectedCharacter : null);
         boundStation = combatVitals != null && player != null ? player.GetComponentInChildren<OrbitalStationRuntime>() : null;
         bulletTimeView.Bind(player);
         constructorHint?.Bind(player);

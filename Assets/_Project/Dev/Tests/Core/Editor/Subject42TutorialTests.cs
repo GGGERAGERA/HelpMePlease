@@ -53,8 +53,14 @@ public sealed class Subject42TutorialTests
         Assert.That(controller, Is.Not.Null, "Fresh production sector must start TutorialController.");
         Assert.That(controller.Step, Is.EqualTo(TutorialStep.Movement));
         var seen = new List<TutorialStep> { controller.Step };
-        controller.StepChanged += step => seen.Add(step);
-        controller.StepChanged += step => Debug.Log("[TutorialTest] Step=" + step);
+        int levelAtExperience = -1;
+        controller.StepChanged += step =>
+        {
+            seen.Add(step);
+            // A drop in pickup range can be collected while the screenshot is pending.
+            if (step == TutorialStep.Experience) levelAtExperience = ExperienceManager.Instance.CurrentLevel;
+            Debug.Log("[TutorialTest] Step=" + step);
+        };
         yield return Capture("01-movement");
         // Standing still and merely gaining XP must not complete movement.
         yield return new WaitForSeconds(0.3f);
@@ -80,15 +86,27 @@ public sealed class Subject42TutorialTests
         Assert.That(EnemyHealth.ActiveInstances.Count, Is.InRange(2, 3));
         yield return Capture("02-enemies");
         // Existing automatic weapon fire owns the kill. No direct health mutation.
-        yield return CoreTestSupport.Await(() => controller.Step == TutorialStep.Experience);
-        yield return Capture("03-xp");
-        Assert.That(ExperienceManager.Instance.CurrentLevel, Is.EqualTo(1));
-        yield return CoreTestSupport.Await(() => controller.FocusTarget != null);
-        var pickup = controller.FocusTarget;
-        movement.MovementIntent = () => pickup != null ? (Vector2)(pickup.position - player.transform.position).normalized : Vector2.zero;
+        yield return CoreTestSupport.Await(() => levelAtExperience >= 0);
+        Assert.That(levelAtExperience, Is.EqualTo(1));
+        yield return CoreTestSupport.Await(() => controller.Step != TutorialStep.Experience || controller.FocusTarget != null);
+        if (controller.Step == TutorialStep.Experience) yield return Capture("03-xp");
+        if (controller.Step == TutorialStep.Experience)
+        {
+            var pickup = controller.FocusTarget;
+            movement.MovementIntent = () => pickup != null ? (Vector2)(pickup.position - player.transform.position).normalized : Vector2.zero;
+        }
         yield return CoreTestSupport.Await(() => controller.Step == TutorialStep.FirstReward && UpgradeManager.Instance.IsChoosingUpgrade);
         movement.MovementIntent = () => Vector2.zero;
+        Assert.That(ExperienceManager.Instance.CurrentLevel, Is.EqualTo(2));
+        var firstCard = controller.RewardPanel.GetComponentInChildren<UpgradeCardView>().GetComponent<Button>();
+        yield return CoreTestSupport.Await(firstCard.IsInteractable);
         yield return Capture("04-reward");
+        var localization = LocalizationService.Instance;
+        var language = localization.CurrentLanguage;
+        localization.SetLanguage(GameLanguage.Russian);
+        yield return Capture("04-reward-Russian");
+        Assert.That(controller.RewardPanel.GetComponentsInChildren<TMPro.TextMeshProUGUI>().All(
+            label => !label.isTextOverflowing && !label.isTextTruncated), Is.True, "First reward must fit after changing language.");
         var choices = UpgradeManager.Instance.DebugCurrentChoices.Cast<OrbitalRewardData>().ToArray();
         Assert.That(choices, Is.Not.Empty);
         Assert.That(choices.All(reward => reward.RequiresArenaSelection &&
@@ -114,6 +132,17 @@ public sealed class Subject42TutorialTests
         Assert.That(earlyChest.CanInteract, Is.False, "Level 0 must not introduce extra rewards.");
         Object.Destroy(earlyChest.gameObject);
         yield return Capture("06-sector");
+        var caption = Object.FindFirstObjectByType<TutorialOverlayPresenter>().GetComponentInChildren<TMPro.TextMeshProUGUI>();
+        foreach (var choice in new[] { GameLanguage.English, GameLanguage.Russian })
+        {
+            localization.SetLanguage(choice);
+            yield return Capture("06-sector-" + choice);
+            Assert.That(caption.isActiveAndEnabled, Is.True);
+            Assert.That(caption.text, Does.Contain(choice == GameLanguage.English ? "Orbital Relay" : "реле"));
+            Assert.That(Object.FindFirstObjectByType<RunRouteProgressView>().GetComponentsInChildren<TMPro.TextMeshProUGUI>()
+                .Select(label => label.text), Does.Contain(localization.Get("run.tutorialSectorLabel")));
+        }
+        localization.SetLanguage(language);
         Assert.That(controller.TargetEvent, Is.Not.Null);
         var relay = controller.TargetEvent;
         var phases = new HashSet<OrbitalRelayPhase>();

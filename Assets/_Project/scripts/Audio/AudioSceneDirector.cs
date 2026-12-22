@@ -49,7 +49,7 @@ public sealed class AudioSceneDirector : MonoBehaviour
         bool leavingStartScreen = audioScene.IsValid() && audioScene.name == "StartScreen";
         audioScene = scene;
 
-        switch (scene.name)
+        switch (SceneTransitionOverlay.SceneName(scene))
         {
             case "StartScreen":
                 service.StopMusic();

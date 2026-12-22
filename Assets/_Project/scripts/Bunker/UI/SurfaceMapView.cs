@@ -12,6 +12,22 @@ public sealed class SurfaceMapView : MonoBehaviour
     [SerializeField] private TMP_Text details;
     [SerializeField] private TMP_FontAsset routeCardFont;
     [SerializeField] private Material routeCardTextMaterial;
+    [SerializeField] private Sprite routeContour;
+    [SerializeField] private Sprite routeSlip;
+    [SerializeField] private Sprite routeBezel;
+    [System.Serializable]
+    internal sealed class DispatchArtwork
+    {
+        public Sprite relay, condenser, furnace, depart;
+
+        internal Sprite Site(RouteDifficulty difficulty) => difficulty switch
+        {
+            RouteDifficulty.Easy => relay,
+            RouteDifficulty.Hard => furnace,
+            _ => condenser
+        };
+    }
+    [SerializeField] private DispatchArtwork dispatch;
     [SerializeField] private Button startButton;
     [SerializeField] private Button closeButton;
     [SerializeField] private ExpeditionTaskPicker taskPicker;
@@ -138,7 +154,8 @@ public sealed class SurfaceMapView : MonoBehaviour
             card.gameObject.SetActive(false);
             closeButton.gameObject.SetActive(false);
             routePresentation = new SurfaceRoutePresentation((RectTransform)transform, graph, world,
-                navigation, fog, details, routeCardFont, routeCardTextMaterial, Art("BUNKER")?.Sprite, locationIcons);
+                navigation, fog, details, routeCardFont, routeCardTextMaterial, Art("BUNKER")?.Sprite, locationIcons,
+                routeContour, routeSlip, routeBezel, dispatch?.depart != null ? dispatch : null);
         }
         var character = run?.SelectedCharacter ?? characterSelection?.SelectedCharacter ?? defaultCharacter;
         routePresentation.Show(route, path, available, confirm, close, alternate, alternateKey, character);

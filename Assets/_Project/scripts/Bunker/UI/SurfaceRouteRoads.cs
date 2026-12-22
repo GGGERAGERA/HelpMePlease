@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using static Subject42UITheme;
 
-/// <summary>Paints the graph's connections as worn tracks, in the same coordinates as the fog.</summary>
+/// <summary>Survey lines and tentative branches in the same coordinates as the fog.</summary>
 [RequireComponent(typeof(CanvasRenderer))]
 internal sealed class SurfaceRouteRoads : MaskableGraphic
 {
@@ -12,6 +12,7 @@ internal sealed class SurfaceRouteRoads : MaskableGraphic
     private readonly List<(Vector2[] points, State state)> tracks = new();
     private readonly HashSet<int> plannedTracks = new();
     private int selectedTrack = -1;
+    internal bool Metro { get; set; }
 
     internal void Clear()
     {
@@ -22,14 +23,11 @@ internal sealed class SurfaceRouteRoads : MaskableGraphic
 
     internal int Add(Vector2 from, Vector2 to, State state, List<(Vector2 from, Vector2 to)> survey = null)
     {
-        float bend = to.y - from.y;
-        float offset = (Mathf.RoundToInt(to.x / 24f) % 2 == 0 ? -1f : 1f) * 16f;
         var points = new[]
         {
             from,
-            Pixel(Vector2.Lerp(from, to, .22f) + Vector2.up * (-bend * .16f + offset)),
-            Pixel(Vector2.Lerp(from, to, .51f) + Vector2.up * offset),
-            Pixel(Vector2.Lerp(from, to, .78f) + Vector2.up * (bend * .12f + offset)),
+            from + Vector2.right * 83f,
+            to - Vector2.right * 83f,
             to
         };
         tracks.Add((points, state));
@@ -59,45 +57,78 @@ internal sealed class SurfaceRouteRoads : MaskableGraphic
         if (selectedTrack >= 0) Paint(mesh, tracks[selectedTrack].points, State.Selected);
     }
 
-    private static void Paint(VertexHelper mesh, Vector2[] points, State state)
+    private void Paint(VertexHelper mesh, Vector2[] points, State state)
     {
+        if (Metro)
+        {
+            PaintMetro(mesh, points, state);
+            return;
+        }
         bool highlighted = state == State.Selected;
         Color soil = state switch
         {
-            State.Selected => Amber,
-            State.Open => Color.Lerp(Border, Cyan, .45f),
+            State.Selected => SurfaceRoutePresentation.Signal,
+            State.Open => SecondaryText,
             State.Travelled => Color.Lerp(Border, Green, .55f),
             State.Ahead => Border,
             State.Uncharted => Color.Lerp(Surface, Border, .6f),
             State.Planned => Color.Lerp(Border, Amber, .5f),
             _ => Color.Lerp(Surface, Border, .35f)
         };
-        var gravel = Color.Lerp(soil, PrimaryText, highlighted ? .35f : .18f);
-        for (int i = 1; i < points.Length; i++) Segment(mesh, points[i - 1], points[i], highlighted ? 30f : 21f, Background);
+        bool dashed = state is State.Ahead or State.Missed or State.Planned or State.Uncharted;
+        for (int i = 1; i < points.Length; i++) Segment(mesh, points[i - 1], points[i], highlighted ? 21f : 15f, Background);
         for (int i = 1; i < points.Length; i++)
         {
             var a = points[i - 1];
             var b = points[i];
-            Segment(mesh, a, b, highlighted ? 16f : 12f, soil);
-            Vector2 tangent = (b - a).normalized;
-            Vector2 normal = new(-tangent.y, tangent.x);
-            float distance = Vector2.Distance(a, b);
-            for (int step = 10; step < distance - 4f; step += 15)
+            if (!dashed)
             {
-                float side = (step / 15 + i) % 2 == 0 ? 3f : -3f;
-                var stone = Pixel(a + tangent * step + normal * side);
-                Segment(mesh, stone, stone + tangent * 5f, 2f, gravel);
+                Segment(mesh, a, b, highlighted ? 11f : 8f, soil);
+                continue;
             }
+            Vector2 tangent = (b - a).normalized;
+            float distance = Vector2.Distance(a, b);
+            for (int step = 0; step < distance; step += 23)
+                Segment(mesh, a + tangent * step, a + tangent * Mathf.Min(step + 13, distance), 7f, soil);
         }
     }
 
-    private static Vector2 Pixel(Vector2 point) => new(Mathf.Round(point.x / 4f) * 4f, Mathf.Round(point.y / 4f) * 4f);
+    private static void PaintMetro(VertexHelper mesh, Vector2[] points, State state)
+    {
+        Color signal = state switch
+        {
+            State.Open => new Color32(80, 238, 224, 255),
+            State.Travelled => new Color32(60, 180, 163, 255),
+            State.Selected => SurfaceRoutePresentation.Signal,
+            State.Planned => new Color32(254, 182, 91, 255),
+            State.Ahead => new Color32(85, 140, 171, 255),
+            _ => new Color32(44, 71, 96, 255)
+        };
+        bool bright = state is State.Open or State.Selected or State.Planned or State.Travelled;
+        float width = state == State.Selected ? 11f : bright ? 7f : 4f;
+        var glow = signal;
+        glow.a = .12f;
+        if (bright)
+        {
+            Stroke(width + 27f, glow);
+            Stroke(width + 14f, glow);
+        }
+        Stroke(width + 5f, new Color32(5, 15, 26, 255));
+        Stroke(width, signal);
+        if (bright) Stroke(width * .32f, Color.Lerp(signal, Color.white, .62f));
+
+        void Stroke(float size, Color tint)
+        {
+            for (int i = 1; i < points.Length; i++)
+                Segment(mesh, points[i - 1], points[i], size, tint);
+        }
+    }
 
     private static void Segment(VertexHelper mesh, Vector2 from, Vector2 to, float width, Color color)
     {
         Vector2 tangent = (to - from).normalized;
         Vector2 normal = new Vector2(-tangent.y, tangent.x) * (width * .5f);
-        // Small overlaps at bends leave a continuous shoulder under the gravel.
+        // Keep the joins filled at steep turns.
         from -= tangent * width * .2f;
         to += tangent * width * .2f;
         int vertex = mesh.currentVertCount;

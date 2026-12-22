@@ -42,7 +42,15 @@ public sealed class RewardCardButton : Button
         targetGraphic.CrossFadeColor(tint * colors.colorMultiplier,
             instant ? 0f : colors.fadeDuration, true, true);
         if (headerAccent != null)
-            headerAccent.CrossFadeColor(tint * colors.colorMultiplier,
-                instant ? 0f : colors.fadeDuration, true, true);
+        {
+            // The serial ticket carries dark ink, even on the selected card.
+            Color paper = state switch
+            {
+                SelectionState.Highlighted or SelectionState.Selected or SelectionState.Pressed => Color.Lerp(Color.white, tint, .42f),
+                SelectionState.Disabled => Color.Lerp(Color.white, tint, .38f),
+                _ => Color.white
+            };
+            headerAccent.CrossFadeColor(paper, instant ? 0f : colors.fadeDuration, true, true);
+        }
     }
 }

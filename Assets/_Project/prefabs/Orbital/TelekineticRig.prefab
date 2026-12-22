@@ -54,11 +54,12 @@ MonoBehaviour:
   SawVisual: {fileID: 2303951487682486692}
   SniperVisual: {fileID: 4626493155821959791}
   SpriteMaterial: {fileID: 2100000, guid: 1800b25f5e1f7754b8d5b7d7595c0afd, type: 2}
+  workshopHeading: {fileID: 12800000, guid: 039188f49fa45104ab97e91c106f72ae, type: 3}
   ItemIcons:
   - {fileID: 21300000, guid: e9880e118f148e7409e39c6c1516324a, type: 3}
-  - {fileID: 21300000, guid: e41cc03555564704498529eebd8c0a63, type: 3}
-  - {fileID: 21300000, guid: aabf0a9ddcabfb0418adf301bfa40d74, type: 3}
-  - {fileID: 21300000, guid: a3c19d9cf9b660b4dad228ee797493c8, type: 3}
+  - {fileID: 21300000, guid: e94d3c5b9aaf83533bb6061a03be4ad9, type: 3}
+  - {fileID: 21300000, guid: 4848f1e7f091fbce4720d3162086d67a, type: 3}
+  - {fileID: 21300000, guid: e6bac24b02f8eee551bf2815f6c77a55, type: 3}
   - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
@@ -72,7 +73,7 @@ MonoBehaviour:
   - {fileID: 21300000, guid: d3967f82c3586f2438ef6edfa16ab8b0, type: 3}
   - {fileID: 21300000, guid: 791cb6f9c4ba89e4a825da4afad0e723, type: 3}
   - {fileID: 21300000, guid: cab89f7ffac2bf74a91b0a60f35511bc, type: 3}
-  - {fileID: -7040960777665541239, guid: f7493459378b1874c92d49e6c34389e3, type: 3}
+  - {fileID: 21300000, guid: 1883cd02d1fa5ebeac2979b63d87de3b, type: 3}
   - {fileID: 21300000, guid: 4bb72c864c594f79a166e62ccf2bc85f, type: 3}
   ShotClip: {fileID: 8300000, guid: 907d3442b4fc4244ea4e9c020e3966d6, type: 3}
   SawClip: {fileID: 8300000, guid: a93ea7b78df801c4aa5a9aa966352e9a, type: 3}

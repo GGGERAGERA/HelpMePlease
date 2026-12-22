@@ -58,7 +58,7 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.11, g: 0.2, b: 0.22, a: 1}
+  m_Color: {r: 0.274510, g: 0.321569, b: 0.341176, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -178,11 +178,11 @@ MonoBehaviour:
     m_SelectOnRight: {fileID: 0}
   m_Transition: 1
   m_Colors:
-    m_NormalColor: {r: 0.22, g: 0.38, b: 0.4, a: 1}
-    m_HighlightedColor: {r: 0.37, g: 0.81, b: 0.85, a: 1}
-    m_PressedColor: {r: 0.22, g: 0.61, b: 0.66, a: 1}
-    m_SelectedColor: {r: 0.37, g: 0.81, b: 0.85, a: 1}
-    m_DisabledColor: {r: 0.11, g: 0.18, b: 0.2, a: 1}
+    m_NormalColor: {r: 0.094118, g: 0.141176, b: 0.164706, a: 1}
+    m_HighlightedColor: {r: 1.000000, g: 0.768627, b: 0.309804, a: 1}
+    m_PressedColor: {r: 0.929412, g: 0.635294, b: 0.258824, a: 1}
+    m_SelectedColor: {r: 1.000000, g: 0.768627, b: 0.309804, a: 1}
+    m_DisabledColor: {r: 0.141176, g: 0.160784, b: 0.188235, a: 1}
     m_ColorMultiplier: 1
     m_FadeDuration: 0.06
   m_SpriteState:
@@ -197,18 +197,18 @@ MonoBehaviour:
     m_SelectedTrigger: Selected
     m_DisabledTrigger: Disabled
   m_Interactable: 1
-  m_TargetGraphic: {fileID: 4240004828808838727}
+  m_TargetGraphic: {fileID: 7334764130527852957}
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
   face: {fileID: 1062709539360429982}
   label: {fileID: 6576331593072831507}
   labelColors:
-    m_NormalColor: {r: 0.55, g: 0.72, b: 0.74, a: 1}
-    m_HighlightedColor: {r: 0.78, g: 0.91, b: 0.92, a: 1}
-    m_PressedColor: {r: 0.37, g: 0.81, b: 0.85, a: 1}
-    m_SelectedColor: {r: 0.78, g: 0.91, b: 0.92, a: 1}
-    m_DisabledColor: {r: 0.22, g: 0.3, b: 0.32, a: 1}
+    m_NormalColor: {r: 0.901961, g: 0.890196, b: 0.839216, a: 1}
+    m_HighlightedColor: {r: 0.133333, g: 0.121569, b: 0.098039, a: 1}
+    m_PressedColor: {r: 0.133333, g: 0.121569, b: 0.098039, a: 1}
+    m_SelectedColor: {r: 0.133333, g: 0.121569, b: 0.098039, a: 1}
+    m_DisabledColor: {r: 0.486275, g: 0.537255, b: 0.529412, a: 1}
     m_ColorMultiplier: 1
     m_FadeDuration: 0.06
   pressedOffset: {x: 0, y: -3}
@@ -270,7 +270,7 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::RewardPixelPanelImage
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 0.337255, g: 0.400000, b: 0.423529, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -291,7 +291,7 @@ MonoBehaviour:
   edgeColor: {r: 0.08, g: 0.16, b: 0.18, a: 1}
   corner: 12
   stroke: 3
-  details: 1
+  details: 0
 --- !u!1 &2375314025322510815
 GameObject:
   m_ObjectHideFlags: 0
@@ -490,7 +490,7 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::RewardPixelPanelImage
   m_Material: {fileID: 0}
-  m_Color: {r: 0.045, g: 0.09, b: 0.105, a: 1}
+  m_Color: {r: 1.000000, g: 1.000000, b: 1.000000, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -508,7 +508,7 @@ MonoBehaviour:
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
   outlineOnly: 0
-  edgeColor: {r: 0.08, g: 0.16, b: 0.18, a: 1}
+  edgeColor: {r: 0.282353, g: 0.333333, b: 0.356863, a: 1}
   corner: 12
   stroke: 3
-  details: 1
+  details: 0

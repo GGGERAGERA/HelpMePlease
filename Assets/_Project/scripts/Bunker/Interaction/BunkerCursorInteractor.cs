@@ -25,11 +25,7 @@ public sealed class BunkerCursorInteractor : MonoBehaviour
             targetCamera = Camera.main;
     }
 
-    private void OnDisable()
-    {
-        current?.Hoverable?.SetHovered(false);
-        current = null;
-    }
+    private void OnDisable() => SetHover(null);
 
     private void Update()
     {
@@ -41,25 +37,17 @@ public sealed class BunkerCursorInteractor : MonoBehaviour
             TryInteractAt(mouseWorld);
     }
 
-    public void UpdateHoverAt(Vector2 worldPosition)
+    public void UpdateHoverAt(Vector2 worldPosition) =>
+        SetHover(IsInputBlocked ? null : RaycastInteractable(worldPosition));
+
+    private void SetHover(BunkerInteractableCollider next)
     {
-        if (IsInputBlocked)
-        {
-            current?.Hoverable?.SetHovered(false);
-            current = null;
-            return;
-        }
-
-        BunkerInteractableCollider next = RaycastInteractable(worldPosition);
-
-        if (next == current)
-            return;
-
-        current?.Hoverable?.SetHovered(false);
-
+        if (ReferenceEquals(current, next)) return;
+        // The station may be destroyed before the cursor during scene unload.
+        // An interface reference alone does not observe Unity's destroyed-object check.
+        if (current && current.Hoverable is Object previous && previous) current.Hoverable.SetHovered(false);
         current = next;
-
-        current?.Hoverable?.SetHovered(true);
+        if (current && current.Hoverable is Object target && target) current.Hoverable.SetHovered(true);
     }
 
     public bool TryInteractAt(Vector2 worldPosition)

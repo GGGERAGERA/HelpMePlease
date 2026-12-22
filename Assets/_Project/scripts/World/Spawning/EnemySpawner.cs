@@ -629,6 +629,16 @@ public partial class EnemySpawner : MonoBehaviour
     [SerializeField] private GameObject debugBasicPrefab;
     [SerializeField] private GameObject debugElitePrefab;
     [SerializeField] private GameObject debugShooterPrefab;
+
+    [System.Serializable]
+    private struct VisualVariant
+    {
+        public GameObject source;
+        public GameObject variant;
+    }
+
+    [Header("Scene visual variants")]
+    [SerializeField] private VisualVariant[] visualVariants = System.Array.Empty<VisualVariant>();
 #endif
     [Header("Legacy Spawn Settings")]
     [Tooltip("Used when the selected level has no EnemySpawnProfile.")]
@@ -650,6 +660,8 @@ public partial class EnemySpawner : MonoBehaviour
     [Header("Enemy Feedback Pools")]
     [SerializeField, Min(0)] private int feedbackPrewarmPerPrefab = 16;
     [SerializeField, Min(1)] private int feedbackPoolMaximum = 256;
+    [SerializeField] private ParticleSystem hitEffectOverride;
+    [SerializeField] private ParticleSystem deathEffectOverride;
 
     [Header("Legacy Difficulty Scaling")]
     [SerializeField] private float difficultyIncreaseInterval = 30f;
@@ -1676,8 +1688,19 @@ public partial class EnemySpawner : MonoBehaviour
         bool ordinaryShieldSpawn,
         bool allowOrdinaryExperiments = true)
     {
+        // Only the instantiated art changes. Spawn limits, weights and visual tuning
+        // still refer to the profile's original prefab.
+        var instancePrefab = selectedPrefab;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        foreach (var visual in visualVariants)
+        {
+            if (visual.source != selectedPrefab) continue;
+            instancePrefab = visual.variant;
+            break;
+        }
+#endif
         GameObject enemy = Instantiate(
-            selectedPrefab,
+            instancePrefab,
             spawnPosition,
             Quaternion.identity
         );
@@ -1777,10 +1800,24 @@ public partial class EnemySpawner : MonoBehaviour
     {
         var presentation = health.GetComponent<EnemyHealthPresentation>();
         if (presentation == null) return;
-        presentation.SetFeedbackPools(
-            GetEnemyFeedbackPool(presentation.DamagePopupPrefab),
-            GetEnemyFeedbackPool(presentation.BloodHitPrefab),
-            GetEnemyFeedbackPool(presentation.DeathFxPrefab));
+        PrepareFeedback(presentation, prewarmOnly: false);
+    }
+
+    // Warm up the same artwork that spawned instances will use. Preserve authored
+    // omissions and boss-specific effects when a scene overrides common enemy FX.
+    private void PrepareFeedback(EnemyHealthPresentation presentation, bool prewarmOnly)
+    {
+        var hit = presentation.BloodHitPrefab;
+        var death = presentation.DeathFxPrefab;
+        if ((hitEffectOverride || deathEffectOverride) && !presentation.IsBoss)
+        {
+            if (hit && hitEffectOverride) hit = hitEffectOverride.gameObject;
+            if (death && deathEffectOverride) death = deathEffectOverride.gameObject;
+        }
+        var popupPool = GetEnemyFeedbackPool(presentation.DamagePopupPrefab);
+        var hitPool = GetEnemyFeedbackPool(hit);
+        var deathPool = GetEnemyFeedbackPool(death);
+        if (!prewarmOnly) presentation.SetFeedbackPools(popupPool, hitPool, deathPool);
     }
 
     private SimplePrefabPool GetEnemyFeedbackPool(GameObject prefab)
@@ -1850,12 +1887,7 @@ public partial class EnemySpawner : MonoBehaviour
             GetEnemyProjectilePool(turret.ProjectilePrefab);
 
         EnemyHealthPresentation presentation = enemyPrefab.GetComponent<EnemyHealthPresentation>();
-        if (presentation != null)
-        {
-            GetEnemyFeedbackPool(presentation.DamagePopupPrefab);
-            GetEnemyFeedbackPool(presentation.BloodHitPrefab);
-            GetEnemyFeedbackPool(presentation.DeathFxPrefab);
-        }
+        if (presentation != null) PrepareFeedback(presentation, prewarmOnly: true);
     }
 
     private void OnDestroy()

@@ -127,10 +127,11 @@ public sealed class PauseBuildOverview : MonoBehaviour
             modulesText.text += $"\n{localization.Get("pause.weaponLimit")}: {state.Modules.Count}/{state.SegmentedWeaponLimit}";
         if (state?.UsesTelekineticRig == true)
         {
-            int size=state.Telekinetic.AvailableRadius*2+1;
-            ringsTitle.text=$"TELEKINETIC RIG / {size} × {size}";
-            ringsText.text=$"{state.Telekinetic.Items.Count} предметов в конструкции\n{state.Telekinetic.Reserve.Count} предметов в запасе\n"+
-                $"Q/E — поворот · ПКМ — центр\nАвтоповорот: {(state.TelekineticAutoRotate?"ВКЛ":"ВЫКЛ")}";
+            int size = state.Telekinetic.AvailableRadius * 2 + 1;
+            ringsTitle.text = $"{localization.Get("result.rig")} / {size} × {size}";
+            ringsText.text = string.Format(localization.Get("pause.rigSummary"),
+                state.Telekinetic.Items.Count, state.Telekinetic.Reserve.Count,
+                localization.Get(state.TelekineticAutoRotate ? "constructor.autoOn" : "constructor.autoOff"));
             modulesText.text=string.Join("\n",state.Telekinetic.Items.GroupBy(item=>item.Kind)
                 .Select(group=>$"{Subject42.Combat.Telekinetic.TelekineticBuild.Label(group.Key)} ×{group.Count()}"));
         }

@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f5b83510947549a7ad7c9277f36610c4, type: 3}
+  m_Name: WorkshopScatter
+  m_EditorClassIdentifier: Assembly-CSharp::PropScatterProfile
+  entries:
+  - prefab: {fileID: 6412142679356576911, guid: fca4ec509649a234c816b1a4a6ad6d8a, type: 3}
+    weight: 1
+    minCount: 12
+    maxCount: 12
+    varyScale: 0
+    scaleRange: {x: 0.92, y: 1.06}
+    varyRotation: 0
+    rotationRange: {x: -8, y: 8}
+  - prefab: {fileID: 5375926706067772352, guid: 8ca3f1a52ef137040a55310575896647, type: 3}
+    weight: 1
+    minCount: 8
+    maxCount: 8
+    varyScale: 0
+    scaleRange: {x: 0.92, y: 1.06}
+    varyRotation: 0
+    rotationRange: {x: -8, y: 8}
+  seed: 42073
+  opacity: 0.32
+  totalCount: 20
+  minDistance: 3.5
+  edgeClearance: 1
+  wallClearance: 0.6
+  playerClearance: 3
+  exitClearance: 3
+  interactableClearance: 2.5

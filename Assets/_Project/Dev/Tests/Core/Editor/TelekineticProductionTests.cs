@@ -17,6 +17,25 @@ using Object=UnityEngine.Object;
 public sealed class TelekineticWeaponTooltipTests
 {
     private const BindingFlags InstanceFields = BindingFlags.Instance | BindingFlags.NonPublic;
+    private LocalizationService previousLocalization, localization;
+
+    [SetUp]
+    public void SetUpLocalization()
+    {
+        previousLocalization = LocalizationService.Instance;
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/prefabs/Bootstrap/LocalizationService.prefab");
+        localization = Object.Instantiate(prefab).GetComponent<LocalizationService>();
+        // Use the authored table in Edit Mode without persisting a language preference.
+        typeof(LocalizationService).GetProperty("CurrentLanguage").SetValue(localization, GameLanguage.Russian);
+        typeof(LocalizationService).GetProperty("Instance").SetValue(null, localization);
+    }
+
+    [TearDown]
+    public void TearDownLocalization()
+    {
+        typeof(LocalizationService).GetProperty("Instance").SetValue(null, previousLocalization);
+        Object.DestroyImmediate(localization.gameObject);
+    }
 
     private static TelekineticRig CreateRig(GameObject owner)
     {
@@ -28,6 +47,20 @@ public sealed class TelekineticWeaponTooltipTests
         var rig = Object.Instantiate(prefab, owner.transform).GetComponent<TelekineticRig>();
         typeof(TelekineticRig).GetField("station", InstanceFields).SetValue(rig, station);
         return rig;
+    }
+
+    [TestCase(GameLanguage.Russian, "Дробовик", " за дробину", "В упор", "Отталкивание")]
+    [TestCase(GameLanguage.English, "Shotgun", " per pellet", "Point blank", "Knockback")]
+    public void FirstShotgunUsesSelectedLanguage(GameLanguage language, string name, string unit, string burst, string knockback)
+    {
+        typeof(LocalizationService).GetProperty("CurrentLanguage").SetValue(localization, language);
+        var rig = CreateRig(localization.gameObject);
+        var shotgun = rig.Build.Grant(TelekineticPart.Shotgun);
+        var label = typeof(TelekineticRig).GetMethod("ItemName", BindingFlags.Static | BindingFlags.NonPublic);
+        Assert.That(label.Invoke(null, new object[] { shotgun, false }), Is.EqualTo(name));
+        Assert.That(rig.Build.Install(shotgun, Vector2Int.right, 1), Is.True);
+        var tooltip = (string)typeof(TelekineticRig).GetMethod("CompactEffect", InstanceFields).Invoke(rig, new object[] { shotgun });
+        Assert.That(tooltip, Does.Contain(unit).And.Contain(burst).And.Contain(knockback));
     }
 
     [TestCase(TelekineticPart.Pistol)]

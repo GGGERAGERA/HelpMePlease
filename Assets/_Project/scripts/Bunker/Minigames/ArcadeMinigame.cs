@@ -11,6 +11,8 @@ public abstract class ArcadeMinigame : BunkerMinigame
     [SerializeField] private BunkerPanelManager panels;
     [SerializeField] private CameraFollow cameraFollow;
     [SerializeField] private TMP_FontAsset font;
+    [SerializeField] private Sprite actionSprite;
+    protected virtual bool HasCabinet => false;
     private GameObject screen, previousSelection;
     private float previousTimeScale;
     private bool cameraWasSuspended, cursorWasVisible;
@@ -207,6 +209,13 @@ public abstract class ArcadeMinigame : BunkerMinigame
         label.font = font != null ? font : TMP_Settings.defaultFontAsset;
         label.text = text;
         label.fontSize = fontSize;
+        if (HasCabinet)
+        {
+            label.enableAutoSizing = true;
+            label.fontSizeMin = fontSize * .55f;
+            label.fontSizeMax = fontSize;
+            label.lineSpacing = 18f;
+        }
         label.color = color;
         label.alignment = TextAlignmentOptions.Center;
         label.raycastTarget = false;
@@ -214,7 +223,17 @@ public abstract class ArcadeMinigame : BunkerMinigame
         return label;
     }
 
-    protected Button Button(Transform parent, string text, Vector2 position, Vector2 size, UnityEngine.Events.UnityAction action, bool playSound = true)
+    protected Button Bind(Button button, string text, UnityEngine.Events.UnityAction action,
+        bool playSound = false, bool primary = false)
+    {
+        if (primary) button.image.sprite = actionSprite;
+        button.GetComponentInChildren<TMP_Text>().text = text;
+        button.onClick.AddListener(() => { if (playSound) AudioService.Instance?.Play(AudioCueId.UIConfirm); action(); });
+        return button;
+    }
+
+    protected Button Button(Transform parent, string text, Vector2 position, Vector2 size, UnityEngine.Events.UnityAction action,
+        bool playSound = true)
     {
         var image = Box(parent, position, size, Panel);
         image.raycastTarget = true;
@@ -227,8 +246,7 @@ public abstract class ArcadeMinigame : BunkerMinigame
         colors.disabledColor = new Color(.35f, .4f, .4f, 1);
         button.colors = colors;
         button.navigation = new Navigation { mode = Navigation.Mode.None };
-        button.onClick.AddListener(() => { if (playSound) AudioService.Instance?.Play(AudioCueId.UIConfirm); action(); });
         Label(button.transform, text, Vector2.zero, size - new Vector2(12, 4), 18, Color.white);
-        return button;
+        return Bind(button, text, action, playSound);
     }
 }

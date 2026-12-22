@@ -62,12 +62,17 @@ public sealed class BunkerOrbitalSlotPanel : MonoBehaviour
         ResetEffects();
         ShowReels(result);
         if (hasSpun) ShowResult();
-        else
-        {
-            statusText.text = LocalizationService.Instance.Get("bunker.slot_ready");
-            rewardText.text = LocalizationService.Instance.Get("bunker.slot_rules");
-        }
+        else ShowRules();
         Refresh(0);
+    }
+
+    private void ShowRules()
+    {
+        statusText.text = LocalizationService.Instance.Get("bunker.slot_ready");
+        string rules = LocalizationService.Instance.Get("bunker.slot_rules");
+        // The tall readout can show one payout per line. Keep the two-line copy on the short panel.
+        rewardText.text = rewardText.rectTransform.rect.height >= 3 * rewardText.fontSizeMax
+            ? rules.Replace(" · ", "\n") : rules;
     }
 
     private void OnDisable()
@@ -87,11 +92,7 @@ public sealed class BunkerOrbitalSlotPanel : MonoBehaviour
             statusText.text = LocalizationService.Instance.Get("bunker.slot_spinning");
         else if (hasSpun)
             ShowResult();
-        else
-        {
-            statusText.text = LocalizationService.Instance.Get("bunker.slot_ready");
-            rewardText.text = LocalizationService.Instance.Get("bunker.slot_rules");
-        }
+        else ShowRules();
         if (!spinning) ShowReels(result);
         Refresh(0);
     }

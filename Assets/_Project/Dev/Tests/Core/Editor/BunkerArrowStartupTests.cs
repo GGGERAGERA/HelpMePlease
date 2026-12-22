@@ -23,6 +23,12 @@ public sealed class BunkerArrowStartupTests
         yield return ExercisePointerAndArrow();
     }
 
+    private static bool IsCharacterStation(BunkerStation station)
+    {
+        using var data = new SerializedObject(station);
+        return (BunkerStationType)data.FindProperty("stationType").intValue == BunkerStationType.CharacterSelection;
+    }
+
     private static IEnumerator ExercisePointerAndArrow()
     {
         yield return AwaitGameplayPresentation();
@@ -33,12 +39,48 @@ public sealed class BunkerArrowStartupTests
         Assert.That(camera.targetTexture, Is.Null, "Use the player's Game View camera.");
         yield return WaitForRunningTime(1f);
 
+        // MainMenu now has the character booth in the north room. Verify remote
+        // interaction at spawn before walking far enough to see the animated marker.
         var arrow = Object.FindObjectsByType<BunkerInteractionArrow>(FindObjectsSortMode.None)
-            .Single(a => a.Source is BunkerStation && a.Source.name == "p_bunkerUpgrade1");
+            .Single(a => a.Source is BunkerStation station && IsCharacterStation(station));
+        var cursor = Object.FindFirstObjectByType<BunkerCursorInteractor>();
+        cursor.enabled = false;
+        var panels = Object.FindFirstObjectByType<BunkerPanelManager>();
+        Directory.CreateDirectory(Output);
+        Assert.That(Vector2.Distance(PlayerRuntimeReference.PlayerTransform.position, arrow.Source.transform.position), Is.GreaterThan(10f));
+        var characterBody = arrow.Source.GetComponentsInChildren<BunkerInteractableCollider>()
+            .First(p => p.GetComponent<BunkerInteractionArrow>() == null && p.GetComponent<Collider2D>().enabled);
+        var characterPoint = (Vector2)characterBody.GetComponent<Collider2D>().bounds.center;
+        cursor.UpdateHoverAt(characterPoint);
+        Assert.That(arrow.Source.GetComponentsInChildren<SpriteRenderer>()
+            .Any(r => r.sharedMaterial.HasProperty("_EnableOutline") && r.sharedMaterial.GetFloat("_EnableOutline") > 0f)
+            || arrow.Source.GetComponentsInChildren<LineRenderer>().Any(r => r.enabled), Is.True,
+            "The character station from the reported scenario must highlight without approaching it.");
+        Assert.That(cursor.TryInteractAt(characterPoint), Is.True);
+        yield return null;
+        Assert.That(panels.IsAnyPanelOpen, Is.True);
+        string characterPath = Output + "/unrestricted-character-open.png";
+        if (File.Exists(characterPath)) File.Delete(characterPath);
+        ScreenCapture.CaptureScreenshot(Path.GetFullPath(characterPath));
+        yield return CoreTestSupport.Await(() => File.Exists(characterPath));
+        panels.CloseAll(false);
+        yield return null;
+
+        // Walk via the central aisle. Going straight north from the respawn pod
+        // leaves the camera behind the station room's south wall.
+        var actor = PlayerRuntimeReference.CachedPlayer.GetComponent<CharacterMovement2D>();
+        var aisle = new Vector2(0f, 1f);
+        actor.MovementIntent = () => Vector2.ClampMagnitude(aisle - (Vector2)actor.transform.position, 1f);
+        try
+        {
+            float until = Time.realtimeSinceStartup + 6f;
+            while (Time.realtimeSinceStartup < until && camera.WorldToViewportPoint(arrow.Visual.bounds.center).y >= .88f)
+                yield return null;
+        }
+        finally { actor.MovementIntent = null; }
+        yield return WaitForRunningTime(.35f);
         Assert.That(((IBunkerInteractable)arrow.Source).CanInteract, Is.True);
         Assert.That(Vector2.Distance(PlayerRuntimeReference.PlayerTransform.position, arrow.Source.transform.position), Is.GreaterThan(6f));
-        var cursor = Object.FindFirstObjectByType<BunkerCursorInteractor>();
-        cursor.enabled = false; // Drive the existing pointer path without OS mouse updates replacing the test position.
         cursor.UpdateHoverAt(arrow.ClickPosition);
         Assert.That(arrow.IsHovered, Is.True, "Hover must select the arrow independently of player position.");
         Assert.That(arrow.CanInteractNow, Is.True);
@@ -46,7 +88,6 @@ public sealed class BunkerArrowStartupTests
         var animation = arrow.GetComponent<Animator>();
         Assert.That(animation.runtimeAnimatorController, Is.SameAs(AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(
             "Assets/_Project/prefabs/Bunker/PF_InteractionArrow.controller")));
-        Directory.CreateDirectory(Output);
         var proof = new System.Text.StringBuilder();
         proof.AppendLine("project=" + Application.dataPath + " pid=" + System.Diagnostics.Process.GetCurrentProcess().Id
             + " scene=" + arrow.gameObject.scene.path + " camera=" + BunkerInteractionAuthoring.PathOf(camera.transform)
@@ -104,10 +145,9 @@ public sealed class BunkerArrowStartupTests
         if (File.Exists(hoverPath)) File.Delete(hoverPath);
         ScreenCapture.CaptureScreenshot(Path.GetFullPath(hoverPath));
         yield return CoreTestSupport.Await(() => File.Exists(hoverPath));
-        var panels = Object.FindFirstObjectByType<BunkerPanelManager>();
         Assert.That(cursor.TryInteractAt(bodyProxy.GetComponent<Collider2D>().bounds.center), Is.True);
         yield return null;
-        Assert.That(panels.IsAnyPanelOpen, Is.True, "Clicking the station body opens its existing window from the startup position.");
+        Assert.That(panels.IsAnyPanelOpen, Is.True, "Clicking the station body opens its existing window at a distance.");
         Assert.That(visual.enabled, Is.False, "Modal UI still hides world markers.");
         Assert.That(arrow.CanInteractNow, Is.False);
         panels.CloseAll(false);
@@ -131,26 +171,6 @@ public sealed class BunkerArrowStartupTests
         source.enabled = true;
         yield return null;
         Assert.That(visual.enabled, Is.True);
-        var characters = Object.FindObjectsByType<BunkerInteractionArrow>(FindObjectsSortMode.None)
-            .Single(a => a.Source.name == "p_bunkerPlayerShowcase 1");
-        Assert.That(Vector2.Distance(PlayerRuntimeReference.PlayerTransform.position, characters.Source.transform.position), Is.GreaterThan(10f));
-        var characterBody = characters.Source.GetComponentsInChildren<BunkerInteractableCollider>()
-            .First(p => p.GetComponent<BunkerInteractionArrow>() == null && p.GetComponent<Collider2D>().enabled);
-        var characterPoint = (Vector2)characterBody.GetComponent<Collider2D>().bounds.center;
-        cursor.UpdateHoverAt(characterPoint);
-        Assert.That(characters.Source.GetComponentsInChildren<SpriteRenderer>()
-            .Any(r => r.sharedMaterial.HasProperty("_EnableOutline") && r.sharedMaterial.GetFloat("_EnableOutline") > 0f)
-            || characters.Source.GetComponentsInChildren<LineRenderer>().Any(r => r.enabled), Is.True,
-            "The character station from the reported scenario must highlight without approaching it.");
-        Assert.That(cursor.TryInteractAt(characterPoint), Is.True);
-        yield return null;
-        Assert.That(panels.IsAnyPanelOpen, Is.True);
-        string characterPath = Output + "/unrestricted-character-open.png";
-        if (File.Exists(characterPath)) File.Delete(characterPath);
-        ScreenCapture.CaptureScreenshot(Path.GetFullPath(characterPath));
-        yield return CoreTestSupport.Await(() => File.Exists(characterPath));
-        panels.CloseAll(false);
-        yield return null;
         File.AppendAllText(Output + "/production-startup-proof.txt", "body and arrow hover/click independent of player position; modal hide/restore; source disable/enable: PASS\n");
     }
 

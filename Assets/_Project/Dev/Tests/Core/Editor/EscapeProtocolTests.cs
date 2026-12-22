@@ -3,19 +3,41 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System;
-using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 using Object = UnityEngine.Object;
 
 public sealed class EscapeProtocolTests
 {
     public const string Output = "Artifacts/GeneratedQA/EscapeProtocol";
+    internal const string BunkerPath = "Assets/_Project/Scenes/MainBuild/MainMenu.unity";
+
     [Test] public void ExistingSixRoomsAndDedicatedProtocolTerminalAreAvailable()
     {
-        var scene = EditorSceneManager.OpenPreviewScene("Assets/_Project/Scenes/MainBuild/MainMenu.unity");
+        // URP validates global lights across preview and open scenes. Keep the editor
+        // workspace intact, including untitled scenes and deliberately disabled lights.
+        var lights = Object.FindObjectsByType<Light2D>(FindObjectsSortMode.None)
+            .Where(light => light.isActiveAndEnabled && light.lightType == Light2D.LightType.Global).ToArray();
+        var scenes = lights.Select(light => light.gameObject.scene).Distinct().ToArray();
+        var dirty = scenes.Select(open => open.isDirty).ToArray();
+        try
+        {
+            foreach (var light in lights) light.enabled = false;
+            InspectBunker();
+        }
+        finally
+        {
+            foreach (var light in lights) light.enabled = true;
+        }
+        Assert.That(scenes.Select(open => open.isDirty), Is.EqualTo(dirty), "Preview changed an open scene.");
+    }
+
+    static void InspectBunker()
+    {
+        var scene = EditorSceneManager.OpenPreviewScene(BunkerPath);
         try
         {
             var all = scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<MonoBehaviour>(true)).Where(c => c != null).ToArray();
@@ -43,36 +65,29 @@ public sealed class EscapeProtocolTests
     private static void Set(Object obj, string field, object value) => obj.GetType().GetField(field, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(obj,value);
     private static void Exercise(Action<MetaProgressionManager,CurrencyManager,EscapeProtocolDefinition,Action<int>> test, int legacy = 0)
     {
-        var integerKeys = new[] { CurrencyManager.CoresKey, MetaProgressionManager.EscapeAccessKey };
-        var numbers = integerKeys.ToDictionary(k=>k,k=>(exists:PlayerPrefs.HasKey(k),value:PlayerPrefs.GetInt(k)));
-        bool hadProject = PlayerPrefs.HasKey(MetaProgressionManager.EscapeProtocolKey); string oldProject = PlayerPrefs.GetString(MetaProgressionManager.EscapeProtocolKey);
         var previous = CurrencyManager.Instance;
-        var root = new GameObject("Isolated Escape Protocol services"); root.SetActive(false);
-        var wallet = root.AddComponent<CurrencyManager>(); var meta = root.AddComponent<MetaProgressionManager>();
-        var definition = AssetDatabase.LoadAssetAtPath<EscapeProtocolDefinition>("Assets/_Project/Data/Meta/EscapeProtocol.asset");
-        var map = Object.Instantiate(AssetDatabase.LoadAssetAtPath<SurfaceMapDefinition>("Assets/_Project/Data/SurfaceMap/SurfaceMap_MVP.asset"));
-        string mapId = "qa_escape_"+Guid.NewGuid().ToString("N"); Set(map,"id",mapId);
-        var receipts = new List<string>();
-        void Seed(int amount)
-        {
-            string id="qa_escape_"+Guid.NewGuid().ToString("N");receipts.Add(id);
-            Assert.That(wallet.TryGrantCoresOnce(id,amount,()=>{}),Is.True);
-        }
+        GameObject root = null;
+        PlayerPrefs.BeginSandbox(true);
         try
         {
+            root = new GameObject("Isolated Escape Protocol services");
+            root.SetActive(false);
+            var wallet = root.AddComponent<CurrencyManager>();
+            var meta = root.AddComponent<MetaProgressionManager>();
+            var definition = AssetDatabase.LoadAssetAtPath<EscapeProtocolDefinition>(EscapeProtocolAuthoring.DefinitionPath);
+            var map = AssetDatabase.LoadAssetAtPath<SurfaceMapDefinition>("Assets/_Project/Data/SurfaceMap/SurfaceMap_MVP.asset");
+            void Seed(int amount) => Assert.That(wallet.TryGrantCoresOnce("qa_escape_" + Guid.NewGuid().ToString("N"), amount, () => { }), Is.True);
             Assert.That(definition,Is.Not.Null,"Production progression data is required.");Assert.That(definition.IsValid,Is.True);
-            CurrencyManager.Instance=wallet;PlayerPrefs.DeleteKey(CurrencyManager.CoresKey);PlayerPrefs.DeleteKey(MetaProgressionManager.EscapeProtocolKey);
+            CurrencyManager.Instance=wallet;
             PlayerPrefs.SetInt(MetaProgressionManager.EscapeAccessKey,legacy);
             Set(meta,"escapeProtocol",definition);meta.ReloadFromStorage();meta.ConfigureSurfaceMap(map);
             test(meta,wallet,definition,Seed);
         }
         finally
         {
-            foreach(var pair in numbers)if(pair.Value.exists)PlayerPrefs.SetInt(pair.Key,pair.Value.value);else PlayerPrefs.DeleteKey(pair.Key);
-            if(hadProject)PlayerPrefs.SetString(MetaProgressionManager.EscapeProtocolKey,oldProject);else PlayerPrefs.DeleteKey(MetaProgressionManager.EscapeProtocolKey);
-            foreach(string receipt in receipts)PlayerPrefs.DeleteKey(CurrencyManager.CoreRewardReceiptPrefix+receipt);
-            PlayerPrefs.DeleteKey(PlayerPrefsSurfaceMapStorage.KeyPrefix+mapId);PlayerPrefs.DeleteKey(PlayerPrefsSurfaceMapStorage.KeyPrefix+mapId+":content");PlayerPrefs.Save();
-            Object.DestroyImmediate(root);Object.DestroyImmediate(map);CurrencyManager.Instance=previous;
+            Object.DestroyImmediate(root);
+            CurrencyManager.Instance = previous;
+            PlayerPrefs.EndSandbox();
         }
     }
     private static void Fund(MetaProgressionManager meta,EscapeProtocolDefinition definition)

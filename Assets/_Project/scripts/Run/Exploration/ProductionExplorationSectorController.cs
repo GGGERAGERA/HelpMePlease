@@ -56,6 +56,8 @@ public sealed class ProductionExplorationSectorController : MonoBehaviour
     }
 
     [SerializeField] private PropScatterProfile propScatterProfile;
+    [Tooltip("Optional scene artwork for the existing territory mesh, including special sites.")]
+    [SerializeField] private Material territoryArtwork;
     private ProductionSectorProps propScatter;
     public int PropSeed => propScatter != null ? propScatter.Seed : 0;
     public int PropCount => propScatter != null ? propScatter.Count : 0;
@@ -161,6 +163,7 @@ public sealed class ProductionExplorationSectorController : MonoBehaviour
         var siteObject = new GameObject(siteName);
         siteObject.transform.SetParent(transform, false);
         var site = siteObject.AddComponent<ProductionAnomalySite>();
+        site.TerritoryArtwork = territoryArtwork;
         ownedSites.Add(site);
         return site;
     }

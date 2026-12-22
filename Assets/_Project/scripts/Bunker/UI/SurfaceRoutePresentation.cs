@@ -13,15 +13,22 @@ internal sealed class SurfaceRoutePresentation
     private readonly RectTransform root, graph, landmarks;
     private readonly SurfaceMapFog fog;
     private readonly SurfaceMapNavigation navigation;
-    private readonly TMP_Text fontSource, header, goldLabel, alternateLabel;
+    internal static readonly Color32 Signal = new(0xff, 0xc4, 0x4f, 255);
+    private static readonly Color32 Panel = new(0x15, 0x1e, 0x23, 255);
+    private readonly TMP_Text fontSource, mapTitle, header, goldLabel, alternateLabel;
     private readonly RunPressureMeter pressureMeter;
     private readonly RectTransform chrome;
     private readonly SurfaceRouteCard card;
     private readonly Button back, alternateButton;
     private readonly SurfaceRouteRoads roads;
     private readonly Sprite bunkerSprite;
+    private readonly SurfaceMapView.DispatchArtwork dispatch;
+    private readonly SurfaceMapPlate[] stops;
+    private static readonly Color32 Mint = new(0x54, 0xee, 0xd5, 255);
+    private static readonly Color32 Midnight = new(0x0d, 0x18, 0x2a, 255);
     private readonly SurfaceMapView.LocationIcon[] siteIcons;
-    private readonly Dictionary<RouteNode, (Graphic selection, int road)> pins = new();
+    private readonly Dictionary<RouteNode, (Graphic selection, int road, SurfaceMapPlate face,
+        SurfaceMapGlyph symbol, TMP_Text duration, TMP_Text difficulty)> pins = new();
     private readonly Dictionary<RouteNode, List<int>> branchRoads = new();
     private readonly List<Vector2> clearings = new();
     private readonly List<(Vector2 from, Vector2 to)> surveyedRoads = new();
@@ -38,7 +45,8 @@ internal sealed class SurfaceRoutePresentation
 
     internal SurfaceRoutePresentation(RectTransform root, RectTransform graph, RectTransform terrain,
         SurfaceMapNavigation navigation, SurfaceMapFog fog, TMP_Text fontSource, TMP_FontAsset cardFont,
-        Material cardTextMaterial, Sprite bunkerSprite, SurfaceMapView.LocationIcon[] siteIcons)
+        Material cardTextMaterial, Sprite bunkerSprite, SurfaceMapView.LocationIcon[] siteIcons,
+        Sprite contour, Sprite slip, Sprite bezel, SurfaceMapView.DispatchArtwork dispatch)
     {
         this.root = root;
         this.graph = graph;
@@ -47,6 +55,7 @@ internal sealed class SurfaceRoutePresentation
         this.fontSource = fontSource;
         this.bunkerSprite = bunkerSprite;
         this.siteIcons = siteIcons;
+        this.dispatch = dispatch;
         navigation.ScrollAlongRoute = true;
 
         float right = Position(RunRoute.TotalSectors + 1, 1).x + 1100f;
@@ -54,36 +63,60 @@ internal sealed class SurfaceRoutePresentation
         terrain.sizeDelta = new Vector2(right + 1000f, 2100f);
         var ground = terrain.GetComponent<Image>();
         ground.type = Image.Type.Tiled;
-        ground.color = new Color(.91f, .95f, .94f);
+        ground.sprite = contour;
+        ground.color = Color.white;
 
         landmarks = CreateRect("Route landmarks", graph, Vector2.zero, Vector2.one);
         var roadRoot = CreateRect("Roads", graph, Vector2.zero, new Vector2(right * 2f, 1040f));
         roadRoot.SetSiblingIndex(landmarks.GetSiblingIndex());
         roads = roadRoot.gameObject.AddComponent<SurfaceRouteRoads>();
         roads.raycastTarget = false;
+        roads.Metro = dispatch != null;
 
         chrome = CreateRect("Route controls", root, Vector2.zero, new Vector2(1600f, 900f));
-        var heading = Frame("Route stage HUD", chrome, new Vector2(0f, 392f), new Vector2(382f, 58f), Border, Surface);
-        header = Label("Route stage name", heading.rectTransform, Vector2.zero, new Vector2(344f, 42f), 28f, PrimaryText, true);
+        var heading = Plate("Route stage HUD", chrome, new Vector2(0f, 373f), new Vector2(1510f, 95f), Panel);
+        AddBezel(heading, bezel);
+        if (dispatch != null)
+        {
+            // These are the five combat columns, independent of which node is inspected.
+            stops = new SurfaceMapPlate[RunRoute.LevelCount];
+            var rail = Plate("Progress rail", heading.rectTransform, new Vector2(102f, 0f),
+                new Vector2(70f * (stops.Length - 1), 6f), Border);
+            for (int i = 0; i < stops.Length; i++)
+            {
+                var pos = new Vector2(70f * (i - (stops.Length - 1) * .5f), 0);
+                var stop = Plate("Stop", rail.rectTransform, pos, new Vector2(30f, 30f), Midnight);
+                stops[i] = Plate("Light", stop.rectTransform, Vector2.zero, Vector2.one * 20f, Border);
+            }
+        }
+        Plate("Subject plate", heading.rectTransform, new Vector2(-704f, 0f), new Vector2(100f, 95f), Signal);
+        Label("Subject", heading.rectTransform, new Vector2(-704f, 0f), new Vector2(98f, 59f), 37f, Panel, true).text = "42";
+        mapTitle = Label("Route title", heading.rectTransform, new Vector2(-358f, 0f), new Vector2(540f, 58f), 36f, PrimaryText);
+        header = Label("Route stage name", heading.rectTransform, new Vector2(488f, 0f), new Vector2(344f, 42f), 26f, Signal, true);
         header.textWrappingMode = TextWrappingModes.NoWrap;
         header.enableAutoSizing = true;
         header.fontSizeMin = 20f;
         header.fontSizeMax = 30f;
-        var wallet = Frame("Route gold HUD", chrome, new Vector2(598f, 396f), new Vector2(196f, 42f), Border, Surface);
-        CreateRect("Coin", wallet.rectTransform, new Vector2(-73f, 0f), new Vector2(21f, 21f))
+        var wallet = Plate("Route gold HUD", chrome, new Vector2(-630f, -381f), new Vector2(248f, 58f), Panel);
+        AddBezel(wallet, bezel);
+        CreateRect("Coin", wallet.rectTransform, new Vector2(-99f, 0f), new Vector2(23f, 23f))
             .gameObject.AddComponent<SurfaceMapGlyph>().Show(SurfaceMapMeaning.Reward);
-        goldLabel = Label("Route gold", wallet.rectTransform, new Vector2(17f, 0f), new Vector2(140f, 30f), 16f, SecondaryText);
+        goldLabel = Label("Route gold", wallet.rectTransform, new Vector2(17f, 0f), new Vector2(190f, 36f), 18f, Signal);
         goldLabel.textWrappingMode = TextWrappingModes.NoWrap;
         goldLabel.enableAutoSizing = true;
         goldLabel.fontSizeMin = 12f;
-        goldLabel.fontSizeMax = 16f;
-        var pressure = Frame("Route pressure HUD", chrome, new Vector2(395f, 396f), new Vector2(198f, 42f), Border, Surface);
-        pressureMeter = RunPressureMeter.Create(pressure.rectTransform, fontSource.font,
-            new Vector2(176f, 30f), "Route pressure");
-        back = Control("Route close", chrome, new Vector2(742f, 396f), new Vector2(46f, 42f), "×", out _);
-        alternateButton = Control("Route variant", chrome, new Vector2(540f, 338f), new Vector2(312f, 42f), "", out alternateLabel);
+        goldLabel.fontSizeMax = 18f;
+        var pressure = Plate("Route pressure HUD", chrome, new Vector2(-343f, -381f), new Vector2(298f, 58f), Panel);
+        AddBezel(pressure, bezel);
+        pressureMeter = RunPressureMeter.Create(pressure.rectTransform, cardFont,
+            new Vector2(260f, 40f), "Route pressure");
+        back = Control("Route close", chrome, new Vector2(701f, 373f), new Vector2(66f, 58f), "X", out _);
+        alternateButton = Control("Route variant", chrome, new Vector2(498f, -381f), new Vector2(512f, 58f), "", out alternateLabel);
+        alternateLabel.enableAutoSizing = true;
+        alternateLabel.fontSizeMin = 14f;
+        alternateLabel.fontSizeMax = 20f;
 
-        card = new SurfaceRouteCard(chrome, cardFont != null ? cardFont : fontSource.font, cardTextMaterial);
+        card = new SurfaceRouteCard(chrome, cardFont, cardTextMaterial, fontSource.font, slip, dispatch?.depart);
         card.Launch.onClick.AddListener(() =>
         {
             if (selected != null && confirm?.Invoke(selected) == true)
@@ -99,6 +132,13 @@ internal sealed class SurfaceRoutePresentation
         this.confirm = confirm;
         this.alternateKey = alternateKey;
         displayedLevel = available[0].SectorNumber;
+        if (stops != null)
+            for (int i = 0; i < stops.Length; i++)
+            {
+                bool here = i + 1 == displayedLevel;
+                stops[i].color = here ? Signal : i < displayedLevel ? Mint : Border;
+                stops[i].rectTransform.sizeDelta = Vector2.one * (here ? 30f : 20f);
+            }
         selected = inspected = null;
         card.Show(null, false);
         Bind(back, close);
@@ -171,21 +211,22 @@ internal sealed class SurfaceRoutePresentation
             bossRevealed ? PrimaryText : SecondaryText, true);
 
         Vector2 current = last == null ? bunker : Position(last);
-        Vector2 markerOffset = path.Count == 0 ? new Vector2(-90f, -37f) : new Vector2(-3f, -72f);
+        Vector2 markerOffset = path.Count == 0 ? new Vector2(-67f, -4f) : new Vector2(-3f, -82f);
         characterMarker = Artwork("Route character", current + markerOffset, character?.GameplayIcon,
-            66f, Color.white).GetComponent<Image>();
+            102f, Color.white).GetComponent<Image>();
 
         Canvas.ForceUpdateCanvases();
         var size = root.rect.size;
         chrome.localScale = Vector3.one * Mathf.Min(size.x / 1600f, size.y / 900f);
-        float zoom = Mathf.Clamp(size.x / 2080f, SurfaceMapNavigation.MinZoom, .90f);
-        float focus = Position(available[0]).x + LocationSpacing * .5f;
-        navigation.SetBounds(Rect.MinMaxRect(-570f, -510f, boss.x + 470f, 510f),
+        float zoom = Mathf.Clamp(Mathf.Min(size.x / 1800f, size.y / 1000f), SurfaceMapNavigation.MinZoom, 1.15f);
+        float focus = Position(available[0]).x + LocationSpacing;
+        navigation.SetBounds(Rect.MinMaxRect(-570f, -510f, boss.x + 830f, 510f),
             new Vector2(focus, 0f));
         graph.localScale = Vector3.one * zoom;
         graph.anchoredPosition = new Vector2(-focus, -10f) * zoom;
         navigation.Pan(Vector2.zero);
         fog.Reveal(clearings, surveyedRoads, outlooks);
+        if (dispatch != null) fog.canvasRenderer.SetAlpha(.58f);
         roads.SetVerticesDirty();
         RefreshText();
 
@@ -242,22 +283,43 @@ internal sealed class SurfaceRoutePresentation
     private void AddPin(RouteNode node, Intel intel, bool cleared, bool canSelect, int road)
     {
         var pos = Position(node);
-        Color accent = cleared ? Green : canSelect ? Cyan : Border;
-        var site = Artwork("Site", pos, FindArt(SurfaceLocationFamily.Ruins), 149f,
+        Color accent = cleared ? Green : canSelect ? SecondaryText : Border;
+        bool metro = dispatch != null;
+        if (metro) accent = canSelect || cleared ? Mint : new Color32(68, 109, 136, 255);
+        var site = Artwork("Site", pos, metro ? null : FindArt(SurfaceLocationFamily.Ruins), 149f,
             canSelect ? Color.white : intel == Intel.Hidden ? Border : SecondaryText);
         SurfaceMapPlate selection = null;
         if (canSelect)
         {
-            selection = Frame("Route selection outline", site, Vector2.zero, new Vector2(88f, 82f), Amber, Background, 5f);
+            selection = Frame("Route selection outline", site, Vector2.zero,
+                metro ? new Vector2(266f, 164f) : new Vector2(235f, 144f), Signal, Background, 4f);
             selection.gameObject.SetActive(false);
         }
-        Vector2 size = canSelect ? new Vector2(68f, 62f) : new Vector2(57f, 53f);
-        var badge = Frame($"Route location {node.SectorNumber}-{node.Row + 1}", site,
-            Vector2.zero, size, accent, Background, 4f);
-        var symbol = CreateRect("Route status", badge.rectTransform, Vector2.zero, Vector2.one * 38f)
+        Vector2 size = canSelect ? new Vector2(216f, 125f) : new Vector2(68f, 64f);
+        bool illustrate = metro && intel != Intel.Hidden && !cleared;
+        if (illustrate) size = canSelect ? new Vector2(246f, 144f) : new Vector2(96f, 84f);
+        var badge = Plate($"Route location {node.SectorNumber}-{node.Row + 1}", site, Vector2.zero, size, accent);
+        var face = Plate("Inset", badge.rectTransform, Vector2.zero, size - Vector2.one * 8f, Background);
+        face.Cut = 4;
+        if (illustrate)
+        {
+            face.color = Midnight;
+            var art = CreateRect("Station", badge.rectTransform, canSelect ? new Vector2(-68f, 17f) : Vector2.zero,
+                canSelect ? new Vector2(100f, 81f) : new Vector2(82f, 66f)).gameObject.AddComponent<Image>();
+            art.sprite = dispatch.Site(node.Difficulty);
+            art.raycastTarget = false;
+            if (!canSelect) art.color = SecondaryText;
+        }
+        var symbol = CreateRect("Route status", badge.rectTransform, canSelect ? new Vector2(-74f, 20f) : Vector2.zero,
+            Vector2.one * (canSelect ? 27f : 38f))
             .gameObject.AddComponent<SurfaceMapGlyph>();
         symbol.Show(cleared ? SurfaceMapMeaning.Cleared :
             intel == Intel.Hidden ? SurfaceMapMeaning.Expedition : SurfaceMapMeaning.Combat);
+        if (illustrate)
+        {
+            symbol.rectTransform.anchoredPosition = canSelect ? new Vector2(-94f, -39f) : new Vector2(30f, -24f);
+            symbol.rectTransform.sizeDelta = Vector2.one * (canSelect ? 20f : 16f);
+        }
         if (!cleared && !canSelect) symbol.color = SecondaryText;
         if (intel == Intel.Hidden) return;
         badge.raycastTarget = true;
@@ -271,22 +333,32 @@ internal sealed class SurfaceRoutePresentation
             };
             return;
         }
-        pins.Add(node, (selection, road));
+        var duration = Label("Travel time", badge.rectTransform, new Vector2(20f, 20f), new Vector2(145f, 56f),
+            31f, PrimaryText, true);
+        var difficulty = Label("Risk", badge.rectTransform, new Vector2(0f, -27f), new Vector2(195f, 37f),
+            20f, PrimaryText, true);
+        if (metro)
+        {
+            duration.rectTransform.anchoredPosition = new Vector2(49f, 15f);
+            difficulty.rectTransform.anchoredPosition = new Vector2(12f, -38f);
+            Plate("Divider", badge.rectTransform, new Vector2(0f, -16f), new Vector2(205f, 2f), Border);
+        }
+        pins.Add(node, (selection, road, face, symbol, duration, difficulty));
         var button = badge.gameObject.AddComponent<Button>();
         button.targetGraphic = badge;
-        button.transition = Selectable.Transition.None;
+        var colors = button.colors;
+        colors.highlightedColor = new Color(1.25f, 1.25f, 1.25f);
+        colors.fadeDuration = .08f;
+        button.colors = colors;
         button.navigation = new Navigation { mode = Navigation.Mode.None };
         button.onClick.AddListener(() => Select(node));
     }
 
     private void Select(RouteNode node)
     {
-        if (selected != null)
-            pins[selected].selection.gameObject.SetActive(false);
         selected = node;
         inspected = null;
         var pin = pins[node];
-        pin.selection.gameObject.SetActive(true);
         branchRoads.TryGetValue(node, out var branches);
         roads.Select(pin.road, branches);
         RefreshText();
@@ -295,11 +367,31 @@ internal sealed class SurfaceRoutePresentation
     internal void RefreshText()
     {
         if (displayedLevel == 0) return;
+        mapTitle.text = L("route.surface");
         header.text = F("route.stage.name", displayedLevel, RunRoute.LevelCount);
         RefreshRunStatus();
         bunkerLabel.text = L("map.home");
         if (bossLabel != null) bossLabel.text = L("route.node.boss");
         if (alternateKey != null) alternateLabel.text = L(alternateKey);
+        foreach (var (node, pin) in pins)
+        {
+            bool active = node == selected;
+            pin.selection.gameObject.SetActive(active);
+            if (dispatch != null)
+            {
+                pin.face.color = active ? new Color32(53, 42, 37, 255) : Midnight;
+                pin.face.transform.parent.GetComponent<SurfaceMapPlate>().color = active ? Signal : Mint;
+                pin.symbol.color = pin.difficulty.color = SurfaceRouteCard.SignalFor(node.Difficulty);
+                pin.duration.color = active ? Signal : PrimaryText;
+            }
+            else
+            {
+                pin.face.color = active ? Signal : Surface;
+                pin.symbol.color = pin.duration.color = pin.difficulty.color = active ? Panel : PrimaryText;
+            }
+            pin.duration.text = SurfaceRouteCard.Duration(node);
+            pin.difficulty.text = SurfaceRouteCard.Difficulty(node).ToUpperInvariant();
+        }
 
         card.Show(inspected ?? selected, inspected == null);
     }
@@ -314,8 +406,8 @@ internal sealed class SurfaceRoutePresentation
     private static Vector2 Position(int level, int row, int rows = 3)
     {
         float x = level * LocationSpacing;
-        float terrainOffset = level == 0 ? 0f : Mathf.Round(Mathf.Sin(level * 1.25f) * 15f) * 4f;
-        float spacing = Mathf.Min(151f, 478f / Mathf.Max(1, rows - 1));
+        float terrainOffset = level == 0 ? 0f : Mathf.Round(Mathf.Sin(level * 1.25f) * 4f) * 4f;
+        float spacing = Mathf.Min(219f, 478f / Mathf.Max(1, rows - 1));
         return new Vector2(x, ((rows - 1) * .5f - row) * spacing + terrainOffset);
     }
 
@@ -352,6 +444,16 @@ internal sealed class SurfaceRoutePresentation
         plate.color = color;
         plate.raycastTarget = false;
         return plate;
+    }
+
+    private static void AddBezel(SurfaceMapPlate plate, Sprite bezel)
+    {
+        if (bezel == null) return;
+        var image = CreateRect("Bezel", plate.rectTransform, Vector2.zero, plate.rectTransform.sizeDelta + Vector2.one * 16f)
+            .gameObject.AddComponent<Image>();
+        image.sprite = bezel;
+        image.type = Image.Type.Sliced;
+        image.raycastTarget = false;
     }
 
     private static SurfaceMapPlate Frame(string name, RectTransform parent, Vector2 pos, Vector2 size,

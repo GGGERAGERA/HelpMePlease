@@ -16,12 +16,10 @@ public sealed class RunRouteProgressView : MonoBehaviour
     private AnomalyPowerType? displayedPower;
     private int displayedRank, displayedEvents = -1;
     private bool atMaximum;
-    private Vector2 objectivePosition;
     private TextAlignmentOptions objectiveAlignment;
     private void Awake()
     {
         if (objectiveText == null) return;
-        objectivePosition = objectiveText.rectTransform.anchoredPosition;
         objectiveAlignment = objectiveText.alignment;
     }
     private void OnEnable() => LocalizationService.EnsureExists().LanguageChanged += RefreshLanguage;
@@ -66,10 +64,8 @@ public sealed class RunRouteProgressView : MonoBehaviour
         }
         if (objectiveText != null)
         {
-            objectiveText.text = tutorial ? "Обучение" : displayedObjectiveKey == null
+            objectiveText.text = tutorial ? LocalizationService.Instance.Get("run.tutorialSectorLabel") : displayedObjectiveKey == null
                 ? string.Empty : LocalizationService.Instance.Get(displayedObjectiveKey);
-            objectiveText.rectTransform.anchoredPosition = tutorial
-                ? new Vector2(0f, objectivePosition.y) : objectivePosition;
             objectiveText.alignment = tutorial ? TextAlignmentOptions.Center : objectiveAlignment;
         }
         if (specialIcon != null) specialIcon.SetActive(displayedEvents >= 0);

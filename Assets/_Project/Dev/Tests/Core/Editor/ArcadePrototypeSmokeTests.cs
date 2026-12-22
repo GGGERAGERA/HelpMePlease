@@ -162,7 +162,10 @@ public sealed class ArcadePrototypeSmokeTests
         Assert.That(modal.GetComponent<RectTransform>().rect.width, Is.GreaterThanOrEqualTo(1180));
         Assert.That(modal.GetComponent<RectTransform>().rect.height, Is.GreaterThanOrEqualTo(760));
         Assert.That(Time.timeScale, Is.Zero); Assert.That(camera.IsPresentationSuspended, Is.True);
-        Assert.That(modal.GetComponentsInChildren<TMPro.TMP_Text>().Any(t => t.text.Contains("SUBJECT") || t.text.Contains("ПИНБОЛ") || t.text.Contains("КОМБО") || t.text.Contains("ЦЕЛЬ")), Is.False);
+        var captions = modal.GetComponentsInChildren<TMPro.TMP_Text>().Select(t => t.text).ToArray();
+        var heading = LocalizationService.Instance.CurrentLanguage == GameLanguage.Russian ? "ПИНБОЛ" : "PINBALL";
+        Assert.That(captions.Count(text => text == heading), Is.EqualTo(1));
+        Assert.That(captions.Any(text => text.Contains("SUBJECT") || text.Contains("КОМБО") || text.Contains("ЦЕЛЬ")), Is.False);
         var field = modal.transform.Find("Play area/Pinball field").GetComponent<RectTransform>();
         Assert.That(field.rect.height * field.localScale.y, Is.GreaterThanOrEqualTo(640));
         Assert.That(field.rect.height, Is.GreaterThan(field.rect.width), "The table should use a taller pinball layout without stretching sprites.");

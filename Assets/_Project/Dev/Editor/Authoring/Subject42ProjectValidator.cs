@@ -211,7 +211,7 @@ public static class Subject42ProjectValidator
                 var death = RequireSingle<DeathResultPresentation>(scene, report);
                 UiRefs(death, report, "window", "backdrop", "windowImage", "rootCanvasRect", "modalCanvas",
                     "modalRaycaster", "sector", "time", "kills", "level", "gold", "rings", "modules",
-                    "core", "comment", "restartButton", "bunkerButton");
+                    "core", "stationLabel", "ringsLabel", "coreLabel", "coreRewards", "comment", "restartButton", "bunkerButton");
                 if (death != null)
                 {
                     var data = new SerializedObject(death);

@@ -1,5 +1,6 @@
 using System;
 using Subject42.Combat.OrbitalStation;
+using Subject42.Combat.Telekinetic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -234,9 +235,18 @@ public class UpgradeCardView : MonoBehaviour
 
         if (rewardDetailLabel != null)
         {
-            bool visible = type != RigRewardCardType.None && !string.IsNullOrEmpty(reward.CardDetail);
-            rewardDetailLabel.gameObject.SetActive(visible);
-            if (visible) SetText(rewardDetailLabel, reward.CardDetail);
+            string detail = type == RigRewardCardType.None ? null : reward.CardDetail;
+            if (type is RigRewardCardType.Weapon or RigRewardCardType.Module &&
+                string.IsNullOrEmpty(detail) && OrbitalRewardProvider.GetRigPart(reward.RewardKind) is { } part)
+            {
+                var cells = TelekineticItem.Shape(part);
+                var extent = Vector2Int.zero;
+                foreach (var cell in cells) extent = Vector2Int.Max(extent, cell);
+                detail = $"{extent.x + 1} × {extent.y + 1}";
+                if (cells.Count < (extent.x + 1) * (extent.y + 1)) detail = "L  " + detail;
+            }
+            rewardDetailLabel.gameObject.SetActive(!string.IsNullOrEmpty(detail));
+            SetText(rewardDetailLabel, detail);
         }
     }
 

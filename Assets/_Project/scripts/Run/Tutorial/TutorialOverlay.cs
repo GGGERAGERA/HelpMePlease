@@ -11,7 +11,7 @@ public sealed class TutorialOverlay : MaskableGraphic
     private Vector2 arrowTip, arrowDirection;
     private float scale = 1f, dimAlpha, arrowLength;
     private bool visible;
-    private static readonly Color Highlight = new(.4f, 1f, .86f, 1f);
+    private static readonly Color Highlight = new Color32(255, 196, 79, 255);
     public void SetState(bool visible, List<Rect> focusHoles, Vector2 tip, Vector2 direction, float scale, float dimAlpha, float arrowLength)
     {
         this.visible = visible; holes.Clear(); holes.AddRange(focusHoles);
@@ -45,6 +45,7 @@ public sealed class TutorialOverlay : MaskableGraphic
             Rectangle(mesh, new Rect(hole.xMax - border, hole.yMin, border, hole.height), Highlight);
         }
         Rectangle(mesh, new Rect(16f * scale, 18f * scale, Screen.width - 32f * scale, 98f * scale), new Color(0.02f, 0.04f, 0.05f, 0.94f));
+        Rectangle(mesh, new Rect(16f * scale, 18f * scale, 6f * scale, 98f * scale), Highlight);
         if (arrowDirection.sqrMagnitude > 0f)
         {
             float length = arrowLength;

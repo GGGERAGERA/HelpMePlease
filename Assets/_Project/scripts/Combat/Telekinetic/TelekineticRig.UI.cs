@@ -6,25 +6,34 @@ namespace Subject42.Combat.Telekinetic
 {
     public sealed partial class TelekineticRig
     {
-        private const float UiWidth = 1600, UiHeight = 900, CellSize = 62, FootprintInset = 7;
+        [SerializeField] private Font workshopHeading;
+        private const float UiWidth = 1600, UiHeight = 900, FullGridStep = 62, FootprintInset = 5;
+        // Keep the active grid near the full height of its bay at all three expansion stages.
+        private float CellSize => Build.AvailableRadius switch { 2 => 104, 3 => 76, _ => FullGridStep };
         private static readonly Vector2 BoardCenter = new(800, 441);
-        private static readonly Rect PreviewBounds = Inset(AreaRect(TelekineticBuild.Radius), -10);
+        private static readonly Rect PreviewBounds = Inset(AreaRect(TelekineticBuild.Radius, FullGridStep), -10);
         private static readonly Rect WeaponPanel = new(78, 120, 270, 612);
         private static readonly Rect ModulePanel = new(1202, 120, 320, 612);
         private static readonly Color Cyan = new(.35f, .88f, 1);
         private static readonly Color Good = new(.31f, 1, .71f);
         private static readonly Color Bad = new(1, .34f, .32f);
-        private static readonly Color AreaBorder = new(.26f, .68f, .77f);
-        private static readonly Color OpenTile = new(.052f, .094f, .127f);
-        private static readonly Color OpenGrid = new(.116f, .203f, .257f);
-        private static readonly Color FogTile = new(.037f, .068f, .094f);
-        private static readonly Color FogGrid = new(.084f, .149f, .190f);
+        private static readonly Color Amber = new Color32(255, 196, 79, 255);
+        private static readonly Color Paper = new Color32(244, 243, 231, 255);
+        private static readonly Color Ink = new Color32(34, 31, 25, 255);
+        private static readonly Color Steel = new Color32(89, 107, 111, 255);
+        private static readonly Color Brass = new Color32(72, 56, 34, 255);
+        private static readonly Color AreaBorder = new Color32(126, 158, 158, 255);
+        private static readonly Color OpenTile = new Color32(17, 28, 33, 255);
+        private static readonly Color OpenGrid = new Color32(53, 71, 79, 255);
+        private static readonly Color FogTile = new Color32(11, 21, 26, 255);
+        private static readonly Color FogGrid = new Color32(26, 41, 46, 255);
         private const float AreaRevealSeconds = .32f;
 
         private readonly Dictionary<Vector2Int, TelekineticItem> occupiedCells = new();
         private readonly HashSet<Vector2Int> frontier = new();
+        private readonly List<TelekineticItem> inspectedLinks = new(8);
         private readonly Dictionary<Vector2Int, float> revealedAt = new();
-        private GUIStyle smallStyle, nameStyle, actionStyle, tooltipStyle, levelStyle;
+        private GUIStyle smallStyle, nameStyle, actionStyle, tooltipStyle, levelStyle, stampStyle, buttonStyle, previewStyle;
         private Vector2 weaponScroll, moduleScroll, pickupPoint, heldPointer;
         private Vector2Int heldOffset;
         private int heldTurns, heldAim;
@@ -49,14 +58,19 @@ namespace Subject42.Combat.Telekinetic
             TelekineticPart.Link=>new(1,.78f,.24f),_=>new(.4f,.9f,1)
         };
 
+        private static string Text(string key) => LocalizationService.Instance.Get(key);
+
         private void EnsureStyles()
         {
             if (smallStyle != null) return;
-            smallStyle = new GUIStyle(GUI.skin.label) { fontSize = 16, alignment = TextAnchor.MiddleCenter };
-            smallStyle.normal.textColor = new Color(.61f, .7f, .76f);
-            nameStyle = new GUIStyle(smallStyle) { fontSize = 19, alignment = TextAnchor.MiddleLeft };
-            nameStyle.normal.textColor = new Color(.89f, .94f, .98f);
+            smallStyle = new GUIStyle(GUI.skin.label) { fontSize = 18, alignment = TextAnchor.MiddleCenter };
+            smallStyle.normal.textColor = new Color(.74f, .81f, .82f);
+            nameStyle = new GUIStyle(smallStyle) { fontSize = 20, alignment = TextAnchor.MiddleLeft };
+            nameStyle.normal.textColor = Paper;
             actionStyle = new GUIStyle(nameStyle) { alignment = TextAnchor.MiddleCenter };
+            previewStyle = new GUIStyle(actionStyle) { wordWrap = true, fontSize = 18, padding = new RectOffset() };
+            buttonStyle = new GUIStyle(actionStyle) { fontStyle = FontStyle.Bold, fontSize = 18 };
+            stampStyle = new GUIStyle(actionStyle) { font = workshopHeading, padding = new RectOffset() };
             levelStyle = new GUIStyle(actionStyle) { fontSize = 14, fontStyle = FontStyle.Bold, padding = new RectOffset() };
             levelStyle.normal.textColor = Good;
             tooltipStyle = new GUIStyle(nameStyle) { wordWrap = true, fontSize = 16, alignment = TextAnchor.UpperLeft };
@@ -111,9 +125,23 @@ namespace Subject42.Combat.Telekinetic
             }
             bool showingPreview = held != null && moving && previewValid && e.type == EventType.Repaint;
             if (showingPreview) RefreshBoard(preview);
-            DrawBoard(showingPreview ? preview : Build);
-            DrawStock(WeaponPanel, true, ref weaponScroll);
-            DrawStock(ModulePanel, false, ref moduleScroll);
+            var layout = showingPreview ? preview : Build;
+            var focus = showingPreview ? preview.At(previewAnchor) : held ?? hovered ?? selected;
+            if (e.type == EventType.Repaint)
+            {
+                if (focus == null && !merging) focus = layout.Items.FirstOrDefault(item => item.IsWeapon);
+                if (!layout.IsInstalled(focus)) focus = null;
+                inspectedLinks.Clear();
+                if (focus != null)
+                    foreach (var item in layout.Items)
+                        if (TelekineticBuild.Adjacent(item, focus) && ActiveConnection(item, focus))
+                            inspectedLinks.Add(item);
+                DrawBoard(layout, focus);
+            }
+            var weapons = DrawStock(WeaponPanel, true, ref weaponScroll);
+            var modules = DrawStock(ModulePanel, false, ref moduleScroll);
+            if (e.type == EventType.Repaint && focus != null)
+                DrawInspection(layout, focus, focus.IsWeapon ? weapons : modules, focus.IsWeapon ? modules : weapons);
             DrawActions();
             if (TutorialController.Active?.Step == TutorialStep.OrbitalPlacement)
                 GUI.Label(new Rect(351, 111, 847, 42), LocalizationService.Instance.Get("tutorial.rigPlacement"), actionStyle);
@@ -149,17 +177,46 @@ namespace Subject42.Combat.Telekinetic
         private static int CellRing(Vector2Int cell) => Mathf.Max(Mathf.Abs(cell.x), Mathf.Abs(cell.y));
         private bool InsideUnlocked(Vector2Int cell) => CellRing(cell) <= Build.AvailableRadius;
 
-        private static Rect AreaRect(int radius)
+        private static Rect AreaRect(int radius, float step)
         {
-            float size = (radius * 2 + 1) * CellSize;
+            float size = (radius * 2 + 1) * step;
             return new Rect(BoardCenter - Vector2.one * (size * .5f), Vector2.one * size);
+        }
+
+        private static Rect ClipToBoard(Rect tile) => Rect.MinMaxRect(
+            Mathf.Max(PreviewBounds.xMin, tile.xMin), Mathf.Max(PreviewBounds.yMin, tile.yMin),
+            Mathf.Min(PreviewBounds.xMax, tile.xMax), Mathf.Min(PreviewBounds.yMax, tile.yMax));
+
+        private void Stamp(Rect rect, string text, int size, Color tint)
+        {
+            stampStyle.fontSize = size;
+            stampStyle.normal.textColor = tint;
+            GUI.Label(rect, text, stampStyle);
+        }
+
+        private static void Stripes(float x, float y, int count, Color tint)
+        {
+            for (int i = 0; i < count; i++, x += 17)
+                Link(new Vector2(x, y + 20), new Vector2(x + 13, y), tint, 9);
+        }
+
+        private static void Tag(Rect rect, Color tint)
+        {
+            Fill(new Rect(rect.x + 7, rect.y, rect.width - 14, rect.height), tint);
+            Fill(new Rect(rect.x, rect.y + 7, rect.width, rect.height - 14), tint);
         }
 
         private void DrawArea(float now)
         {
-            if (Event.current.type != EventType.Repaint) return;
-
             int active = Build.AvailableRadius;
+            var badge = new Rect(78, 35, 96, 60);
+            Tag(badge, Amber);
+            Stamp(badge, "42", 32, Ink);
+            Stripes(1066, 55, 6, Steel);
+            int side = active * 2 + 1;
+            Stamp(new Rect(1198, 41, 148, 50), $"{side}x{side}", 26, Amber);
+            Stripes(96, 832, 6, Steel);
+            Stripes(1412, 832, 6, Steel);
             if (active != drawnAreaRadius)
             {
                 previousAreaRadius = active > drawnAreaRadius ? drawnAreaRadius : active;
@@ -169,6 +226,13 @@ namespace Subject42.Combat.Telekinetic
 
             float reveal = Mathf.Clamp01((now - areaRevealedAt) / AreaRevealSeconds);
             int fog = Mathf.Min(active + 1, TelekineticBuild.Radius);
+            for (int i = -active; i <= active; i++)
+            {
+                float y = BoardCenter.y + i * CellSize;
+                float tick = i == 0 ? 23 : 12;
+                Fill(new Rect(371, y - 1, tick, 3), Steel);
+                Fill(new Rect(1179 - tick, y - 1, tick, 3), Steel);
+            }
             for (int y = -fog; y <= fog; y++)
             for (int x = -fog; x <= fog; x++)
             {
@@ -179,20 +243,22 @@ namespace Subject42.Combat.Telekinetic
                 {
                     float light = ring <= previousAreaRadius ? 1 : reveal;
                     Fill(rect, Color.Lerp(FogTile, OpenTile, light));
-                    Border(rect, Color.Lerp(FogGrid, OpenGrid, light), 1);
+                    Border(rect, Color.Lerp(FogGrid, OpenGrid, light), 2);
+                    Fill(new Rect(rect.center - Vector2.one * 2, Vector2.one * 4), OpenGrid);
                 }
                 else
                 {
+                    rect = ClipToBoard(rect);
                     Fill(rect, Color.Lerp(Color.clear, FogTile, reveal));
                     Border(rect, Color.Lerp(Color.clear, FogGrid, reveal), 1);
                 }
             }
 
             // Always mark the actual placement limit, even during the reveal.
-            Border(AreaRect(active), AreaBorder, 2);
+            Border(AreaRect(active, CellSize), AreaBorder, 2);
         }
 
-        private void DrawBoard(TelekineticBuild layout)
+        private void DrawBoard(TelekineticBuild layout, TelekineticItem focus)
         {
             float now = Time.unscaledTime;
             DrawArea(now);
@@ -200,19 +266,20 @@ namespace Subject42.Combat.Telekinetic
             {
                 float reveal = 1 - Mathf.Clamp01((now - revealedAt[p]) * 4f);
                 Rect rect = Inset(CellRect(p), 2);
-                Fill(rect, Color.Lerp(new Color(.045f, .078f, .106f), new Color(.09f, .31f, .35f), reveal));
-                Border(rect, Color.Lerp(new Color(.115f, .22f, .28f), Cyan, reveal), 1);
-                Fill(new Rect(rect.center - Vector2.one, Vector2.one * 2), new Color(.28f, .47f, .54f));
+                Fill(rect, Color.Lerp(new Color(.09f, .19f, .22f), new Color(.09f, .31f, .35f), reveal));
+                Border(rect, Color.Lerp(new Color(.17f, .36f, .39f), Cyan, reveal), 2);
+                Fill(new Rect(rect.center - new Vector2(8, 2), new Vector2(16, 4)), AreaBorder);
+                Fill(new Rect(rect.center - new Vector2(2, 8), new Vector2(4, 16)), AreaBorder);
             }
             // A cell can leave and re-enter the frontier after moving or stowing a part.
             foreach (var p in occupiedCells.Keys) revealedAt.Remove(p);
 
             Rect core = Inset(CellRect(Vector2Int.zero), FootprintInset);
-            Color coreColor = Color.Lerp(new Color(.11f, .54f, .67f), Cyan, .35f + .25f * Mathf.Sin(now * 3));
-            Fill(core, new Color(.057f, .195f, .235f));
-            Border(core, coreColor, 2);
-            Border(Inset(core, 12), coreColor, 1);
-            Fill(Inset(core, 22), coreColor);
+            Fill(core, new Color(.15f, .22f, .23f));
+            Border(core, Color.Lerp(AreaBorder, Paper, .7f + .3f * Mathf.Sin(now * 3)), 2);
+            if (Character != null && Character.GameplayIcon != null)
+                DrawSprite(core, Character.GameplayIcon, Color.white);
+            else Stamp(core, "42", 18, Paper); // Construction lab can run without a character.
 
             foreach (var item in layout.Items)
             {
@@ -220,28 +287,31 @@ namespace Subject42.Combat.Telekinetic
                 bool lifted = held == item && moving;
                 float flash = item == flashed ? 1 - Mathf.Clamp01((now - flashAt) * 3) : 0;
                 bool candidate = merging && TelekineticBuild.IsMergePair(selected, item);
-                Color outline = projected || candidate || item == selected ? Good : item == hovered ? Cyan : FrameTint(item.Kind);
-                Color fill = Color.Lerp(PlateTint(item.Kind), Good, flash * .52f);
+                bool inspecting = item == focus || inspectedLinks.Contains(item);
+                Color outline = projected || candidate ? Good : inspecting ? Amber : item == selected ? Cyan : FrameTint(item.Kind);
+                Color fill = Color.Lerp(inspecting ? Brass : PlateTint(item.Kind), Good, flash * .52f);
                 outline = Color.Lerp(outline, Good, flash);
                 if (merging && item == selected) outline = Cyan;
                 if (projected) fill = Color.Lerp(fill, Good, .22f);
                 if (now - rejectedAt < 2.4f && HasDisconnectedCell(item, Build) ||
                     held != null && !previewValid && preview != null && HasDisconnectedCell(item, preview)) outline = Bad;
                 if (lifted) { outline.a *= .32f; fill.a *= .45f; }
-                DrawFootprint(item, fill, outline, projected || candidate || item == selected ? 3 : item.IsWeapon ? 2 : 1);
+                DrawFootprint(item, fill, outline, projected || candidate || inspecting || item == selected ? 3 : 2);
 
                 if (lifted) continue;
                 Vector2 point = ToUi(item.Kind == TelekineticPart.RIC ? item.Position : item.Center);
-                DrawOrientedIcon(point, item.IsWeapon ? 46 : 33, item);
+                float size = CellSize * (item.Kind == TelekineticPart.Saw ? 2.12f : item.IsWeapon ? .9f : .8f);
+                DrawOrientedIcon(point, size, item);
                 if (item.IsModule)
                     foreach (var pair in pairs)
                     {
-                        if (pair.Boost?.Id == item.Id) DrawGlitchMark(point, true);
-                        if (pair.Block?.Id == item.Id) DrawGlitchMark(point, false);
+                        var mark = point + new Vector2(1, -1) * ((CellSize - FullGridStep) * .5f);
+                        if (pair.Boost?.Id == item.Id) DrawGlitchMark(mark, true);
+                        if (pair.Block?.Id == item.Id) DrawGlitchMark(mark, false);
                     }
                 if (item.IsModule && (Suppressed || !HasRecipient(item)))
                 {
-                    Vector2 corner = CellRect(item.Position).min + new Vector2(48, 48);
+                    Vector2 corner = CellRect(item.Position).max - new Vector2(14, 14);
                     Link(corner - new Vector2(4, 4), corner + new Vector2(4, 4), Bad, 2);
                     Link(corner - new Vector2(4, -4), corner + new Vector2(4, -4), Bad, 2);
                 }
@@ -256,8 +326,8 @@ namespace Subject42.Combat.Telekinetic
 
             foreach (var pair in occupiedCells)
             {
-                DrawConnection(pair.Key, pair.Value, Vector2Int.right);
-                DrawConnection(pair.Key, pair.Value, Vector2Int.up);
+                DrawConnection(pair.Key, pair.Value, Vector2Int.right, focus);
+                DrawConnection(pair.Key, pair.Value, Vector2Int.up, focus);
             }
         }
 
@@ -282,26 +352,32 @@ namespace Subject42.Combat.Telekinetic
             return false;
         }
 
-        private void DrawConnection(Vector2Int p, TelekineticItem item, Vector2Int side)
-        {
-            if (!occupiedCells.TryGetValue(p + side, out var next) || item == next) return;
-            if (moving && (held == item && item != null || held == next && next != null)) return;
-            bool active = !Suppressed && item != null && next != null &&
+        private bool ActiveConnection(TelekineticItem item, TelekineticItem next) =>
+            !Suppressed && item != null && next != null &&
                 ModuleFactor(item) != 0 && ModuleFactor(next) != 0 &&
                 (FeedsWeapon(item, next) && HasRecipient(item) || FeedsWeapon(next, item) && HasRecipient(next) ||
                  item.Kind == TelekineticPart.Energy && EnergyAffects(next) ||
                  next.Kind == TelekineticPart.Energy && EnergyAffects(item));
-            var focusItem = held ?? hovered ?? selected;
+
+        private void DrawConnection(Vector2Int p, TelekineticItem item, Vector2Int side, TelekineticItem focusItem)
+        {
+            if (!occupiedCells.TryGetValue(p + side, out var next) || item == next) return;
+            if (moving && (held == item && item != null || held == next && next != null)) return;
+            bool active = ActiveConnection(item, next);
             bool focus = focusItem != null && (item?.Id == focusItem.Id || next?.Id == focusItem.Id);
             Vector2 axis = new(side.x, -side.y);
             Vector2 center = ToUi(p) + axis * (CellSize * .5f);
-            Color color = focus ? active ? Good : Cyan : active ? new Color(.18f, .63f, .65f) : new Color(.18f, .32f, .39f);
-            Vector2 end = axis * (FootprintInset - 1);
-            Link(center - end, center + end, color, focus ? 3 : 2);
+            bool lit = focus && active;
+            Color color = lit ? Amber : active ? new Color(.18f, .63f, .65f) : Steel;
+            Vector2 end = axis * (lit ? CellSize * .15f : FootprintInset);
+            Link(center - end, center + end, color, lit ? Mathf.Round(CellSize * .09f) : 3);
         }
 
-        private void DrawStock(Rect panel, bool weapons, ref Vector2 scroll)
+        private Rect DrawStock(Rect panel, bool weapons, ref Vector2 scroll)
         {
+            Fill(new Rect(panel.x, panel.y, panel.width, 4), Steel);
+            Fill(new Rect(panel.x, panel.yMax - 6, panel.width, 6), OpenTile);
+            Stripes(panel.xMax - 68, panel.y + 16, 3, Steel);
             if (held != null && moving && !heldFromReserve && held.IsWeapon == weapons)
             {
                 bool overPanel = panel.Contains(heldPointer);
@@ -336,12 +412,11 @@ namespace Subject42.Combat.Telekinetic
                 // Keep the scroll position and list order stable while the item is in hand.
                 if (held == item) continue;
                 bool over = inside && held == null && row.Contains(e.mousePosition);
-                Fill(row, over ? new Color(.096f, .17f, .216f) :
-                    weapons ? new Color(.055f, .115f, .15f) : new Color(.069f, .084f, .105f));
+                Fill(row, over ? Brass : OpenTile);
                 bool candidate = merging && TelekineticBuild.IsMergePair(selected, item);
-                Border(row, candidate ? Good : over ? Cyan : FrameTint(item.Kind), candidate ? 2 : 1);
-                DrawIcon(new Rect(row.x + 10, row.y + 8, 34, 34), item.Kind);
-                GUI.Label(new Rect(row.x + 53, row.y, row.width - 58, row.height),
+                Border(row, candidate ? Good : over ? Amber : Steel, 2);
+                DrawIcon(new Rect(row.x + 5, row.y + 4, 51, 41), item.Kind);
+                GUI.Label(new Rect(row.x + 62, row.y, row.width - 66, row.height),
                     ItemName(item), nameStyle);
                 if (!over) continue;
                 hovered = item;
@@ -354,9 +429,99 @@ namespace Subject42.Combat.Telekinetic
             }
 
             if (count == 0)
-                GUI.Label(new Rect(0, 0, rowWidth, 50), "Пусто", smallStyle);
+                GUI.Label(new Rect(0, 0, rowWidth, 50), Text("constructor.emptyStock"), smallStyle);
             GUI.EndScrollView();
             if (mergeTarget != null) FinishMerge(mergeTarget);
+            float top = Mathf.Max(panel.y + 142, viewport.y + count * stride + 15);
+            return Rect.MinMaxRect(panel.x + 14, top, panel.xMax - 14, panel.yMax - 20);
+        }
+
+        // Use only the space below the reserve rows. A full stock keeps its entire scroll area.
+        private void DrawInspection(TelekineticBuild layout, TelekineticItem focus, Rect primary, Rect secondary)
+        {
+            const float minHeight = 265;
+            if (primary.height < minHeight && secondary.height < minHeight) return;
+            var modifiers = focus.IsWeapon ? ActiveModifiers(focus, layout) : default;
+            var attack = focus.IsWeapon ? DescribeAttack(focus, modifiers) : null;
+            if (primary.height >= minHeight)
+            {
+                float x = primary.x, w = primary.width;
+                Rect tray = new(x, primary.y, w, 594 - primary.y);
+                Fill(tray, OpenTile);
+                Border(tray, Steel, 2);
+                for (int i = -2; i <= 2; i++)
+                {
+                    float tick = i == 0 ? 13 : 7;
+                    float y = tray.center.y - 14 + i * 16;
+                    Fill(new Rect(tray.x + 5, y, tick, 2), Steel);
+                    Fill(new Rect(tray.xMax - 5 - tick, y, tick, 2), Steel);
+                }
+                float size = Mathf.Min(216, tray.height - 68);
+                var art = new Rect(tray.center - new Vector2(size / 2, size / 2 + 14), Vector2.one * size);
+                DrawIcon(art, focus.Kind);
+                Stamp(new Rect(x, 546, w - 42, 38), TelekineticBuild.Label(focus.Kind) + " " +
+                    TelekineticBuild.Roman(focus.Level), 16, Cyan);
+                for (int i = 0; i < focus.CellCount; i++)
+                {
+                    var cell = focus.Footprint[i];
+                    Fill(new Rect(tray.xMax - 38 + 13 * cell.x, tray.yMax - 29 - 13 * cell.y, 10, 10), Amber);
+                }
+                if (attack != null)
+                {
+                    string unit = focus.Kind == TelekineticPart.Saw ? Text("constructor.contact")
+                        : attack.Profile.Pellets > 1 ? Text("constructor.pellet") : "";
+                    GUI.Label(new Rect(x, 608, w, 40),
+                        string.Format(Text("constructor.damage"), attack.Damage, unit), actionStyle);
+                    if (focus.Kind == TelekineticPart.Saw)
+                        GUI.Label(new Rect(x, 653, w, 45),
+                            string.Format(Text("constructor.radius"), attack.Profile.ContactRadius), actionStyle);
+                    else
+                    {
+                        GUI.Label(new Rect(x, 653, w - 60, 45), $"{Mathf.Repeat(focus.Heading, 360):0.#}°", actionStyle);
+                        DrawOrientedIcon(new Vector2(x + w - 52, 675), 64, focus);
+                    }
+                }
+                else GUI.Label(new Rect(x, 618, w, 68),
+                    $"{Text("constructor.weapons")}  ×  {inspectedLinks.Count}", actionStyle);
+            }
+            if (secondary.height < minHeight) return;
+            float left = secondary.x, width = secondary.width;
+            int count = inspectedLinks.Count;
+            bool same = count > 0;
+            for (int i = 1; i < count; i++)
+                same &= inspectedLinks[i].Kind == inspectedLinks[0].Kind;
+            string label = same ? TelekineticBuild.Label(inspectedLinks[0].Kind)
+                : Text(focus.IsWeapon ? "constructor.modules" : "constructor.weapons").ToUpperInvariant();
+            var tag = new Rect(left, secondary.y, width, 54);
+            Tag(tag, count > 0 ? Amber : Steel);
+            Stamp(tag, label + " x " + count, 18, count > 0 ? Ink : Paper);
+            if (count > 0)
+            {
+                float step = Mathf.Min(64, width / count);
+                for (int i = 0; i < count; i++)
+                    DrawIcon(new Rect(tag.center.x + (i - count * .5f) * step + 3, tag.yMax + 14,
+                        step - 6, 48), inspectedLinks[i].Kind);
+            }
+            if (attack == null) return;
+            float stats = tag.yMax + 78;
+            Fill(new Rect(left, stats, width, 2), Steel);
+            bool damage = modifiers.DamageBonus > 0 && modifiers.RateBonus == 0;
+            float bonus = damage ? modifiers.DamageBonus : modifiers.RateBonus;
+            if (bonus > 0)
+            {
+                GUI.Label(new Rect(left, stats + 2, width, 40),
+                    string.Format(Text(damage ? "reward.rig.card.DMG" : "reward.rig.card.FR"), bonus * 100), actionStyle);
+                float value = damage ? attack.Damage : attack.AttacksPerSecond;
+                buttonStyle.normal.textColor = Amber;
+                GUI.Label(new Rect(left, stats + 42, width, 38),
+                    $"{value / (1 + bonus):0.##}  →  {value:0.##}", buttonStyle);
+            }
+            else
+                GUI.Label(new Rect(left, stats + 2, width, 72), focus.Kind == TelekineticPart.Saw
+                    ? string.Format(Text("constructor.interval"), 1f / attack.AttacksPerSecond)
+                    : string.Format(Text("constructor.range"), attack.Profile.Range), actionStyle);
+            GUI.Label(new Rect(left, 656, width, 48),
+                string.Format(Text("constructor.rate"), attack.AttacksPerSecond), actionStyle);
         }
 
         private void HandleConstructorInput(Event e, Vector2Int cell, bool onBoard)
@@ -453,7 +618,7 @@ namespace Subject42.Combat.Telekinetic
             {
                 rejectedAt = Time.unscaledTime;
                 rejection = PreviewBounds.Contains(mouse) ? TelekineticBuild.OutsideField :
-                    "Поместите деталь на открытое поле или в её раздел запаса.";
+                    Text("constructor.dropHint");
             }
         }
 
@@ -470,7 +635,7 @@ namespace Subject42.Combat.Telekinetic
                 if (Build.At(projected.Cell(i)) is { } current && current != held) { exchanged = current; break; }
             previewTitle = ItemName(projected, true);
             if (exchanged != null)
-                previewTitle += "   ·   " + ItemName(exchanged, true) + (heldFromReserve ? " в запас" : " на прежнее место");
+                previewTitle += "   ·   " + string.Format(Text(heldFromReserve ? "constructor.swapStock" : "constructor.swapGrid"), ItemName(exchanged, true));
             if (projected.IsWeapon && projected.Kind != TelekineticPart.Saw)
                 previewTitle += $"   ·   {Mathf.Repeat(projected.Heading, 360):0.#}°";
             if (projected.IsModule)
@@ -482,7 +647,7 @@ namespace Subject42.Combat.Telekinetic
             }
             if (!preview.Items.Any(weapon => weapon.IsWeapon))
             {
-                previewEffects = "На поле не останется оружия";
+                previewEffects = Text("constructor.none");
                 return;
             }
 
@@ -496,13 +661,13 @@ namespace Subject42.Combat.Telekinetic
                 var after = DescribeAttack(weapon, ActiveModifiers(weapon, preview));
                 string delta = AttackChanges(before, after);
                 if (delta.Length == 0 && weapon == projected)
-                    delta = $"Урон {after.Damage:0.##}   ·   Частота {after.AttacksPerSecond:0.##}/с";
+                    delta = string.Format(Text("constructor.preview"), after.Damage, after.AttacksPerSecond);
                 if (delta.Length > 0) changes.Add(ItemName(weapon) + "   " + delta);
             }
             if (changes.Count == 0)
                 previewEffects = heldFromReserve && exchanged?.IsWeapon == true
-                    ? $"Оружия на поле: {Build.Items.Count(w => w.IsWeapon)} → {preview.Items.Count(w => w.IsWeapon)}"
-                    : "Характеристики оружия не меняются";
+                    ? string.Format(Text("constructor.count"), Build.Items.Count(w => w.IsWeapon), preview.Items.Count(w => w.IsWeapon))
+                    : Text("constructor.same");
             else
             {
                 var lines = changes.GroupBy(change => change).Select(group =>
@@ -549,14 +714,18 @@ namespace Subject42.Combat.Telekinetic
                     float angle = item.Heading * Mathf.Deg2Rad;
                     Vector2 axis = new(Mathf.Cos(angle), -Mathf.Sin(angle));
                     Vector2 point = ToUi(item.Center);
-                    Vector2 tip = point + axis * 84;
+                    // At the outer rows keep the aim indicator clear of the tutorial and action bar.
+                    float length = CellSize * 1.15f;
+                    if (axis.y < 0) length = Mathf.Min(length, (point.y - PreviewBounds.yMin - 3) / -axis.y);
+                    if (axis.y > 0) length = Mathf.Min(length, (PreviewBounds.yMax - point.y - 3) / axis.y);
+                    Vector2 tip = point + axis * length;
                     Vector2 wing = Vector2.Perpendicular(axis) * 7;
-                    Link(point + axis * 23, tip, Good, 3);
+                    Link(point + axis * (CellSize * .37f), tip, Good, 3);
                     Link(tip, tip - axis * 11 + wing, Good, 3);
                     Link(tip, tip - axis * 11 - wing, Good, 3);
                 }
-                GUI.Label(new Rect(320, 748, 1020, 28), previewTitle, smallStyle);
-                GUI.Label(new Rect(320, 775, 1020, 30), previewEffects, actionStyle);
+                GUI.Label(new Rect(320, 738, 1020, 28), previewTitle, smallStyle);
+                GUI.Label(new Rect(320, 766, 1020, 48), previewEffects, previewStyle);
                 return;
             }
 
@@ -576,13 +745,9 @@ namespace Subject42.Combat.Telekinetic
             DrawIcon(Inset(hand, 4), held.Kind);
         }
 
-        private static void DrawOutsidePreviewCell(Vector2Int cell)
+        private void DrawOutsidePreviewCell(Vector2Int cell)
         {
-            // At maximum expansion, keep a visible red strip for off-grid cells
-            // without drawing over the constructor header or footer.
-            Rect tile = Inset(CellRect(cell), 3);
-            Rect rect = Rect.MinMaxRect(Mathf.Max(PreviewBounds.xMin, tile.xMin), Mathf.Max(PreviewBounds.yMin, tile.yMin),
-                Mathf.Min(PreviewBounds.xMax, tile.xMax), Mathf.Min(PreviewBounds.yMax, tile.yMax));
+            Rect rect = ClipToBoard(Inset(CellRect(cell), 3));
             if (rect.width < 4 || rect.height < 4) return;
 
             Fill(rect, new Color(Bad.r, Bad.g, Bad.b, .28f));
@@ -596,25 +761,25 @@ namespace Subject42.Combat.Telekinetic
 
         private void DrawActions()
         {
-            if (Action(new Rect(1380, 45, 132, 42), "Закрыть", true))
+            if (Action(new Rect(1380, 45, 132, 42), Text("constructor.close"), true))
             {
                 station.Interaction.CloseConstructor();
                 return;
             }
 
-            if (Action(new Rect(88, 761, 218, 38), AutoRotate ? "Автоповорот: вкл." : "Автоповорот: выкл.", true))
+            if (Action(new Rect(88, 761, 218, 38), AutoRotate ? Text("constructor.autoOn") : Text("constructor.autoOff"), true))
                 AutoRotate = !AutoRotate;
 
             if (selected != null && held == null && selected.CanMerge && selected.Level < 3 &&
-                Action(new Rect(1364, 761, 148, 38), merging ? "Выберите пару" : "Объединить", merging))
+                Action(new Rect(1364, 761, 148, 38), merging ? Text("constructor.pair") : Text("constructor.merge"), merging))
                 ToggleMerge();
 
             if (Time.unscaledTime - rejectedAt < 2.4f) DrawReason(rejection);
             else if (merging)
-                GUI.Label(new Rect(320, 760, 1020, 40), "Выберите такой же модуль на поле или в запасе   ·   M — отмена", actionStyle);
+                GUI.Label(new Rect(320, 760, 1020, 40), Text("constructor.pairHint"), actionStyle);
             else if (held == null && selected != null)
                 GUI.Label(new Rect(320, 760, 1020, 40), ItemName(selected, true) +
-                    "   ·   Delete — в запас" + (selected.CanMerge && selected.Level < 3 ? "   ·   M — объединить" : ""), smallStyle);
+                    "   ·   " + Text("constructor.stowHint") + (selected.CanMerge && selected.Level < 3 ? "   ·   " + Text("constructor.mergeHint") : ""), smallStyle);
         }
 
         private void DrawReason(string message)
@@ -628,9 +793,9 @@ namespace Subject42.Combat.Telekinetic
         private bool Action(Rect rect, string label, bool accent)
         {
             bool over = rect.Contains(Event.current.mousePosition) && held == null;
-            Fill(rect, over ? new Color(.11f, .24f, .3f) : new Color(.057f, .092f, .119f));
-            Border(rect, over || accent ? new Color(.24f, .52f, .63f) : new Color(.23f, .31f, .36f), 1);
-            GUI.Label(rect, label, actionStyle);
+            Tag(rect, over ? Paper : accent ? Amber : Steel);
+            buttonStyle.normal.textColor = over || accent ? Ink : Paper;
+            GUI.Label(rect, label, buttonStyle);
             return GUI.Button(rect, GUIContent.none, GUIStyle.none);
         }
 
@@ -687,11 +852,20 @@ namespace Subject42.Combat.Telekinetic
             string effect = CompactEffect(item);
             float width = item.IsWeapon ? 304 : 256;
             float height = 40 + tooltipStyle.CalcHeight(new GUIContent(effect), width - 24);
-            Rect rect = new(Mathf.Clamp(mouse.x + 20, 12, UiWidth - width - 12),
-                Mathf.Clamp(mouse.y + 20, 12, UiHeight - height - 12), width, height);
-            Fill(rect, new Color(.038f, .061f, .082f));
-            Border(rect, new Color(.24f, .45f, .52f), 1);
-            GUI.Label(new Rect(rect.x + 12, rect.y + 4, width - 24, 28), name, nameStyle);
+            float x = mouse.x + 20;
+            if (Build.IsInstalled(item))
+            {
+                var area = AreaRect(Build.AvailableRadius, CellSize);
+                x = mouse.x < BoardCenter.x ? area.xMin - width - 14 : area.xMax + 14;
+            }
+            else if (mouse.x > BoardCenter.x) x = mouse.x - width - 20;
+            Rect rect = new(Mathf.Clamp(x, 12, UiWidth - width - 12),
+                Mathf.Clamp(mouse.y + 20, WeaponPanel.yMin, Mathf.Max(WeaponPanel.yMin, WeaponPanel.yMax - height)), width, height);
+            Fill(rect, OpenTile);
+            Border(rect, Amber, 2);
+            Fill(new Rect(rect.x, rect.y, width, 30), Amber);
+            buttonStyle.normal.textColor = Ink;
+            GUI.Label(new Rect(rect.x + 12, rect.y + 1, width - 24, 28), name, buttonStyle);
             GUI.Label(new Rect(rect.x + 12, rect.y + 32, width - 24, height - 32), effect, tooltipStyle);
         }
 
@@ -699,9 +873,9 @@ namespace Subject42.Combat.Telekinetic
         {
             string name = item.Kind switch
             {
-                TelekineticPart.Shotgun => "Дробовик",
-                TelekineticPart.Sniper => "Снайперка",
-                TelekineticPart.Saw => "Пила",
+                TelekineticPart.Shotgun => Text("bunker.module_name.shotgun"),
+                TelekineticPart.Sniper => Text("bunker.module_name.sniper"),
+                TelekineticPart.Saw => Text("bunker.module_name.saw"),
                 _ => TelekineticBuild.Label(item.Kind)
             };
             return showFirstLevel || item.Level > 1 ? $"{name} {TelekineticBuild.Roman(item.Level)}" : name;
@@ -750,29 +924,29 @@ namespace Subject42.Combat.Telekinetic
             var attack = DescribeAttack(item, modifiers);
             var impact = attack.Impact;
             bool contact = item.Kind == TelekineticPart.Saw;
-            string damageUnit = contact ? " за контакт" : attack.Profile.Pellets > 1 ? " за дробину" : "";
+            string damageUnit = contact ? Text("constructor.contact") : attack.Profile.Pellets > 1 ? Text("constructor.pellet") : "";
             var lines = new List<string>();
-            lines.Add($"Урон: {attack.Damage:0.##}{damageUnit}");
+            lines.Add(string.Format(Text("constructor.damage"), attack.Damage, damageUnit));
             if (attack.Profile.Pellets > 1)
-                lines.Add($"В упор: {attack.Profile.Pellets} дробины · до {attack.Damage * attack.Profile.Pellets:0.##} урона");
-            lines.Add($"Скорость атаки: {attack.AttacksPerSecond:0.##}/с");
+                lines.Add(string.Format(Text("constructor.burst"), attack.Profile.Pellets, attack.Damage * attack.Profile.Pellets));
+            lines.Add(string.Format(Text("constructor.rate"), attack.AttacksPerSecond));
             if (contact)
             {
-                lines.Add($"Радиус диска: {attack.Profile.ContactRadius:0.##} м");
-                lines.Add($"По каждой цели раз в {1f / attack.AttacksPerSecond:0.##} с");
+                lines.Add(string.Format(Text("constructor.radius"), attack.Profile.ContactRadius));
+                lines.Add(string.Format(Text("constructor.interval"), 1f / attack.AttacksPerSecond));
             }
-            else lines.Add($"Дальность: {attack.Profile.Range:0.##} м");
+            else lines.Add(string.Format(Text("constructor.range"), attack.Profile.Range));
             if (attack.Volleys > 1) lines.Add($"{(contact ? "Ударов" : "Залпов")} за атаку: {attack.Volleys}");
             if (attack.Ricochets > 0) lines.Add($"Рикошеты: +{attack.Ricochets}");
-            if (!contact && attack.Profile.BodyPierces > 1) lines.Add($"Пробитие целей: {attack.Profile.BodyPierces}");
+            if (!contact && attack.Profile.BodyPierces > 1) lines.Add(string.Format(Text("constructor.piercing"), attack.Profile.BodyPierces));
             if (impact.SplashDamage > 0) lines.Add($"Урон по области: {impact.SplashDamage:0.##} ({impact.SplashRadius:0.##} м)");
             if (impact.ChainDamage > 0) lines.Add($"Урон по цепи: {impact.ChainDamage:0.##} ({impact.ChainRadius:0.##} м)");
             if (modifiers.CritBonus > 0) lines.Add($"Критический урон: ×{modifiers.CritMultiplier:0.##}");
             if (impact.Slow < 1) lines.Add($"Замедление: {1 - impact.Slow:P0} на {impact.SlowSeconds:0.##} с" +
                 (impact.Slow <= MinSlowFactor ? " · предел" : ""));
-            if (attack.Profile.BypassShields) lines.Add("Обход щитов");
-            if (attack.Profile.Knockback > 0) lines.Add($"Отталкивание: {attack.Profile.Knockback:0.##}" +
-                (attack.Profile.Knockback >= MaxKnockback ? " · предел" : ""));
+            if (attack.Profile.BypassShields) lines.Add(Text("constructor.bypass"));
+            if (attack.Profile.Knockback > 0) lines.Add(string.Format(Text("constructor.knock"), attack.Profile.Knockback) +
+                (attack.Profile.Knockback >= MaxKnockback ? " · " + Text("constructor.cap") : ""));
             if (attack.Echoes > 0)
             {
                 lines.Add($"Повторов: {attack.Echoes} · через {Modules.EchoDelay:0.##} с");
@@ -795,8 +969,8 @@ namespace Subject42.Combat.Telekinetic
             return string.Join("\n", lines);
         }
 
-        private static Vector2 ToUi(Vector2 cell) => BoardCenter + new Vector2(cell.x, -cell.y) * CellSize;
-        private static Rect CellRect(Vector2Int p) => new(ToUi(p) - Vector2.one * (CellSize * .5f), Vector2.one * CellSize);
+        private Vector2 ToUi(Vector2 cell) => BoardCenter + new Vector2(cell.x, -cell.y) * CellSize;
+        private Rect CellRect(Vector2Int p) => new(ToUi(p) - Vector2.one * (CellSize * .5f), Vector2.one * CellSize);
 
         private bool PointerCell(Vector2 mouse, out Vector2Int p)
         {
@@ -907,7 +1081,7 @@ namespace Subject42.Combat.Telekinetic
                 RotateUiAroundPivot(-Vector2.SignedAngle(Vector2.right, echo.Direction), point);
                 var icon = GetItemIcon(echo.Attack.Item.Kind);
                 bool disk = echo.Attack.Item.Kind == TelekineticPart.Saw;
-                float pixels = camera.orthographicSize > 0 ? camera.pixelHeight / (2 * camera.orthographicSize * UiScale) : CellSize;
+                float pixels = camera.orthographicSize > 0 ? camera.pixelHeight / (2 * camera.orthographicSize * UiScale) : FullGridStep;
                 float size = disk ? echo.Attack.Profile.ContactRadius * 2 * pixels : .84f * pixels;
                 DrawSprite(new Rect(point - Vector2.one * (size * .5f), Vector2.one * size), icon.Sprite,
                     new Color(.68f, .83f, 1, .53f));

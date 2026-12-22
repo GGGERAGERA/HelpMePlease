@@ -202,6 +202,9 @@ MonoBehaviour:
   - key: pause.rings
     ru: "КОЛЕЦ"
     en: "RINGS"
+  - key: pause.rigSummary
+    ru: "На поле: {0}\nВ запасе: {1}\nQ/E — поворот · ПКМ — центр\n{2}"
+    en: "Installed: {0}\nIn reserve: {1}\nQ/E — rotate · RMB — move center\n{2}"
   - key: pause.ring
     ru: "КОЛЬЦО"
     en: "RING"
@@ -241,6 +244,9 @@ MonoBehaviour:
   - key: hud.exit.enter_final
     ru: "Войдите: награда, затем босс"
     en: "Enter for reward, then boss"
+  - key: hud.exit.reenter
+    ru: "Для награды выйдите из зоны и войдите снова"
+    en: "Step out and back in for your reward"
   - key: hud.objective.survive
     ru: "ПЕРЕЖИВИТЕ СЕКТОР"
     en: "SURVIVE THE SECTOR"
@@ -248,8 +254,8 @@ MonoBehaviour:
     ru: "ПРИГОТОВЬТЕСЬ К БОЮ"
     en: "PREPARE FOR COMBAT"
   - key: hud.objective.boss
-    ru: "СТРАЖ СЕКТОРА / ЦЕЛЬ ДОСТУПА"
-    en: "SECTOR GUARDIAN / ACCESS TARGET"
+    ru: "ОДОЛЕЙТЕ СТРАЖА"
+    en: "DEFEAT THE GUARDIAN"
   - key: hud.interact
     ru: "ВЗАИМОДЕЙСТВОВАТЬ"
     en: "INTERACT"
@@ -1760,8 +1766,8 @@ MonoBehaviour:
     ru: "УЛУЧШЕНИЯ ЯДРА"
     en: "CORE UPGRADES"
   - key: pause.moduleHeading
-    ru: "МОДУЛИ"
-    en: "MODULE SUMMARY"
+    ru: "УСТАНОВЛЕННЫЕ ДЕТАЛИ"
+    en: "INSTALLED PARTS"
   - key: pause.subjectHeading
     ru: "УЛУЧШЕНИЯ СУБЪЕКТА"
     en: "SUBJECT UPGRADES"
@@ -1786,6 +1792,15 @@ MonoBehaviour:
   - key: result.orbital
     ru: "ОРБИТАЛЬНАЯ СТАНЦИЯ"
     en: "ORBITAL STATION"
+  - key: result.rig
+    ru: "КОНСТРУКЦИЯ"
+    en: "BUILD"
+  - key: result.weapons
+    ru: "ОРУЖИЕ"
+    en: "WEAPONS"
+  - key: result.grid
+    ru: "ПОЛЕ"
+    en: "GRID"
   - key: result.rings
     ru: "КОЛЬЦА"
     en: "RINGS"
@@ -1927,6 +1942,24 @@ MonoBehaviour:
   - key: event.relay.retry
     ru: "Попробуйте снова: ведите орбитальное оружие к активному ядру удержанием ПКМ. Shift — замедление времени."
     en: "Try again: hold RMB to guide orbital weapons to the active core. Shift activates Bullet Time."
+  - key: tutorial.movement
+    ru: "Двигайся на WASD. Оружие стреляет автоматически."
+    en: "Move with WASD. Weapons fire automatically."
+  - key: tutorial.firstEnemies
+    ru: "Держи дистанцию. Подставь врага под выстрел."
+    en: "Keep your distance. Line up an enemy with your gun."
+  - key: tutorial.experience
+    ru: "Подбери осколок опыта, чтобы получить улучшение."
+    en: "Collect an XP shard to earn an upgrade."
+  - key: tutorial.mount
+    ru: "Поставь оружие на свободное крепление."
+    en: "Place the weapon on a free mount."
+  - key: tutorial.sectorGoal
+    ru: "Иди по стрелке к орбитальному реле. Стабилизируй реле, чтобы открыть выход."
+    en: "Follow the arrow to the Orbital Relay. Stabilize it to unlock the exit."
+  - key: tutorial.exit
+    ru: "Выход открыт. Иди по стрелке и войди в зону выхода."
+    en: "The exit is open. Follow the arrow and step into the exit zone."
   - key: tutorial.firstWeapon
     ru: "Выбери второе оружие. Оно появится в запасе."
     en: "Choose a second weapon. It goes into your reserve."
@@ -1984,6 +2017,96 @@ MonoBehaviour:
   - key: constructor.title
     ru: "ОРБИТАЛЬНЫЙ КОНСТРУКТОР"
     en: "ORBITAL CONSTRUCTOR"
+  - key: constructor.weapons
+    ru: "Оружие"
+    en: "Weapons"
+  - key: constructor.modules
+    ru: "Модули"
+    en: "Modules"
+  - key: constructor.controls
+    ru: "ЛКМ — перетаскивание     ·     Колесо — поворот оружия на 45°     ·     R — поворот формы"
+    en: "LMB — drag     ·     Mouse wheel — turn weapon 45°     ·     R — rotate shape"
+  - key: constructor.close
+    ru: "Закрыть"
+    en: "Close"
+  - key: constructor.autoOn
+    ru: "Автоповорот: вкл."
+    en: "Auto-rotate: on"
+  - key: constructor.autoOff
+    ru: "Автоповорот: выкл."
+    en: "Auto-rotate: off"
+  - key: constructor.pair
+    ru: "Выберите пару"
+    en: "Pick a match"
+  - key: constructor.merge
+    ru: "Объединить"
+    en: "Merge"
+  - key: constructor.pairHint
+    ru: "Выберите такой же модуль на поле или в запасе   ·   M — отмена"
+    en: "Choose a matching module on the grid or in reserve   ·   M — cancel"
+  - key: constructor.stowHint
+    ru: "Delete — в запас"
+    en: "Delete — send to reserve"
+  - key: constructor.mergeHint
+    ru: "M — объединить"
+    en: "M — merge"
+  - key: constructor.dropHint
+    ru: "Поместите деталь на открытое поле или в её раздел запаса."
+    en: "Drop the part on the unlocked grid or in its reserve panel."
+  - key: constructor.swapStock
+    ru: "{0} в запас"
+    en: "{0} to reserve"
+  - key: constructor.swapGrid
+    ru: "{0} на прежнее место"
+    en: "{0} to original position"
+  - key: constructor.preview
+    ru: "Урон {0:0.##}   ·   Частота {1:0.##}/с"
+    en: "Damage {0:0.##}   ·   Attack rate {1:0.##}/s"
+  - key: constructor.same
+    ru: "Характеристики оружия не меняются"
+    en: "Weapon stats unchanged"
+  - key: constructor.count
+    ru: "Оружия на поле: {0} → {1}"
+    en: "Weapons on grid: {0} → {1}"
+  - key: constructor.none
+    ru: "На поле не останется оружия"
+    en: "No weapons will remain on the grid"
+  - key: constructor.contact
+    ru: " за контакт"
+    en: " per hit"
+  - key: constructor.pellet
+    ru: " за дробину"
+    en: " per pellet"
+  - key: constructor.damage
+    ru: "Урон: {0:0.##}{1}"
+    en: "Damage: {0:0.##}{1}"
+  - key: constructor.burst
+    ru: "В упор: {0} дробины · до {1:0.##} урона"
+    en: "Point blank: {0} pellets · up to {1:0.##} damage"
+  - key: constructor.rate
+    ru: "Скорость атаки: {0:0.##}/с"
+    en: "Attack rate: {0:0.##}/s"
+  - key: constructor.radius
+    ru: "Радиус диска: {0:0.##} м"
+    en: "Blade radius: {0:0.##} m"
+  - key: constructor.interval
+    ru: "По каждой цели раз в {0:0.##} с"
+    en: "Hits each target every {0:0.##} s"
+  - key: constructor.range
+    ru: "Дальность: {0:0.##} м"
+    en: "Range: {0:0.##} m"
+  - key: constructor.piercing
+    ru: "Пробитие целей: {0}"
+    en: "Targets pierced: {0}"
+  - key: constructor.bypass
+    ru: "Обход щитов"
+    en: "Bypasses shields"
+  - key: constructor.knock
+    ru: "Отталкивание: {0:0.##}"
+    en: "Knockback: {0:0.##}"
+  - key: constructor.cap
+    ru: "предел"
+    en: "cap"
   - key: constructor.weaponsHeading
     ru: "О  ОРУЖИЕ"
     en: "O  WEAPONS"

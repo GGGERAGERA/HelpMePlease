@@ -327,14 +327,14 @@ public sealed partial class TelekineticVisualCorrectionTests
         yield return Frames(3);
         Vector2 modules = new(1240, 195);
         Vector2 weapons = new(140, 195);
-        Vector2 right = UiCell(Vector2Int.right).center;
-        Vector2 outer = UiCell(Vector2Int.right * 2).center;
+        Vector2 right = UiCell(rig, Vector2Int.right).center;
+        Vector2 outer = UiCell(rig, Vector2Int.right * 2).center;
         yield return GameViewEvent(EventType.KeyDown, right, key: KeyCode.F);
         Assert.That(rig.AutoRotate, Is.False);
         yield return GameViewEvent(EventType.MouseDown, modules);
-        yield return GameViewEvent(EventType.MouseDrag, UiCell(gun.Position).center);
+        yield return GameViewEvent(EventType.MouseDrag, UiCell(rig, gun.Position).center);
         yield return Capture("grid-exchange");
-        yield return GameViewEvent(EventType.MouseUp, UiCell(gun.Position).center);
+        yield return GameViewEvent(EventType.MouseUp, UiCell(rig, gun.Position).center);
         Assert.That(build.Reserve, Does.Contain(gun), "Stock exchange preserves the original GUN");
         foreach (var side in TelekineticBuild.Sides)
             if (build.At(side) == null) Assert.That(rig.Place(TelekineticPart.FR, side), Is.True);
@@ -358,7 +358,7 @@ public sealed partial class TelekineticVisualCorrectionTests
         yield return Capture("grid-cross");
 
         string before = JsonUtility.ToJson(build);
-        Vector2 gap = UiCell(new Vector2Int(-1, 1)).center;
+        Vector2 gap = UiCell(rig, new Vector2Int(-1, 1)).center;
         yield return GameViewEvent(EventType.MouseDown, right);
         yield return GameViewEvent(EventType.MouseDrag, gap);
         yield return Capture("grid-disconnect");
@@ -371,19 +371,7 @@ public sealed partial class TelekineticVisualCorrectionTests
         Assert.That(build.Reserve.Single(), Is.SameAs(gun));
         StowAll(rig);
 
-        // Build outwards so every intermediate board is connected to the core.
-        Assert.That(rig.Place(TelekineticPart.FR, Vector2Int.right), Is.True);
-        foreach (int sign in new[] { 1, -1 })
-        {
-            var inner = new Vector2Int(1, sign);
-            var corner = inner * 2;
-            Assert.That(rig.Place(TelekineticPart.Pistol, inner), Is.True);
-            Assert.That(rig.TurnWeapon(build.At(inner), -sign), Is.True);
-            Assert.That(rig.Place(TelekineticPart.FR, new Vector2Int(2, sign)), Is.True);
-            Assert.That(rig.Place(TelekineticPart.Pistol, corner), Is.True);
-            Assert.That(rig.TurnWeapon(build.At(corner), -sign), Is.True);
-        }
-        Assert.That(rig.Place(TelekineticPart.FR, new Vector2Int(1, 2)), Is.True);
+        InstallBattery(rig);
         Assert.That(build.Items, Is.EquivalentTo(owned));
         Assert.That(build.Items.Where(i => i.IsWeapon).All(i => Mathf.Abs(Mathf.DeltaAngle(i.Heading, 0)) < .01f), Is.True);
         Assert.That(rig.LinkedWeapons(build.At(Vector2Int.right)), Is.EqualTo(2));
@@ -943,6 +931,8 @@ public sealed partial class TelekineticVisualCorrectionTests
         void Tick(float seconds) => rig.Tick(seconds, false, false, true);
         var gun = EquipAlone(station, TelekineticPart.Pistol);
         var starter = WeaponTarget();
+        // Keep the lethal hit, but don't let a random XP pickup pause the subsequent range comparisons.
+        starter.gameObject.AddComponent<LabEnemyDummy>().Invulnerable = false;
         yield return null;
         AlignEnemy(starter, gun.position + gun.right * 2f);
         Assert.That(Vector3.Dot(gun.right, Vector3.right), Is.GreaterThan(.999f));
@@ -1450,7 +1440,7 @@ public sealed partial class TelekineticVisualCorrectionTests
                     {
                         float scale = Mathf.Min(size.x / 1600f, size.y / 900f);
                         Vector2 origin = new((size.x - 1600 * scale) * .5f, (size.y - 900 * scale) * .5f);
-                        Vector2 center = origin + UiCell(pistol.Position).center * scale;
+                        Vector2 center = origin + UiCell(rig, pistol.Position).center * scale;
                         int radius = Mathf.RoundToInt(14 * scale), cyanPixels = 0;
                         for (int y = -radius; y <= radius; y++)
                         for (int x = -radius; x <= radius; x++)
@@ -1495,7 +1485,7 @@ public sealed partial class TelekineticVisualCorrectionTests
         var module = rig.Build.Items.Single(item => item.Kind == TelekineticPart.DMG);
         float TooltipDamage()
         {
-            const string damageLabel = "Урон: ";
+            string damageLabel = LocalizationService.Instance.Get("constructor.damage").Split('{')[0];
             var tooltip = (string)typeof(TelekineticRig).GetMethod("CompactEffect", Hidden).Invoke(rig, new object[] { pistol });
             Assert.That(tooltip, Does.Not.Contain("заряд").And.Not.Contain("КД"));
             var damageLine = tooltip.Split('\n').Single(line => line.StartsWith(damageLabel, StringComparison.Ordinal));
@@ -1574,7 +1564,7 @@ public sealed partial class TelekineticVisualCorrectionTests
         Assert.That(sniper.CellCount, Is.EqualTo(2));
         Assert.That(rig.Build.At(new Vector2Int(-1, -1)), Is.SameAs(sniper));
         EditorWindow.GetWindow(typeof(Editor).Assembly.GetType("UnityEditor.GameView")).Focus();
-        Vector2 sniperPoint = UiCell(sniper.Position).center;
+        Vector2 sniperPoint = UiCell(rig, sniper.Position).center;
         yield return GameViewEvent(EventType.MouseDown, sniperPoint);
         yield return GameViewEvent(EventType.MouseUp, sniperPoint);
         yield return GameViewEvent(EventType.KeyDown, sniperPoint, key: KeyCode.R);
@@ -1643,7 +1633,7 @@ public sealed partial class TelekineticVisualCorrectionTests
         yield return Frames(2); Assert.That(group.alpha,Is.EqualTo(1)); Assert.That(Time.timeScale,Is.GreaterThan(0));
     }
     private static object Ui(TelekineticRig rig,string method,params object[] args) => typeof(TelekineticRig).GetMethod(method,Hidden|BindingFlags.Static).Invoke(rig,args);
-    private static Rect UiCell(Vector2Int p) => (Rect)Ui(null, "CellRect", p);
+    private static Rect UiCell(TelekineticRig rig, Vector2Int p) => (Rect)Ui(rig, "CellRect", p);
 
     private static IEnumerator GameViewEvent(EventType type, Vector2 point, Vector2 delta = default, KeyCode key = KeyCode.None)
     {
@@ -1671,7 +1661,7 @@ public sealed partial class TelekineticVisualCorrectionTests
         yield return Frames(3);
         var stock = rig.Build.Reserve.First(item => item.Kind == TelekineticPart.DMG);
         Vector2 stockRow = new(1240, 195);
-        Vector2 core = UiCell(Vector2Int.zero).center;
+        Vector2 core = UiCell(rig, Vector2Int.zero).center;
         int before = rig.Build.Items.Count;
         yield return GameViewEvent(EventType.MouseDown, stockRow);
         Assert.That(typeof(TelekineticRig).GetField("held", Hidden).GetValue(rig), Is.SameAs(stock));
@@ -1684,9 +1674,9 @@ public sealed partial class TelekineticVisualCorrectionTests
         yield return GameViewEvent(EventType.KeyDown, stockRow, key: KeyCode.R);
         var target = new Vector2Int(0, 1);
         Assert.That(rig.Build.CanPlace(stock.Kind, target, 1), Is.True);
-        yield return GameViewEvent(EventType.MouseDrag, UiCell(target).center);
+        yield return GameViewEvent(EventType.MouseDrag, UiCell(rig, target).center);
         yield return Capture("preview");
-        yield return GameViewEvent(EventType.MouseUp, UiCell(target).center);
+        yield return GameViewEvent(EventType.MouseUp, UiCell(rig, target).center);
         Assert.That(rig.Build.Items.Count, Is.EqualTo(before + 1));
         Assert.That(rig.Build.Items.Contains(stock), Is.True);
         Assert.That(rig.Build.Reserve.Contains(stock), Is.False);
@@ -1696,7 +1686,7 @@ public sealed partial class TelekineticVisualCorrectionTests
         var gun = rig.Build.Items.First(item => item.IsWeapon);
         var gunCell = gun.Position;
         float heading = gun.Heading;
-        Vector2 gunPoint = UiCell(gunCell).center;
+        Vector2 gunPoint = UiCell(rig, gunCell).center;
         yield return GameViewEvent(EventType.MouseDown, gunPoint);
         yield return GameViewEvent(EventType.MouseUp, gunPoint);
         yield return GameViewEvent(EventType.ScrollWheel, gunPoint, Vector2.up);
@@ -1721,7 +1711,7 @@ public sealed partial class TelekineticVisualCorrectionTests
         var shotgun = rig.Build.Reserve.Single(item => item.Kind == TelekineticPart.Shotgun);
         var target = new Vector2Int(0, 2);
         Vector2 stock = new(124, 195);
-        Vector2 targetPoint = UiCell(target).center;
+        Vector2 targetPoint = UiCell(rig, target).center;
 
         Assert.That(station.Interaction.OpenConstructor(), Is.True);
         Assert.That(rig.Build.AvailableRadius, Is.EqualTo(2));
@@ -1739,6 +1729,7 @@ public sealed partial class TelekineticVisualCorrectionTests
         yield return Capture("area-7-reveal");
         yield return new WaitForSecondsRealtime(.4f);
         yield return Capture("area-7");
+        targetPoint = UiCell(rig, target).center;
         yield return GameViewEvent(EventType.MouseDown, stock);
         yield return GameViewEvent(EventType.MouseDrag, targetPoint);
         yield return Capture("area-7-valid");
@@ -1751,14 +1742,15 @@ public sealed partial class TelekineticVisualCorrectionTests
         Assert.That(rig.Build.AvailableRadius, Is.EqualTo(TelekineticBuild.Radius));
         yield return new WaitForSecondsRealtime(.4f);
         yield return Capture("area-9");
-        Vector2 edge = UiCell(new Vector2Int(0, 4)).center;
+        targetPoint = UiCell(rig, target).center;
+        Vector2 edge = UiCell(rig, new Vector2Int(0, 4)).center;
         yield return GameViewEvent(EventType.MouseDown, targetPoint);
         yield return GameViewEvent(EventType.MouseDrag, edge);
         yield return Capture("area-9-overflow");
         yield return GameViewEvent(EventType.MouseUp, edge);
         Assert.That(shotgun.Position, Is.EqualTo(target), "The footprint cannot grow past the maximum radius");
 
-        Vector2 modulePoint = UiCell(Vector2Int.up).center;
+        Vector2 modulePoint = UiCell(rig, Vector2Int.up).center;
         Vector2 moduleHeader = new(1240, 143);
         Vector2 weaponHeader = new(108, 143);
         var support = rig.Build.At(Vector2Int.up);

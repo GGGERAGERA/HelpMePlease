@@ -8,6 +8,9 @@ public class EnemyCollisionHandler : MonoBehaviour
 
     private float lastDamageTime;
     private EnemyMovement movement;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+    internal event System.Action<Vector2> ContactHit;
+#endif
 
     private void Awake()
     {
@@ -70,5 +73,8 @@ public class EnemyCollisionHandler : MonoBehaviour
         }
 
         lastDamageTime = Time.time;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        if (damageApplied) ContactHit?.Invoke(hitDirection.normalized);
+#endif
     }
 }

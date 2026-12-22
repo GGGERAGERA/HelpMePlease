@@ -50,6 +50,7 @@ public sealed class ProductionAnomalySite : MonoBehaviour
     private Mesh territoryMesh;
     private MeshRenderer territoryFill;
     private Material territoryFillMaterial;
+    internal Material TerritoryArtwork { private get; set; }
 
     public bool IsCompleted => completed;
     public bool IsSpecial => isSpecial;
@@ -136,7 +137,7 @@ public sealed class ProductionAnomalySite : MonoBehaviour
 #endif
         siteSize = size;
         initialized = true;
-        BuildBoundary(size, TerritoryColor(anomaly));
+        BuildBoundary(size, TerritoryColor(anomaly), anomaly != null ? (int)anomaly.AnomalyType : -1);
         anomalyZone = anomalyController?.SpawnSiteZone(
             anomaly,
             position,
@@ -212,7 +213,7 @@ public sealed class ProductionAnomalySite : MonoBehaviour
         if (specialEnvironment.AnomalyZone != null)
             specialEnvironment.AnomalyZone.transform.SetParent(transform, true);
         initialized = true;
-        BuildBoundary(size, new Color(0.9f, 0.3f, 0.85f, 0.9f));
+        BuildBoundary(size, new Color(0.9f, 0.3f, 0.85f, 0.9f), (int)power);
 
         eventPosition = SelectEventPosition();
         bool spawned = SpawnEvent();
@@ -779,7 +780,7 @@ public sealed class ProductionAnomalySite : MonoBehaviour
         ? anomalyController.GetZoneFocusAmount(isSpecial ? specialEnvironment?.AnomalyZone : anomalyZone)
         : 0f;
 
-    private void BuildBoundary(Vector2 size, Color color)
+    private void BuildBoundary(Vector2 size, Color color, int type)
     {
         material = AnomalyPowerVisuals.CreateMaterial(
             "Anomaly Site Runtime Material"
@@ -802,9 +803,15 @@ public sealed class ProductionAnomalySite : MonoBehaviour
         fillObject.transform.SetParent(transform, false);
         fillObject.GetComponent<MeshFilter>().sharedMesh = territoryMesh;
         territoryFill = fillObject.GetComponent<MeshRenderer>();
-        territoryFill.sharedMaterial = isSpecial
-            ? material
-            : territoryFillMaterial;
+        if (TerritoryArtwork != null)
+        {
+            territoryFill.sharedMaterial = TerritoryArtwork;
+            var properties = new MaterialPropertyBlock();
+            properties.SetInt("_SpecialSite", isSpecial ? 1 : 0);
+            properties.SetInt("_SiteType", type);
+            territoryFill.SetPropertyBlock(properties);
+        }
+        else territoryFill.sharedMaterial = isSpecial ? material : territoryFillMaterial;
         territoryFill.sortingLayerName = "Effects";
         territoryFill.sortingOrder = -10;
         RefreshTerritoryBoundaries();

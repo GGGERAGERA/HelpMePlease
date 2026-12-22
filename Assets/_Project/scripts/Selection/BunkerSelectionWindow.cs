@@ -5,12 +5,20 @@ using UnityEngine.UI;
 
 public sealed class BunkerSelectionWindow : MonoBehaviour
 {
+    [System.Serializable]
+    private struct ItemArtwork
+    {
+        public Sprite catalogIcon;
+        public Sprite illustration;
+    }
+
     [Header("Header and Cards")]
     [SerializeField] private TextMeshProUGUI titleText;
     [SerializeField] private TextMeshProUGUI sectionTitleText;
     [SerializeField] private RectTransform cardsRoot;
     [SerializeField] private BunkerSelectionCardView cardPrefab;
     [SerializeField] private float itemCardHeight = 90f;
+    [SerializeField] private ItemArtwork[] itemArtwork = System.Array.Empty<ItemArtwork>();
 
     [Header("Reusable Regions")]
     [SerializeField] private BunkerSelectionDetailView detailView;
@@ -121,6 +129,14 @@ public sealed class BunkerSelectionWindow : MonoBehaviour
             BunkerSelectionEntryModel entry = model.Entries[i];
             if (entry == null || cardPrefab == null || cardsRoot == null)
                 continue;
+            // Only the presentation model changes. Progression and unlocks share the same catalog.
+            if (!entry.IsCharacter && entry.Icon != null)
+                foreach (var art in itemArtwork)
+                {
+                    if (art.catalogIcon != entry.Icon) continue;
+                    entry.Icon = entry.PreviewIcon = art.illustration;
+                    break;
+                }
             BunkerSelectionCardView card;
             if (i < cards.Count)
             {

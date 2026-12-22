@@ -1,7 +1,6 @@
 #if UNITY_EDITOR
 using System;
 using System.Collections;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -18,153 +17,338 @@ using Object = UnityEngine.Object;
 
 public sealed class EscapeProtocolFlowTests
 {
-    const string BackupKey="Subject42.EscapeProtocolFlow.Backup";
-    [Serializable] class SavedString {public string key,value;public bool exists;}
-    [Serializable] class Backup {public List<SavedString> strings=new();public List<string> receipts=new();}
-    static T Read<T>(Object owner,string field)=>(T)owner.GetType().GetField(field,BindingFlags.Instance|BindingFlags.NonPublic).GetValue(owner);
-    [SetUp] public void Preserve()
+    const string ProfileKey = "Subject42.EscapeProtocolFlow.Session";
+    const string StartSceneKey = "Subject42.EscapeProtocolFlow.StartScene";
+
+    // Entering Edit Mode discards the whole sandbox. Carry the actual saved progress
+    // into the second Play Mode without ever touching the developer's profile.
+    [Serializable]
+    sealed class SavedProgress
     {
-        if(!string.IsNullOrEmpty(SessionState.GetString(BackupKey,"")))return;
-        CoreTestSupport.PreservePreferences();
-        var map=AssetDatabase.LoadAssetAtPath<SurfaceMapDefinition>("Assets/_Project/Data/SurfaceMap/SurfaceMap_MVP.asset");
-        var backup=new Backup();foreach(string key in new[]{PlayerPrefsSurfaceMapStorage.KeyPrefix+map.Id,PlayerPrefsSurfaceMapStorage.KeyPrefix+map.Id+":content"})
-            backup.strings.Add(new SavedString{key=key,exists=PlayerPrefs.HasKey(key),value=PlayerPrefs.GetString(key)});
-        SessionState.SetString(BackupKey,JsonUtility.ToJson(backup));Directory.CreateDirectory(EscapeProtocolAuthoring.Output);
-        File.WriteAllText(EscapeProtocolAuthoring.Output+"/preferences-original.json",SessionState.GetString("Subject42.Core.Preferences",""));
-        File.WriteAllText(EscapeProtocolAuthoring.Output+"/map-original.json",JsonUtility.ToJson(backup));
-        PlayerPrefs.DeleteKey(MetaProgressionManager.EscapeProtocolKey);PlayerPrefs.SetInt(MetaProgressionManager.EscapeAccessKey,0);
-        PlayerPrefs.SetInt(CurrencyManager.CoresKey,0);PlayerPrefs.Save();
+        public string protocol, mapKey, map;
+        public int access, announcedAccess, cores, gold;
     }
-    [UnityTearDown] public IEnumerator Cleanup()
+
+    static T Read<T>(Object owner, string field) =>
+        (T)owner.GetType().GetField(field, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(owner);
+
+    static void PrepareBunker(bool reload)
     {
-        var cleanup=CoreTestSupport.CleanupPlayMode();while(cleanup.MoveNext())yield return cleanup.Current;
+        PlayerPrefs.BeginSandbox(true);
+        if (!reload)
+            SessionState.SetString(StartSceneKey, AssetDatabase.GetAssetPath(EditorSceneManager.playModeStartScene));
+        PlayerPrefs.SetInt(BunkerIntroController.ViewedPreferenceKey, 1);
+        PlayerPrefs.SetInt(TutorialController.CompletionKey, 1);
+        if (reload)
+        {
+            var saved = JsonUtility.FromJson<SavedProgress>(SessionState.GetString(ProfileKey, ""));
+            Assert.That(saved, Is.Not.Null);
+            PlayerPrefs.SetString(MetaProgressionManager.EscapeProtocolKey, saved.protocol);
+            PlayerPrefs.SetString(saved.mapKey, saved.map);
+            PlayerPrefs.SetInt(MetaProgressionManager.EscapeAccessKey, saved.access);
+            PlayerPrefs.SetInt(MetaProgressionManager.EscapeAnnouncedAccessKey, saved.announcedAccess);
+            PlayerPrefs.SetInt(CurrencyManager.CoresKey, saved.cores);
+            PlayerPrefs.SetInt("TOTAL_GOLD", saved.gold);
+        }
+        EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(EscapeProtocolTests.BunkerPath);
+    }
+
+    [UnityTearDown]
+    public IEnumerator Cleanup()
+    {
+        if (Application.isPlaying) yield return new ExitPlayMode();
         RestoreExtraPreferences();
     }
+
     public static void RestoreExtraPreferences()
     {
-        string json=SessionState.GetString(BackupKey,"");if(string.IsNullOrEmpty(json))return;var backup=JsonUtility.FromJson<Backup>(json);
-        foreach(var item in backup.strings)if(item.exists)PlayerPrefs.SetString(item.key,item.value);else PlayerPrefs.DeleteKey(item.key);
-        foreach(var id in backup.receipts)PlayerPrefs.DeleteKey(CurrencyManager.CoreRewardReceiptPrefix+id);
-        PlayerPrefs.Save();SessionState.EraseString(BackupKey);
+        string previous = SessionState.GetString(StartSceneKey, null);
+        if (previous == null) return;
+        EditorSceneManager.playModeStartScene = string.IsNullOrEmpty(previous)
+            ? null : AssetDatabase.LoadAssetAtPath<SceneAsset>(previous);
+        SessionState.EraseString(StartSceneKey);
+        SessionState.EraseString(ProfileKey);
+        PlayerPrefs.EndSandbox();
     }
-    static void Receipt(string id)
-    {
-        var backup=JsonUtility.FromJson<Backup>(SessionState.GetString(BackupKey,""));backup.receipts.Add(id);SessionState.SetString(BackupKey,JsonUtility.ToJson(backup));
-    }
-    static void Seed(int cores)
-    {string id="qa_escape_flow_"+Guid.NewGuid().ToString("N");Receipt(id);Assert.That(CurrencyManager.Instance.TryGrantCoresOnce(id,cores,()=>{}),Is.True);}
+
+    static void Seed(int cores) =>
+        Assert.That(CurrencyManager.Instance.TryGrantCoresOnce("qa_escape_flow_" + cores, cores, () => { }), Is.True);
+
     static IEnumerator Capture(string name)
     {
-        Canvas.ForceUpdateCanvases();yield return null;
-        ScreenCapture.CaptureScreenshot(EscapeProtocolAuthoring.Output+"/"+name+".png");yield return null;
+        Canvas.ForceUpdateCanvases();
+        yield return null;
+        ScreenCapture.CaptureScreenshot(EscapeProtocolAuthoring.Output + "/" + name + ".png");
+        yield return null;
     }
-    static IEnumerator Ready(string scene)=>CoreTestSupport.Await(()=>SceneManager.GetActiveScene().name==scene&&!SceneTransitionOverlay.IsTransitioning&&
-        (scene!="MVP"||Object.FindFirstObjectByType<OrbitalStationRuntime>() is {IsInitialized:true}));
-    [UnityTest,Timeout(180000)] public IEnumerator TerminalFundingAndFinalVictoryAcrossSessions()
+
+    static IEnumerator Ready(string scene) => CoreTestSupport.Await(() =>
+        SceneManager.GetActiveScene().name == scene && !SceneTransitionOverlay.IsTransitioning &&
+        ProductionSceneComposition.Active is { IsReady: true } &&
+        (scene != "MVP" || Object.FindFirstObjectByType<OrbitalStationRuntime>() is { IsInitialized: true }));
+
+    [UnityTest, Timeout(240000)]
+    public IEnumerator TerminalFundingAndFinalVictoryAcrossSessions()
     {
-        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);yield return new EnterPlayMode();
-        yield return ExerciseTerminalAndFinal();
-        yield return new ExitPlayMode();EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);yield return new EnterPlayMode();
+        Directory.CreateDirectory(EscapeProtocolAuthoring.Output);
+        PrepareBunker(false);
+        yield return new EnterPlayMode();
+        yield return Ready(RunEndService.BunkerSceneName);
+        yield return FundAtTerminal();
+        yield return LaunchRoute(true);
+        yield return TravelToFinalSector();
+        yield return CompleteRequiredRelay();
+        yield return VerifyVictory();
+        yield return new ExitPlayMode();
+
+        PrepareBunker(true);
+        yield return new EnterPlayMode();
+        yield return Ready(RunEndService.BunkerSceneName);
         yield return VerifyReloadAndNormalExpedition();
     }
-    static IEnumerator ExerciseTerminalAndFinal()
+
+    static void Click(Button button)
     {
-        yield return CoreTestSupport.LoadBunker();LocalizationService.Instance.SetLanguage(GameLanguage.Russian);
-        var meta=MetaProgressionManager.Instance;var map=meta.SurfaceMap;var data=meta.EscapeProtocol;
-        Assert.That(data,Is.Not.Null);Assert.That(meta.CurrentEscapeStage,Is.Zero);Assert.That(map.GetStatus("F1"),Is.EqualTo(SurfaceSectorStatus.Locked));
-        var station=Object.FindObjectsByType<BunkerStation>(FindObjectsSortMode.None).Single(s=>new SerializedObject(s).FindProperty("stationType").intValue==(int)BunkerStationType.EscapeProtocol);
-        Assert.That(station.CanInteract,Is.True);Seed(3);station.Interact();yield return null;
-        var view=Object.FindFirstObjectByType<EscapeProtocolView>();Assert.That(Read<GameObject>(view,"projectWindow").activeInHierarchy,Is.True);
-        Read<Button>(view,"investButton").onClick.Invoke();Assert.That(meta.GetEscapeInvestment(0),Is.EqualTo(3));Assert.That(CurrencyManager.Instance.TotalCores,Is.Zero);
-        meta.ReloadFromStorage();Assert.That(meta.GetEscapeInvestment(0),Is.EqualTo(3));
+        Assert.That(button.isActiveAndEnabled && button.IsInteractable(), Is.True, button.name);
+        button.onClick.Invoke();
+    }
+
+    static IEnumerator FundAtTerminal()
+    {
+        Assert.That(PlayerPrefs.IsFreshSandbox, Is.True);
+        LocalizationService.Instance.SetLanguage(GameLanguage.Russian);
+        var meta = MetaProgressionManager.Instance;
+        var map = meta.SurfaceMap;
+        var panels = Object.FindFirstObjectByType<BunkerPanelManager>();
+        Assert.That(meta.CurrentEscapeStage, Is.Zero);
+        Assert.That(map.GetStatus("F1"), Is.EqualTo(SurfaceSectorStatus.Locked));
+        Assert.That(map.TrySelect("F1"), Is.False);
+        panels.OpenDepthSelect(Object.FindFirstObjectByType<BunkerRunStarter>().transform);
+        yield return null;
+        Assert.That(GameObject.Find("Route location 1-1"), Is.Not.Null);
+        Assert.That(GameObject.Find("Route variant"), Is.Null, "The unfunded route must not be offered.");
+        panels.CloseAll(false);
+        yield return null;
+        var station = Object.FindObjectsByType<BunkerStation>(FindObjectsSortMode.None).Single(s =>
+            new SerializedObject(s).FindProperty("stationType").intValue == (int)BunkerStationType.EscapeProtocol);
+        Assert.That(station.CanInteract, Is.True);
+        Seed(3);
+        station.Interact();
+        yield return null;
+        var view = Object.FindFirstObjectByType<EscapeProtocolView>();
+        Assert.That(Read<GameObject>(view, "projectWindow").activeInHierarchy, Is.True);
+        var invest = Read<Button>(view, "investButton");
+        Click(invest);
+        Assert.That(meta.GetEscapeInvestment(0), Is.EqualTo(3));
+        Assert.That(CurrencyManager.Instance.TotalCores, Is.Zero);
+        meta.ReloadFromStorage();
+        Assert.That(meta.GetEscapeInvestment(0), Is.EqualTo(3));
         yield return Capture("escape-protocol-terminal");
-        foreach(string field in new[]{"projectTitle","projectStages","projectProgress","projectNext","projectBalance","investLabel"})
-        {var text=Read<TMP_Text>(view,field);text.ForceMeshUpdate();Assert.That(text.isTextOverflowing,Is.False,field);}
-        var panels=Object.FindFirstObjectByType<BunkerPanelManager>();panels.CloseAll(false);yield return null;
-        var hud=Object.FindFirstObjectByType<BunkerHudView>();Assert.That(Read<TMP_Text>(hud,"objectiveText").text,Does.Contain("3/5"));
-        Seed(27);station.Interact();yield return null;
-        while(!meta.EscapeProtocolFunded)
-        {Read<Button>(view,"investButton").onClick.Invoke();yield return null;}
-        Assert.That(CurrencyManager.Instance.TotalCores,Is.Zero);Assert.That(map.GetStatus("F1"),Is.EqualTo(SurfaceSectorStatus.Available));
-        Assert.That(map.GetStatus("A1"),Is.Not.EqualTo(SurfaceSectorStatus.Locked));panels.CloseAll(false);
-        var starter=Object.FindFirstObjectByType<BunkerRunStarter>();
-        Assert.That(starter, Is.Not.Null);
-        RunSelectionManager.Instance.SelectCharacter(AssetDatabase.LoadAssetAtPath<CharacterData>("Assets/_Project/Data/Characters/01_Gera.asset"));
-        panels.OpenDepthSelect(starter.transform);
-        GameObject.Find("Route variant").GetComponent<Button>().onClick.Invoke();
-        GameObject.Find("Route location 1-1").GetComponent<Button>().onClick.Invoke();
-        GameObject.Find("Route confirm").GetComponent<Button>().onClick.Invoke();
-        var tasks = Object.FindFirstObjectByType<ExpeditionTaskPicker>();
-        Assert.That(tasks, Is.Not.Null);
-        Read<Button>(tasks,"launchButton").onClick.Invoke();
-        yield return Ready("MVP");
-        var run=RunStateManager.Instance;
-        Assert.That(run,Is.Not.Null,"Run service after scene transition");
-        Assert.That(run.CurrentConfig,Is.Not.Null,"Run config after scene transition");
-        Assert.That(run.CurrentConfig.IsEscapeFinal,Is.True);
-        Assert.That(run.FinalObjectiveSatisfied,Is.False);
-        Assert.That(run.IsDevelopmentRun,Is.False);
-        Assert.That(run.Expedition,Is.Not.Null,"Final expedition reward context");
-        Receipt(run.Expedition.Snapshot.RunToken+"/sector");Receipt(run.Expedition.Snapshot.RunToken+"/task");
-        var characters=Object.FindFirstObjectByType<CharacterSpawner>();
-        Assert.That(characters,Is.Not.Null,"Final character spawner");
-        Assert.That(characters.SpawnedPlayer,Is.Not.Null,"Final spawned character");
-        var health=characters.SpawnedPlayer.GetComponent<PlayerHealth>();health.AddMaxHealth(1000000);
-        var profile=AssetDatabase.LoadAssetAtPath<StageProfileData>("Assets/_Project/Data/Stages/StageProfiles/StageProfile_10.asset");
-        // Verify the final fight cannot start by reaching its exit before the Relay.
-        var first=run.CurrentSector;run.SetCurrentSector(new RunSector(RunRoute.FinalSector,profile,run.CurrentConfig.WorldRule,run.CurrentConfig.LocalAnomaly));
-        var flow=RunFlowController.Instance;
-        Assert.That(flow,Is.Not.Null,"Final run flow");
-        flow.InitializeSector(profile);typeof(RunFlowController).GetProperty("IsExitUnlocked").SetValue(flow,true);
-        Assert.That(flow.HandleExitReached(),Is.False);run.SetCurrentSector(first);flow.InitializeSector(first.StageProfile);
-        Object.FindFirstObjectByType<EnemySpawner>().StopSpawning();
-        var relay=Object.FindObjectsByType<OrbitalRelayEvent>(FindObjectsSortMode.None).FirstOrDefault(e=>e.SourcePrefab==run.CurrentConfig.RequiredFinalEvent&&!e.IsCompleted);
-        Assert.That(relay,Is.Not.Null,"The final route must really place its guaranteed authored Relay.");
-        var movement=characters.SpawnedPlayer.GetComponent<CharacterMovement2D>();movement.transform.position=relay.transform.position;Physics2D.SyncTransforms();
-        OrbitalRelayResult? result=null;relay.Finished+=value=>result=value;
-        movement.MovementIntent=()=>relay==null?Vector2.zero:relay.IsStarted?OrbitalRelayBotSteering.GetDesiredMovement(relay,characters.Station,movement.transform.position):Vector2.ClampMagnitude(relay.transform.position-movement.transform.position,1f);
-        float deadline=Time.realtimeSinceStartup+45f;
-        while(!result.HasValue&&Time.realtimeSinceStartup<deadline)
+        foreach (string field in new[] { "projectTitle", "projectStages", "projectProgress", "projectNext", "projectBalance", "investLabel" })
         {
-            if(relay!=null&&relay.CanInteract)relay.Interact();
-            if(UpgradeManager.Instance.IsChoosingUpgrade)yield return RewardScenarioAssertions.ClickDisplayedCardAndVerifyGrant();
+            var text = Read<TMP_Text>(view, field);
+            text.ForceMeshUpdate();
+            Assert.That(text.isTextOverflowing, Is.False, field);
+        }
+        panels.CloseAll(false);
+        yield return null;
+        var hud = Object.FindFirstObjectByType<BunkerHudView>();
+        Assert.That(Read<TMP_Text>(hud, "objectiveText").text, Does.Contain("3/5"));
+
+        Seed(27);
+        station.Interact();
+        yield return null;
+        var costs = new[] { 5, 10, 15 };
+        for (int stage = 0; stage < costs.Length; stage++)
+        {
+            Assert.That(map.TrySelect("F1"), Is.False);
+            Click(invest);
+            yield return null;
+            Assert.That(meta.CurrentEscapeStage, Is.EqualTo(stage + 1));
+            Assert.That(meta.GetEscapeInvestment(stage), Is.EqualTo(costs[stage]));
+        }
+        Assert.That(meta.EscapeProtocolFunded, Is.True);
+        Assert.That(invest.IsInteractable(), Is.False);
+        Assert.That(Read<TMP_Text>(view, "projectNext").isActiveAndEnabled, Is.True);
+        Assert.That(CurrencyManager.Instance.TotalCores, Is.Zero);
+        Assert.That(map.GetStatus("F1"), Is.EqualTo(SurfaceSectorStatus.Available));
+        Assert.That(map.GetStatus("A1"), Is.Not.EqualTo(SurfaceSectorStatus.Locked));
+        panels.CloseAll(false);
+        yield return null;
+    }
+
+    static IEnumerator LaunchRoute(bool escape)
+    {
+        var starter = Object.FindFirstObjectByType<BunkerRunStarter>();
+        RunSelectionManager.Instance.SelectCharacter(AssetDatabase.LoadAssetAtPath<CharacterData>("Assets/_Project/Data/Characters/01_Gera.asset"));
+        Object.FindFirstObjectByType<BunkerPanelManager>().OpenDepthSelect(starter.transform);
+        yield return null;
+        if (escape)
+        {
+            Click(GameObject.Find("Route variant").GetComponent<Button>());
             yield return null;
         }
-        movement.MovementIntent=()=>Vector2.zero;
-        Assert.That(result.HasValue&&result.Value.Success,Is.True,"Relay must complete via real module/body contacts.");
-        Assert.That(run.FinalObjectiveSatisfied,Is.True);
-        while(!UpgradeManager.Instance.IsRewardQueueIdle)
-        {if(UpgradeManager.Instance.IsChoosingUpgrade)yield return RewardScenarioAssertions.ClickDisplayedCardAndVerifyGrant();else yield return null;}
-        while(run.CurrentSector.SectorNumber<RunRoute.FinalSector)
+        Click(GameObject.Find("Route location 1-1").GetComponent<Button>());
+        yield return null;
+        Click(GameObject.Find("Route confirm").GetComponent<Button>());
+        yield return null;
+        var tasks = Object.FindFirstObjectByType<ExpeditionTaskPicker>();
+        Assert.That(tasks, Is.Not.Null);
+        Click(Read<Button>(tasks, "launchButton"));
+        yield return Ready("MVP");
+
+        var run = RunStateManager.Instance;
+        Assert.That(run.CurrentConfig.SectorId, Is.EqualTo(escape ? "F1" : "A1"));
+        Assert.That(run.CurrentConfig.IsEscapeFinal, Is.EqualTo(escape));
+        Assert.That(run.CurrentSector.SectorNumber, Is.EqualTo(1));
+        Assert.That(run.CurrentSector.RouteNode, Is.Not.Null);
+        Assert.That(run.IsDevelopmentRun, Is.False);
+        Assert.That(run.Expedition, Is.Not.Null);
+    }
+
+    static IEnumerator TravelToFinalSector()
+    {
+        var run = RunStateManager.Instance;
+        Assert.That(run.CurrentConfig.RequiredFinalEvent, Is.TypeOf<OrbitalRelayEvent>());
+        Assert.That(run.CurrentConfig.Content.GuaranteedEvents, Does.Contain(run.CurrentConfig.RequiredFinalEvent));
+        for (int sector = 1; sector <= RunRoute.FinalSector; sector++)
         {
-            int nextSector=run.CurrentSector.SectorNumber+1;
-            flow=RunFlowController.Instance;
-            yield return CoreTestSupport.LeaveSectorViaExit();
-            var choices=Object.FindFirstObjectByType<LevelChoiceManager>();
-            yield return CoreTestSupport.Await(()=>choices.IsChoosing);
-            Assert.That(choices.DebugSelectFirstRule(),Is.True);
-            yield return CoreTestSupport.Await(()=>!SceneTransitionOverlay.IsTransitioning&&run.CurrentSector.SectorNumber==nextSector&&
-                Object.FindFirstObjectByType<OrbitalStationRuntime>() is {IsInitialized:true});
-            Assert.That(run.CurrentConfig.IsEscapeFinal,Is.True);Assert.That(run.FinalObjectiveSatisfied,Is.True);
-            Object.FindFirstObjectByType<CharacterSpawner>().SpawnedPlayer.GetComponent<PlayerHealth>().AddMaxHealth(1000000);
+            Assert.That(run.CurrentConfig.IsEscapeFinal, Is.True);
+            Assert.That(run.CurrentSector.SectorNumber, Is.EqualTo(sector));
+            Assert.That(run.FinalObjectiveSatisfied, Is.False, "An ordinary exit must never credit the required Relay.");
+            var player = Object.FindFirstObjectByType<CharacterSpawner>().SpawnedPlayer;
+            player.GetComponent<PlayerHealth>().DebugInvulnerable = true;
             Object.FindFirstObjectByType<EnemySpawner>().StopSpawning();
+            if (sector == RunRoute.FinalSector) break;
+
+            yield return CoreTestSupport.LeaveSectorViaExit();
+            var choices = Object.FindFirstObjectByType<LevelChoiceManager>();
+            yield return CoreTestSupport.Await(() => choices.IsChoosing);
+            Assert.That(choices.DebugSelectFirstRule(), Is.True);
+            yield return CoreTestSupport.Await(() => !SceneTransitionOverlay.IsTransitioning &&
+                run.CurrentSector.SectorNumber == sector + 1 && RunFlowController.Instance is { Phase: RunPhase.NormalSector });
+            yield return Ready("MVP");
         }
-        flow=RunFlowController.Instance;
+    }
+
+    static IEnumerator CompleteRequiredRelay()
+    {
+        var run = RunStateManager.Instance;
+        var flow = RunFlowController.Instance;
+        // Advance only the clock. The production gate must still reject this real fifth-sector exit.
+        typeof(RunFlowController).GetProperty(nameof(RunFlowController.SectorElapsedTime))
+            .SetValue(flow, run.CurrentSector.Duration);
+        yield return null;
+        Assert.That(flow.ExitMinimumTimeRemaining, Is.Zero);
+        Assert.That(flow.IsExitUnlocked, Is.False);
+        Assert.That(flow.HandleExitReached(), Is.False);
+        Assert.That(flow.CanDebugCompleteCurrentLevel, Is.False);
+        Assert.That(flow.FinalBoss, Is.Null);
+
+        var relay = Object.FindObjectsByType<OrbitalRelayEvent>(FindObjectsSortMode.None)
+            .FirstOrDefault(e => e.SourcePrefab == run.CurrentConfig.RequiredFinalEvent && !e.IsCompleted);
+        Assert.That(relay, Is.Not.Null, "The final route must place its guaranteed authored Relay.");
+        var player = Object.FindFirstObjectByType<CharacterSpawner>();
+        var station = player.Station;
+        var rig = station.Rig;
+        var weapon = rig.Build.Items.First(w => w.IsWeapon);
+        var body = player.SpawnedPlayer.GetComponent<Rigidbody2D>();
+        void Move(Vector2 point)
+        {
+            body.position = point;
+            body.transform.position = point;
+            body.linearVelocity = Vector2.zero;
+            Physics2D.SyncTransforms();
+        }
+        var start = Read<CircleCollider2D>(relay, "startArea");
+        Move(start.transform.TransformPoint(start.offset));
+        yield return CoreTestSupport.Await(() => relay.CanInteract);
+        OrbitalRelayResult? result = null;
+        relay.Finished += value => result = value;
+        relay.Interact();
+        Assert.That(relay.IsStarted, Is.True);
+        yield return Capture("escape-protocol-relay");
+
+        // Align the real weapon body to each randomized node. Only the event's LateUpdate can score contacts.
+        float deadline = Time.realtimeSinceStartup + 30f;
+        while (relay != null && relay.Snapshot.Phase == OrbitalRelayPhase.Stabilization &&
+               Time.realtimeSinceStartup < deadline)
+        {
+            Assert.That(flow.IsExitUnlocked, Is.False);
+            Assert.That(relay.ActiveNode.TryGetContactCircle(out var node, out _), Is.True);
+            var direction = (node - (Vector2)relay.transform.position).normalized;
+            station.State.TelekineticAngle = Vector2.SignedAngle(weapon.Center, direction);
+            Move(node - direction * (rig.CellSpacing * weapon.Center.magnitude));
+            yield return null;
+        }
+        Assert.That(relay.Snapshot.StabilizationActivations, Is.EqualTo(relay.RequiredActivations));
+        yield return CoreTestSupport.Await(() => result.HasValue);
+        Assert.That(result.Value.Success, Is.True);
+        Assert.That(run.FinalObjectiveSatisfied, Is.True);
+        Assert.That(MetaProgressionManager.Instance.EscapeProtocolCompleted, Is.False);
+        yield return CoreTestSupport.Await(() => UpgradeManager.Instance.IsChoosingUpgrade);
+        yield return RewardScenarioAssertions.ClickDisplayedCardAndVerifyGrant();
+        yield return CoreTestSupport.Await(() => flow.IsExitUnlocked);
+    }
+
+    static IEnumerator VerifyVictory()
+    {
+        var run = RunStateManager.Instance;
+        var config = run.CurrentConfig;
+        var flow = RunFlowController.Instance;
         yield return CoreTestSupport.LeaveSectorViaExit();
-        yield return CoreTestSupport.Await(()=>flow.FinalBoss!=null&&flow.Phase==RunPhase.FinalBossCombat);
-        flow.FinalBoss.TakeDamage(flow.FinalBoss.CurrentHealth*2,flow.FinalBoss.transform.position);yield return Ready(RunEndService.BunkerSceneName);
-        Assert.That(meta.EscapeProtocolCompleted,Is.True);Assert.That(map.GetStatus("F1"),Is.EqualTo(SurfaceSectorStatus.Completed));
-        yield return new WaitForSecondsRealtime(.7f);yield return Capture("escape-protocol-completed");
-        }
+        yield return CoreTestSupport.Await(() => flow.FinalBoss != null && flow.Phase == RunPhase.FinalBossCombat);
+        Assert.That(run.IsDevelopmentRun, Is.False);
+        Assert.That(MetaProgressionManager.Instance.EscapeProtocolCompleted, Is.False);
+        flow.FinalBoss.TakeDamage(flow.FinalBoss.CurrentHealth * 2, flow.FinalBoss.transform.position);
+        yield return Ready(RunEndService.BunkerSceneName);
+
+        var meta = MetaProgressionManager.Instance;
+        Assert.That(meta.EscapeProtocolCompleted, Is.True);
+        Assert.That(meta.SurfaceMap.GetStatus("F1"), Is.EqualTo(SurfaceSectorStatus.Completed));
+        var presenter = Object.FindFirstObjectByType<BunkerRunSummaryPresenter>();
+        yield return CoreTestSupport.Await(() => Read<RunSummary>(presenter, "displayedSummary") != null);
+        var summary = Read<RunSummary>(presenter, "displayedSummary");
+        Assert.That(summary.EndReason, Is.EqualTo(RunEndReason.Victory));
+        Assert.That(summary.EscapeProtocolCompleted, Is.True);
+        Assert.That(summary.Cores.SectorCores, Is.EqualTo(config.VictoryCores));
+        Assert.That(summary.Cores.FirstClearCores, Is.EqualTo(config.FirstClearCores));
+        Assert.That(CurrencyManager.Instance.TotalCores, Is.EqualTo(summary.Cores.Total));
+        var title = Read<TMP_Text>(presenter, "displayedTitle");
+        Assert.That(title.isActiveAndEnabled, Is.True);
+        Assert.That(title.text, Is.EqualTo(LocalizationService.Instance.Get("escape.objective.completed")));
+        yield return Capture("escape-protocol-completed");
+
+        string mapKey = PlayerPrefsSurfaceMapStorage.KeyPrefix + meta.SurfaceMap.Definition.Id;
+        SessionState.SetString(ProfileKey, JsonUtility.ToJson(new SavedProgress
+        {
+            protocol = PlayerPrefs.GetString(MetaProgressionManager.EscapeProtocolKey),
+            mapKey = mapKey,
+            map = PlayerPrefs.GetString(mapKey),
+            access = PlayerPrefs.GetInt(MetaProgressionManager.EscapeAccessKey),
+            announcedAccess = PlayerPrefs.GetInt(MetaProgressionManager.EscapeAnnouncedAccessKey),
+            cores = PlayerPrefs.GetInt(CurrencyManager.CoresKey),
+            gold = PlayerPrefs.GetInt("TOTAL_GOLD")
+        }));
+    }
+
     static IEnumerator VerifyReloadAndNormalExpedition()
     {
-        yield return CoreTestSupport.LoadBunker();
-        var meta=MetaProgressionManager.Instance;Assert.That(meta.EscapeProtocolCompleted,Is.True);Assert.That(meta.EscapeProtocolFunded,Is.True);
-        var map=meta.SurfaceMap;Assert.That(map.TrySelect("A1"),Is.True);Assert.That(map.TryBuildRunConfig(out var normal),Is.True);Assert.That(normal.IsEscapeFinal,Is.False);
-        var starter=Object.FindFirstObjectByType<BunkerRunStarter>();RunSelectionManager.Instance.SelectCharacter(AssetDatabase.LoadAssetAtPath<CharacterData>("Assets/_Project/Data/Characters/01_Gera.asset"));
-        starter.StartSurfaceRun(starter.transform);yield return Ready("MVP");Assert.That(RunStateManager.Instance.CurrentConfig.IsEscapeFinal,Is.False);
-        Receipt(RunStateManager.Instance.Expedition.Snapshot.RunToken+"/sector");Receipt(RunStateManager.Instance.Expedition.Snapshot.RunToken+"/task");
-        RunEndService.Instance.ReturnToBunker();yield return Ready(RunEndService.BunkerSceneName);
+        Assert.That(PlayerPrefs.IsFreshSandbox, Is.True);
+        var meta = MetaProgressionManager.Instance;
+        Assert.That(meta.EscapeProtocolCompleted && meta.EscapeProtocolFunded, Is.True);
+        Assert.That(meta.HasEscapeProtocolCompletionUpdate, Is.False);
+        Assert.That(meta.HasEscapeUpdate, Is.False);
+        Assert.That(meta.SurfaceMap.GetStatus("F1"), Is.EqualTo(SurfaceSectorStatus.Completed));
+        var saved = JsonUtility.FromJson<SavedProgress>(SessionState.GetString(ProfileKey, ""));
+        Assert.That(CurrencyManager.Instance.TotalCores, Is.EqualTo(saved.cores));
+        Assert.That(CurrencyManager.Instance.TotalGold, Is.EqualTo(saved.gold));
+        yield return LaunchRoute(false);
+        Assert.That(RunStateManager.Instance.FinalObjectiveSatisfied, Is.True);
+        RunEndService.Instance.ReturnToBunker();
+        yield return Ready(RunEndService.BunkerSceneName);
+        Assert.That(MetaProgressionManager.Instance.EscapeProtocolCompleted, Is.True);
+        Assert.That(CurrencyManager.Instance.TotalCores, Is.EqualTo(saved.cores));
     }
 }
 #endif

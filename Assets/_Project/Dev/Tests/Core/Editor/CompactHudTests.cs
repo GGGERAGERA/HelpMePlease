@@ -22,11 +22,17 @@ public sealed class CompactHudTests
         Assert.That(vitals.gameObject.activeSelf, Is.True);
         Assert.That(vitals.GetComponent<CanvasGroup>().alpha, Is.EqualTo(1f));
         Assert.That(((RectTransform)vitals.transform).sizeDelta, Is.EqualTo(new Vector2(310f, 74f)));
-        foreach (string field in new[] { "healthText", "timerText", "currencyText" })
+        foreach (string field in new[] { "healthText", "currencyText" })
         {
             var text = (TMP_Text)data.FindProperty(field).objectReferenceValue;
             Assert.That(text.transform.IsChildOf(vitals.transform), Is.True, field);
         }
+        var timer = (TMP_Text)data.FindProperty("timerText").objectReferenceValue;
+        var objective = (Component)data.FindProperty("routeProgressView").objectReferenceValue;
+        Assert.That(timer.transform.IsChildOf(objective.transform), Is.True, "Countdown follows the sector objective");
+        var portrait = (Image)new SerializedObject(vitals).FindProperty("portrait").objectReferenceValue;
+        Assert.That(portrait.transform.IsChildOf(vitals.transform), Is.True);
+        Assert.That(portrait.raycastTarget, Is.False);
         Assert.That(vitals.transform.Find("Relay stabilization").gameObject.activeSelf, Is.False);
         Assert.That(((GameObject)data.FindProperty("bossHpPanel").objectReferenceValue).activeSelf, Is.False);
     }

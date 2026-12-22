@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using System.Collections.Generic;
 
 public sealed class BunkerRunStarter : MonoBehaviour
@@ -117,7 +116,7 @@ public sealed class BunkerRunStarter : MonoBehaviour
         if (!TryValidateRun(startingStageProfile, out CharacterData character))
             return;
 
-        if (!Application.CanStreamedLevelBeLoaded(gameplaySceneName))
+        if (!SceneTransitionOverlay.CanLoad(gameplaySceneName))
         {
             Debug.LogError($"[BunkerRunStarter] Scene '{gameplaySceneName}' is not available.", this);
             return;

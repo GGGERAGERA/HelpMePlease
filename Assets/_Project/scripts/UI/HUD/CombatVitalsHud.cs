@@ -8,6 +8,7 @@ using UnityEngine.UI;
 internal sealed class CombatVitalsHud : MonoBehaviour
 {
     [SerializeField] private CanvasGroup visibility;
+    [SerializeField] private Image portrait;
     [SerializeField] private RectTransform healthFill, relayRow, energyStat, coreStat;
     [SerializeField] private TMP_Text energy, cores, relayCaption, relayTime;
     [SerializeField] private float relayHeight = 106f;
@@ -19,6 +20,12 @@ internal sealed class CombatVitalsHud : MonoBehaviour
     private string relayFormat;
 
     internal void SetVisible(bool visible) => visibility.alpha = visible ? 1f : 0f;
+
+    internal void ShowSubject(CharacterData subject)
+    {
+        portrait.sprite = subject != null ? subject.GameplayIcon : null;
+        portrait.enabled = portrait.sprite != null;
+    }
 
     internal float Refresh(Slider health, OrbitalStationRuntime station, OrbitalRelayEvent relay)
     {

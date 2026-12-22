@@ -109,6 +109,8 @@ public sealed class RouletteSmokeTests
         camera.ControlledCamera.orthographicSize += .75f;
         bool cameraEnabled = camera.enabled; Vector3 cameraPosition = camera.transform.position; float zoom = camera.ControlledCamera.orthographicSize;
         var wallet = CurrencyManager.Instance; wallet.AddGoldExact(1000 - wallet.TotalGold);
+        var stationLabel = game.transform.Find("ArcadeLabel").gameObject;
+        bool labelWasActive = stationLabel.activeSelf;
         Time.timeScale = .75f; proxy.Interactable.Interact();
         Assert.That(game.IsOpen && game.IsRunning && panels.IsAnyPanelOpen, Is.True); Assert.That(Time.timeScale, Is.Zero);
         Assert.That(game.Session.Balance, Is.EqualTo(1000)); Assert.That(game.SelectedAmount, Is.EqualTo(25));
@@ -116,7 +118,7 @@ public sealed class RouletteSmokeTests
         var canvas = Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None).Single(c => c.name == "Subject42 Arcade");
         Assert.That(canvas.renderMode, Is.EqualTo(RenderMode.WorldSpace));
         Assert.That(canvas.sortingLayerName, Is.EqualTo("UI"));
-        Assert.That(game.transform.Find("ArcadeLabel").gameObject.activeSelf, Is.False);
+        Assert.That(stationLabel.activeSelf, Is.False);
         Assert.That(camera.ControlledCamera.orthographicSize, Is.LessThan(zoom));
         var wheel = canvas.GetComponentInChildren<RouletteWheelGraphic>();
         Assert.That(wheel.canvasRenderer.GetMesh().vertexCount, Is.GreaterThan(100)); Assert.That(wheel.canvasRenderer.cull, Is.False);
@@ -142,7 +144,7 @@ public sealed class RouletteSmokeTests
         int beforeReopen = wallet.TotalGold;
         Assert.That(panels.TryCloseForEscape(), Is.True);
         Assert.That(camera.transform.position, Is.EqualTo(cameraPosition)); Assert.That(camera.ControlledCamera.orthographicSize, Is.EqualTo(zoom));
-        Assert.That(game.transform.Find("ArcadeLabel").gameObject.activeSelf, Is.True);
+        Assert.That(stationLabel.activeSelf, Is.EqualTo(labelWasActive), "An authored hidden station label must stay hidden on close.");
         game.Open(); Assert.That(game.Session.Balance, Is.EqualTo(beforeReopen));
         int zeroSeed = 0;
         while (new System.Random(zeroSeed).Next(37) != 0) zeroSeed++;

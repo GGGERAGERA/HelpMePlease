@@ -8,6 +8,8 @@ public sealed class MissionProvider : MonoBehaviour, IBunkerInteractable
     [SerializeField] private string[] missionIds=Array.Empty<string>();
     [SerializeField] private GameObject interactionArrow;
     [SerializeField] private BunkerPanelManager panelManager;
+    [Tooltip("Keep the desk interactive for a read-only status when all assignments are unavailable.")]
+    [SerializeField] private bool showUnavailableStatus;
     private MissionService observedService;
 
     public bool HasActionableMission
@@ -55,16 +57,20 @@ public sealed class MissionProvider : MonoBehaviour, IBunkerInteractable
     {
         var service=MetaProgressionManager.Instance?.Missions;
         if(service==null)return null;
-        MissionDefinition selected=null; int best=-1;
+        MissionDefinition selected=null, unavailable=null; int best=-1;
         foreach(string id in missionIds)
         {
             var definition=service.Find(id); if(definition==null)continue;
             var state=service.GetState(id);
-            if(state==MissionState.Available&&!service.IsAvailable(id))continue;
+            if(state==MissionState.Available&&!service.IsAvailable(id))
+            {
+                if(showUnavailableStatus && unavailable==null) unavailable=definition;
+                continue;
+            }
             int priority=state==MissionState.ReadyToTurnIn?4:state==MissionState.Available?3:state==MissionState.Active||state==MissionState.ObjectiveCompleted?2:1;
             if(priority>best) { selected=definition; best=priority; }
         }
-        return selected;
+        return selected ?? unavailable;
     }
     public void Interact()
     { if(CanInteract)panelManager.OpenMission(this); }

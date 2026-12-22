@@ -12,54 +12,6 @@ PrefabInstance:
       propertyPath: m_Name
       value: PixelMenuButtonPrimary
       objectReference: {fileID: 0}
-    - target: {fileID: 3072268979454939251, guid: af974d0c828422f42a42c9a712722e0a, type: 3}
-      propertyPath: m_Colors.m_NormalColor.b
-      value: 0.67
-      objectReference: {fileID: 0}
-    - target: {fileID: 3072268979454939251, guid: af974d0c828422f42a42c9a712722e0a, type: 3}
-      propertyPath: m_Colors.m_NormalColor.g
-      value: 0.65
-      objectReference: {fileID: 0}
-    - target: {fileID: 3072268979454939251, guid: af974d0c828422f42a42c9a712722e0a, type: 3}
-      propertyPath: m_Colors.m_NormalColor.r
-      value: 0.36
-      objectReference: {fileID: 0}
-    - target: {fileID: 3072268979454939251, guid: af974d0c828422f42a42c9a712722e0a, type: 3}
-      propertyPath: m_Colors.m_SelectedColor.b
-      value: 0.95
-      objectReference: {fileID: 0}
-    - target: {fileID: 3072268979454939251, guid: af974d0c828422f42a42c9a712722e0a, type: 3}
-      propertyPath: m_Colors.m_SelectedColor.g
-      value: 0.95
-      objectReference: {fileID: 0}
-    - target: {fileID: 3072268979454939251, guid: af974d0c828422f42a42c9a712722e0a, type: 3}
-      propertyPath: m_Colors.m_SelectedColor.r
-      value: 0.58
-      objectReference: {fileID: 0}
-    - target: {fileID: 3072268979454939251, guid: af974d0c828422f42a42c9a712722e0a, type: 3}
-      propertyPath: labelColors.m_NormalColor.b
-      value: 0.92
-      objectReference: {fileID: 0}
-    - target: {fileID: 3072268979454939251, guid: af974d0c828422f42a42c9a712722e0a, type: 3}
-      propertyPath: labelColors.m_NormalColor.g
-      value: 0.91
-      objectReference: {fileID: 0}
-    - target: {fileID: 3072268979454939251, guid: af974d0c828422f42a42c9a712722e0a, type: 3}
-      propertyPath: labelColors.m_NormalColor.r
-      value: 0.78
-      objectReference: {fileID: 0}
-    - target: {fileID: 3072268979454939251, guid: af974d0c828422f42a42c9a712722e0a, type: 3}
-      propertyPath: m_Colors.m_HighlightedColor.b
-      value: 0.95
-      objectReference: {fileID: 0}
-    - target: {fileID: 3072268979454939251, guid: af974d0c828422f42a42c9a712722e0a, type: 3}
-      propertyPath: m_Colors.m_HighlightedColor.g
-      value: 0.95
-      objectReference: {fileID: 0}
-    - target: {fileID: 3072268979454939251, guid: af974d0c828422f42a42c9a712722e0a, type: 3}
-      propertyPath: m_Colors.m_HighlightedColor.r
-      value: 0.58
-      objectReference: {fileID: 0}
     - target: {fileID: 6576331593072831507, guid: af974d0c828422f42a42c9a712722e0a, type: 3}
       propertyPath: m_text
       value: "\u041D\u0410\u0427\u0410\u0422\u042C"

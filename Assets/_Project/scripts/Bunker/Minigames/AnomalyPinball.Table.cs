@@ -4,6 +4,10 @@ using UnityEngine.UI;
 
 public sealed partial class AnomalyPinball
 {
+    [SerializeField] private PinballCabinet cabinetPrefab;
+    private PinballCabinet cabinet;
+    protected override bool HasCabinet => cabinetPrefab != null;
+
     // Authored routes, rather than a random obstacle scatter. These polylines
     // are shared by rendering and the physical contact solver.
     private readonly Vector2[][] rails =
@@ -43,6 +47,18 @@ public sealed partial class AnomalyPinball
 
     protected override void BuildChrome()
     {
+        if (HasCabinet)
+        {
+            cabinet = Instantiate(cabinetPrefab, Content, false);
+            cabinet.title.text = L("ПИНБОЛ", "PINBALL");
+            Status = cabinet.wallet;
+            scoreText = cabinet.score;
+            bestText = cabinet.best;
+            Result = cabinet.instructions;
+            cabinet.lives.CopyTo(ballIcons, 0);
+            Bind(cabinet.exit, L("ВЫХОД  ESC", "EXIT  ESC"), Close, true);
+            return;
+        }
         Label(Content, L("ПИНБОЛ", "PINBALL"), new Vector2(-408, 284), new Vector2(270, 40), 22, Mint);
         Label(Content, L("A / D · рычаги\nПробел · пуск", "A / D · flippers\nSpace · launch"),
             new Vector2(-422, 206), new Vector2(270, 80), 16, Color.white);
@@ -59,10 +75,12 @@ public sealed partial class AnomalyPinball
 
     protected override void BuildGame()
     {
-        board = Rect(Content, "Pinball field", new Vector2(0, -6), new Vector2(560, 640));
-        Box(board, Vector2.zero, new Vector2(560, 640), new Color32(25, 38, 38, 255));
+        board = HasCabinet ? cabinet.playfield : Rect(Content, "Pinball field", new Vector2(0, -6), new Vector2(560, 640));
+        if (!HasCabinet)
+            Box(board, Vector2.zero, new Vector2(560, 640), new Color32(25, 38, 38, 255));
+        var railColor = HasCabinet ? new Color32(125, 193, 221, 255) : new Color32(129, 164, 151, 255);
         foreach (var path in rails)
-            for (int i = 1; i < path.Length; i++) Segment(Box(board, Vector2.zero, Vector2.one, new Color32(129, 164, 151, 255)).rectTransform, path[i - 1], path[i], 5);
+            for (int i = 1; i < path.Length; i++) Segment(Box(board, Vector2.zero, Vector2.one, railColor).rectTransform, path[i - 1], path[i], 5);
         Box(board, Local(new(260, 7)), new Vector2(108, 3), new Color32(146, 74, 60, 255));
         for (int i = 0; i < 2; i++)
         {
@@ -132,19 +150,27 @@ public sealed partial class AnomalyPinball
         for (int ball = 0; ball < 2; ball++)
             for (int i = 5; i >= 0; i--)
                 trails[ball, i] = Box(board, Vector2.zero, Vector2.one * (Radius * 2 - i), new Color(ball == 0 ? 1 : .45f, 1, 1, .18f - i * .023f), true).rectTransform;
-        ballArt = Box(board, Vector2.zero, Vector2.one * Radius * 2, Color.white, true).rectTransform;
-        bonusArt = Box(board, Vector2.zero, Vector2.one * Radius * 2, new Color32(112, 244, 244, 255), true).rectTransform;
+        ballArt = Ball(Color.white);
+        bonusArt = Ball(new Color32(112, 244, 244, 255));
         rewardText = Label(board, "+10", Vector2.zero, new Vector2(75, 28), 21, Gold);
-        launch = Button(Content, "", new Vector2(0, -354), new Vector2(290, 42), () => Launch(.8f), false);
+        launch = HasCabinet ? Bind(cabinet.launch, "", () => Launch(.8f), primary: true)
+            : Button(Content, "", new Vector2(0, -354), new Vector2(290, 42), () => Launch(.8f), false);
         launchText = launch.GetComponentInChildren<TMP_Text>();
-        var left = Button(Content, "A", new Vector2(-245, -354), new Vector2(140, 42), () => { }, false);
-        var right = Button(Content, "D", new Vector2(245, -354), new Vector2(140, 42), () => { }, false);
+        var left = HasCabinet ? cabinet.left : Button(Content, "A", new Vector2(-245, -354), new Vector2(140, 42), () => { }, false);
+        var right = HasCabinet ? cabinet.right : Button(Content, "D", new Vector2(245, -354), new Vector2(140, 42), () => { }, false);
         Hold(left, v => mouseLeft = v); Hold(right, v => mouseRight = v);
         sounds = Content.gameObject.AddComponent<AudioSource>();
         sounds.playOnAwake = false; sounds.spatialBlend = 0; sounds.ignoreListenerPause = true;
         AudioService.Instance?.RouteExternalSource(sounds, AudioCategory.UI);
         if (rewardClip == null) rewardClip = MakeSound(true);
         if (clickClip == null) clickClip = MakeSound(false);
+    }
+
+    private RectTransform Ball(Color tint)
+    {
+        var image = Box(board, Vector2.zero, Vector2.one * Radius * (HasCabinet ? 3 : 2), tint, !HasCabinet);
+        if (HasCabinet) image.sprite = cabinet.ball;
+        return image.rectTransform;
     }
 
     private void FillTriangle(Vector2[] points, Color color)
@@ -232,6 +258,10 @@ public sealed partial class AnomalyPinball
     }
     protected override void RefreshStatus()
     {
+        // The instructions share the score display; Replay clears it before the next game.
+        if (HasCabinet && IsRunning && string.IsNullOrEmpty(Result.text))
+            Result.text = L("<color=#88FFE8>A / D</color>   Рычаги\n<color=#88FFE8>Пробел</color>   Пуск",
+                "<color=#88FFE8>A / D</color>   Flippers\n<color=#88FFE8>Space</color>   Launch");
         var wallet = CurrencyManager.Instance;
         int balance = wallet != null ? wallet.TotalGold : 0;
         Status.text = L($"Золото {balance:N0}", $"Gold {balance:N0}");
@@ -239,9 +269,11 @@ public sealed partial class AnomalyPinball
         scoreText.text = L($"Очки {Score:N0}", $"Score {Score:N0}");
         bestText.text = L($"Рекорд {Mathf.Max(BestScore, Score):N0}", $"Best {Mathf.Max(BestScore, Score):N0}");
         for (int i = 0; i < ballIcons.Length; i++) ballIcons[i].color = i < lives ? Color.white : new Color32(60, 72, 73, 255);
-        launch.gameObject.SetActive(waiting || !IsRunning);
+        launch.gameObject.SetActive(HasCabinet || waiting || !IsRunning);
         launch.interactable = (paid && IsRunning || balance >= SessionCost) && (waiting || !IsRunning);
-        launchText.text = !IsRunning ? L($"Ещё партия · {SessionCost} золота", $"Play again · {SessionCost} gold") : paid
+        launchText.text = HasCabinet && !waiting && IsRunning
+            ? L($"Монеты {coinsCollected}/{MaxCoinRewards}", $"Coins {coinsCollected}/{MaxCoinRewards}")
+            : !IsRunning ? L($"Ещё партия · {SessionCost} золота", $"Play again · {SessionCost} gold") : paid
             ? L("Пуск · Пробел", "Launch · Space") : L($"Старт · {SessionCost} золота", $"Start · {SessionCost} gold");
     }
 }

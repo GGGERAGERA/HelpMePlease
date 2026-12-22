@@ -125,11 +125,30 @@ public sealed class SurfaceSectorTransitionTests
         var marker = (TacticalMapMarker)typeof(TacticalMapHUD).GetField("exitMarker", InstanceMembers).GetValue(minimap);
         Assert.That(marker.Rect.gameObject.activeSelf, Is.True);
 
+        // A player waiting on the closed doorway must know why the map did not open.
+        var hint = exit.GetComponentInChildren<TextMeshPro>(true);
+        foreach (var language in new[] { GameLanguage.English, GameLanguage.Russian })
+        {
+            LocalizationService.Instance.SetLanguage(language);
+            yield return null;
+            yield return null;
+            Assert.That(hint.isActiveAndEnabled, Is.True);
+            Assert.That(hint.text, Is.EqualTo(LocalizationService.Instance.Get("hud.exit.reenter")));
+            Directory.CreateDirectory("Artifacts/GeneratedQA/Demo8");
+            ScreenCapture.CaptureScreenshot($"Artifacts/GeneratedQA/Demo8/exit-inside-{language}.png");
+            yield return null;
+        }
         int entered = 0;
         flow.ExitReached += () => entered++;
         Vector2 away = ((Vector2)GameplayAreaService.Instance.PlayableArea.bounds.center - (Vector2)exit.transform.position).normalized;
         MovePlayer(player, (Vector2)exit.transform.position + away * 4f);
         yield return new WaitForFixedUpdate();
+        yield return null;
+        yield return null;
+        Assert.That(hint.isActiveAndEnabled, Is.True);
+        Assert.That(hint.text, Is.EqualTo(LocalizationService.Instance.Get("hud.exit.enter_route")));
+        ScreenCapture.CaptureScreenshot("Artifacts/GeneratedQA/Demo8/exit-outside.png");
+        yield return null;
         var movement = player.GetComponent<CharacterMovement2D>();
         movement.MovementIntent = () => -away;
         var rewards = UpgradeManager.Instance;

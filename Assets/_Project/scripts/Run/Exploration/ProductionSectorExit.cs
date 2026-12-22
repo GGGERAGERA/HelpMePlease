@@ -11,7 +11,8 @@ public sealed class ProductionSectorExit : MonoBehaviour
     private Material material;
     private LineRenderer ring;
     private LineRenderer glow;
-    private Transform player;
+    private Rigidbody2D player;
+    private CircleCollider2D trigger;
     private Mesh platformMesh;
     private float visualRadius;
     private float proximity;
@@ -58,7 +59,7 @@ public sealed class ProductionSectorExit : MonoBehaviour
         runFlow = flow;
         initialized = true;
 
-        CircleCollider2D trigger = GetComponent<CircleCollider2D>();
+        trigger = GetComponent<CircleCollider2D>();
         trigger.isTrigger = true;
         trigger.radius = Mathf.Max(0.5f, radius);
 
@@ -181,7 +182,7 @@ public sealed class ProductionSectorExit : MonoBehaviour
         {
             nextPlayerSearch = Time.time + 1f;
             var actor = PlayerRuntimeReference.ResolvePlayerTransform(forceLookup: true);
-            if (actor != null) player = actor;
+            if (actor != null) player = actor.GetComponent<Rigidbody2D>();
         }
         float target = player != null
             ? 1f - Mathf.InverseLerp(visualRadius, visualRadius + 4f, Vector2.Distance(player.position, transform.position))
@@ -202,7 +203,8 @@ public sealed class ProductionSectorExit : MonoBehaviour
         {
             var localization = LocalizationService.Instance;
             bool showHint = available && target > 0f && localization != null;
-            if (showHint) entryHint.text = localization.Get(entryHintKey);
+            // Opening under the player does not generate a new OnTriggerEnter2D.
+            if (showHint) entryHint.text = localization.Get(player.IsTouching(trigger) ? "hud.exit.reenter" : entryHintKey);
             entryHint.gameObject.SetActive(showHint);
         }
         if (energyParticles != null)

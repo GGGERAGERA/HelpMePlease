@@ -737,8 +737,21 @@ public sealed class RunStateManager : MonoBehaviour
         summary.SectorNumber = CurrentSector?.SectorNumber ?? CurrentLevel;
         summary.PlayerLevel = ExperienceManager.Instance != null
             ? ExperienceManager.Instance.currentLevel : savedXpLevel;
-        summary.OrbitalRingCount = OrbitalStationState == null ? 0 : OrbitalStationState.UsesTelekineticRig ? 0 : OrbitalStationState.UsesSegmentedOrbit ? OrbitalStationState.UnlockedSegmentedLevels : OrbitalStationState.Rings.Count;
-        summary.OrbitalModuleCount = OrbitalStationState?.UsesTelekineticRig==true ? OrbitalStationState.Telekinetic.Items.Count : OrbitalStationState?.Modules.Count ?? 0;
+        if (OrbitalStationState?.Telekinetic is { } build)
+        {
+            summary.GridSize = build.AvailableRadius * 2 + 1;
+            foreach (var item in build.Items)
+            {
+                if (item.IsWeapon) summary.InstalledWeapons++;
+                else if (item.IsModule || item.Kind == TelekineticPart.Energy) summary.OrbitalModuleCount++;
+            }
+        }
+        else if (OrbitalStationState != null)
+        {
+            summary.OrbitalRingCount = OrbitalStationState.UsesSegmentedOrbit
+                ? OrbitalStationState.UnlockedSegmentedLevels : OrbitalStationState.Rings.Count;
+            summary.OrbitalModuleCount = OrbitalStationState.Modules.Count;
+        }
         summary.Cores = Expedition?.Snapshot;
         return summary;
     }
@@ -758,7 +771,7 @@ public sealed class RunStateManager : MonoBehaviour
             bool confirmedVictory = reason == RunEndReason.Victory &&
                 CurrentSector != null && RunRoute.IsFinalSector(CurrentSector.SectorNumber) &&
                 RunFlowController.Instance != null && RunFlowController.Instance.IsVictoryConfirmed && FinalObjectiveSatisfied;
-            if (confirmedVictory) RegisterCompletedLevel();
+            // The final sector and its chosen route reward are committed at the exit, before the boss.
             Expedition?.Finish(reason, confirmedVictory && !developmentRun);
             lastRunSummary = PopulateSummaryDetails(new RunSummary(reason, completedLevels,
                 accumulatedKills, accumulatedRunTime, GetCurrentGoldReward(reason)));

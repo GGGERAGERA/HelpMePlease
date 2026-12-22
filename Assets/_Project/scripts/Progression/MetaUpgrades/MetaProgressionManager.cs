@@ -40,7 +40,9 @@ public sealed partial class MetaProgressionManager : MonoBehaviour
     }
     private void HandleSceneLoaded(UnityEngine.SceneManagement.Scene scene,UnityEngine.SceneManagement.LoadSceneMode mode)
     {
-        if(scene.name==RunEndService.BunkerSceneName&&(RunStateManager.Instance==null||RunStateManager.Instance.IsRunEnded))Missions?.ArriveAtBunker();
+        if (SceneTransitionOverlay.SceneName(scene) == RunEndService.BunkerSceneName &&
+            (RunStateManager.Instance == null || RunStateManager.Instance.IsRunEnded))
+            Missions?.ArriveAtBunker();
     }
     public void ConfigureSurfaceMap(SurfaceMapDefinition definition)
     {

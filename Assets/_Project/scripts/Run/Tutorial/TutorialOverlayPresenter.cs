@@ -21,11 +21,6 @@ public sealed class TutorialOverlayPresenter : MonoBehaviour
     private void OnEnable() { if (LocalizationService.Instance != null) LocalizationService.Instance.LanguageChanged += OnLanguage; }
     private void OnDisable() { if (LocalizationService.Instance != null) LocalizationService.Instance.LanguageChanged -= OnLanguage; }
     private void OnLanguage(GameLanguage language) => shownStep = TutorialStep.Completed;
-    private static readonly string[] Descriptions = {
-        "WASD — двигаться. Оружие атакует автоматически.", "Не стой на месте. Держи дистанцию.",
-        "Подбирай осколки опыта, чтобы получать усиления.", "Выбери одну награду для этого забега.",
-        "Поставь оружие на свободную точку.", "Исследуй карту, усиливайся и выполняй события.",
-        "", "Сектор завершён. Иди к выходу." };
 
     private void LateUpdate()
     {
@@ -47,19 +42,25 @@ public sealed class TutorialOverlayPresenter : MonoBehaviour
             label.anchorMin = label.anchorMax = new Vector2(0.5f, 0f);
             label.pivot = new Vector2(0.5f, 0f);
             label.anchoredPosition = new Vector2(0f, 26f * scale);
-            label.sizeDelta = new Vector2(Screen.width - 40f * scale, 82f * scale);
+            label.sizeDelta = new Vector2(Screen.width - 96f * scale, 82f * scale);
             caption.fontSizeMin = 14f * scale;
             caption.fontSizeMax = 22f * scale;
         }
         if (shownStep != tutorial.Step)
         {
             shownStep = tutorial.Step;
-            caption.text = shownStep switch
+            caption.text = LocalizationService.EnsureExists().Get(shownStep switch
             {
-                TutorialStep.FirstEvent => LocalizationService.EnsureExists().Get("tutorial.relay"),
-                TutorialStep.FirstReward => LocalizationService.EnsureExists().Get("tutorial.firstWeapon"),
-                _ => Descriptions[(int)shownStep]
-            };
+                TutorialStep.Movement => "tutorial.movement",
+                TutorialStep.FirstEnemies => "tutorial.firstEnemies",
+                TutorialStep.Experience => "tutorial.experience",
+                TutorialStep.FirstReward => "tutorial.firstWeapon",
+                TutorialStep.OrbitalPlacement => "tutorial.mount",
+                TutorialStep.SectorGoal => "tutorial.sectorGoal",
+                TutorialStep.FirstEvent => "tutorial.relay",
+                TutorialStep.Exit => "tutorial.exit",
+                _ => throw new System.ArgumentOutOfRangeException(nameof(shownStep))
+            });
         }
 
         if (tutorial.Step == TutorialStep.FirstReward && tutorial.RewardPanel != null)
@@ -118,5 +119,6 @@ public sealed class TutorialOverlayPresenter : MonoBehaviour
         if (rect.width > 0 && rect.height > 0) holes.Add(rect);
     }
     private void ApplyView(bool visible) => view.SetState(visible, holes, arrowTip, arrowDirection, scale,
-        tutorial.Step == TutorialStep.SectorGoal ? .18f : .62f, (tutorial.Step == TutorialStep.Exit ? 75f : 45f) * scale);
+        tutorial.Step switch { TutorialStep.SectorGoal => .18f, TutorialStep.FirstReward => .25f, _ => .62f },
+        (tutorial.Step == TutorialStep.Exit ? 75f : 45f) * scale);
 }
