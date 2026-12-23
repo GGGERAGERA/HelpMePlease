@@ -83,7 +83,13 @@ public sealed class BotController : IDisposable
     private EnemyProjectile[] goldenProjectiles = Array.Empty<EnemyProjectile>();
     public void ObserveGoldenProjectiles() => goldenProjectiles = UnityEngine.Object.FindObjectsByType<EnemyProjectile>(FindObjectsSortMode.None);
     public void OnObjectiveCompleted() => objectiveCompleted = true;
-    public void TickGoldenPath(float elapsed, EnemyHealth boss, WorldEventSpawner events, OrbitalRunState orbital)
+    public void TickDirectedSurvival(float elapsed)
+    {
+        Tick(elapsed);
+        direction = ChooseSafeHeading(movement.transform.position, direction, allowExit: ProductionSectorExit.ActiveExits.Any(exit => exit != null && exit.IsAvailable));
+    }
+
+    public void TickGoldenPath(float elapsed, EnemyHealth boss, WorldEventSpawner events, OrbitalRunState orbital, float? preferredBossRange = null)
     {
         Vector2 position = movement.transform.position;
         if (objective != null && objective.IsCompleted && !objective.IsFailed) objectiveCompleted = true;
@@ -94,7 +100,7 @@ public sealed class BotController : IDisposable
             Vector2 tangent = new(-delta.y, delta.x);
             float swordRadius = orbital.Modules.Where(m => m.ModuleType == OrbitalModuleKind.Saw)
                 .Select(m => orbital.Rings.First(r => r.StableRingId == m.StableRingId).Radius).DefaultIfEmpty(0f).Max();
-            float combatRadius = swordRadius > 0f ? Mathf.Max(2.5f, swordRadius + .25f) : 4.5f;
+            float combatRadius = preferredBossRange ?? (swordRadius > 0f ? Mathf.Max(2.5f, swordRadius + .25f) : 4.5f);
             Vector2 desired = delta.normalized * Mathf.Clamp((delta.magnitude - combatRadius) * 2f, -2f, 2f) + tangent.normalized;
             if (!area.IsInsidePlayableArea(position, 10f))
                 desired = ((Vector2)area.PlayableArea.bounds.center - position).normalized * 4f - delta.normalized;
@@ -175,7 +181,7 @@ public sealed class BotController : IDisposable
     }
 
     // Fixed set of headings and short lookahead; no search tree, world edits or combat shortcuts.
-    private Vector2 ChooseSafeHeading(Vector2 position, Vector2 desired)
+    private Vector2 ChooseSafeHeading(Vector2 position, Vector2 desired, bool allowExit = false)
     {
         Vector2 best = desired.normalized;
         float bestScore = float.NegativeInfinity;
@@ -187,11 +193,11 @@ public sealed class BotController : IDisposable
             Vector2 future = position + displacement;
             float score = Vector2.Dot(candidate, desired.normalized) * 2f + Vector2.Dot(candidate, direction) * .4f;
             if (!area.IsInsidePlayableArea(future, 1f)) score -= 40f;
-            if (!objectiveCompleted)
+            if (!objectiveCompleted && !allowExit)
                 foreach (var exit in ProductionSectorExit.ActiveExits)
                     if (exit != null && exit.IsAvailable && Vector2.Distance(future, exit.transform.position) < exit.GetComponent<CircleCollider2D>().radius + 1.5f)
                         score -= 100f;
-            if (!objectiveCompleted && objective is OrbitalRelayEvent relay && relay.IsStarted)
+            if (!objectiveCompleted && !allowExit && objective != null && objective is OrbitalRelayEvent relay && relay.IsStarted)
                 score -= Mathf.Max(0f, Vector2.Distance(future, relay.transform.position) - relay.ArenaRadius * .9f) * 2f;
             foreach (var enemy in EnemyHealth.ActiveInstances)
             {

@@ -135,6 +135,204 @@ public sealed class Subject42GoldenPathTests
         yield return ExerciseOutcome(RunEndReason.ReturnedToBunker);
     }
 
+    // Unlike the accelerated transition smoke: no timer assignment, teleport, invulnerability or direct enemy damage.
+    [UnityTest, Timeout(600000)]
+    public IEnumerator DirectedCombatVictoryWithPhysicalExits()
+    {
+        PrepareStartScreen();
+        PlayerPrefs.SetInt("TOTAL_GOLD", 100);
+        yield return new EnterPlayMode();
+        yield return PlayDirectedRoute();
+    }
+
+    private static IEnumerator PlayDirectedRoute()
+    {
+        GameplayRandom.Begin(49);
+        Object.FindFirstObjectByType<StartScreenController>().Begin();
+        yield return AwaitBunker();
+        Assert.That(PermanentGridProgression.TryPurchase(CurrencyManager.Instance, new Vector2Int(2, 0), 50), Is.True);
+        string mask = PermanentGridProgression.ReadMask();
+        int gold = CurrencyManager.Instance.TotalGold;
+        yield return Launch();
+        var run = RunStateManager.Instance;
+        int id = run.RunId;
+        int rewardCount = 0, optionalBuilds = 0, victoryCount = 0, goldAtVictory = -1;
+        RunFlowController.DebugVictoryConfirmed += OnVictory;
+        void OnVictory() { victoryCount++; goldAtVictory = CurrencyManager.Instance.TotalGold; }
+        try
+        {
+            for (int sector = 1; sector <= RunRoute.FinalSector; sector++)
+            {
+                var node = run.CurrentSector.RouteNode;
+                var player = Object.FindFirstObjectByType<CharacterSpawner>();
+                var station = player.Station;
+                var rig = station.Rig;
+                var movement = player.SpawnedPlayer.GetComponent<CharacterMovement2D>();
+                var health = player.SpawnedPlayer.GetComponent<PlayerHealth>();
+                var flow = RunFlowController.Instance;
+                var manager = UpgradeManager.Instance;
+                var events = Object.FindFirstObjectByType<WorldEventSpawner>();
+                Assert.That(rig.Build.PermanentField, Is.EqualTo(mask));
+                using (var bot = new BotController(movement, GameplayAreaService.Instance))
+                {
+                    float deadline = Time.realtimeSinceStartup + 105f;
+                    float nextThink = 0f, sectorStarted = Time.time;
+                    float lastHp = health.CurrentHealth, lastBossHp = -1f, lastElapsed = 0f, lastPressure = 0f;
+                    int lastInstalled = 0, lastReserve = 0;
+                    bool requestShift = false;
+                    station.LabShiftInput = (_, _, _) => requestShift;
+                    while (Time.realtimeSinceStartup < deadline && health != null && !health.IsDead && flow != null && !flow.IsVictoryConfirmed && victoryCount == 0)
+                    {
+                        lastHp = health.CurrentHealth;
+                        lastElapsed = flow.SectorElapsedTime;
+                        lastPressure = run.ThreatValue;
+                        lastInstalled = rig.Build.Items.Count;
+                        lastReserve = rig.Build.Reserve.Count;
+                        if (flow.FinalBoss != null) lastBossHp = flow.FinalBoss.CurrentHealth;
+                        if (manager.IsChoosingUpgrade && manager.DebugCurrentChoices.Count > 0)
+                        {
+                            requestShift = false;
+                            bot.Pause("Choosing build");
+                            int oldCount = rig.Build.Items.Count + rig.Build.Reserve.Count;
+                            var cards = manager.DebugCurrentChoices.ToArray();
+                            int selected = Enumerable.Range(0, cards.Length).OrderByDescending(i => PartScore(rig.Build, cards[i])).First();
+                            if (manager.DebugSelectCurrentChoice(selected))
+                            {
+                                yield return null;
+                                Assert.That(rig.Editing, Is.False, "Normal reward must not force Tab.");
+                                Assert.That(rig.Build.Items.Count + rig.Build.Reserve.Count, Is.EqualTo(oldCount + 1));
+                                rewardCount++;
+                                if (rig.Build.Reserve.Any(part => FindPlacement(rig.Build, part.Kind).HasValue) &&
+                                    station.InputOwner.TryToggleConstructor())
+                                {
+                                    optionalBuilds++;
+                                    foreach (var part in rig.Build.Reserve.OrderByDescending(p => PartPreference(rig.Build, p.Kind)).ToArray())
+                                    {
+                                        var place = FindPlacement(rig.Build, part.Kind);
+                                        if (place.HasValue) Assert.That(rig.Place(part.Kind, place.Value.cell, place.Value.turns), Is.True);
+                                    }
+                                    Assert.That(station.InputOwner.TryToggleConstructor(), Is.True);
+                                }
+                            }
+                        }
+                        if (flow.IsLevelCompleted && manager.IsRewardQueueIdle && sector < RunRoute.FinalSector && Object.FindFirstObjectByType<LevelChoiceManager>() is { IsChoosing: true }) break;
+                        if (!manager.IsRewardQueueIdle || SceneTransitionOverlay.IsTransitioning || Time.timeScale <= 0f)
+                        { requestShift = false; bot.Pause("Waiting for UI"); yield return null; continue; }
+
+                        if (flow.Phase is RunPhase.NormalSector or RunPhase.FinalBossCombat)
+                        {
+                            if (!station.BulletTime.IsActive && station.InputOwner.BulletTimeBlend < .001f)
+                                Time.timeScale = 4f; // Accelerate the simulation, not sector deadlines or damage.
+                            var relay = events?.SpawnedEvents.OfType<OrbitalRelayEvent>().FirstOrDefault(e => e != null && e.IsStarted && !e.IsCompleted && e.ActiveNode != null);
+                            var target = flow.FinalBoss != null && !flow.FinalBoss.IsDead ? flow.FinalBoss :
+                                EnemyHealth.ActiveInstances.Where(e => e != null && !e.IsDead)
+                                .OrderBy(e => (e.transform.position - player.SpawnedPlayer.transform.position).sqrMagnitude).FirstOrDefault();
+                            if (relay != null && !flow.IsExitUnlocked && health.CurrentHealth > health.MaxHealth * .65f)
+                                station.TestRigAimWorld = relay.ActiveNode.transform.position;
+                            else if (target != null) station.TestRigAimWorld = target.transform.position;
+                            if (Time.time >= nextThink)
+                            {
+                                nextThink = Time.time + .12f;
+                                bot.ObserveGoldenProjectiles();
+                                var position = (Vector2)player.SpawnedPlayer.transform.position;
+                                bool danger = Object.FindObjectsByType<EnemyProjectile>(FindObjectsSortMode.None)
+                                    .Any(p => p != null && ((Vector2)p.transform.position - position).sqrMagnitude < 16f);
+                                if (flow.FinalBoss != null && ((Vector2)flow.FinalBoss.transform.position - position).sqrMagnitude < 25f) danger = true;
+                                requestShift = danger && (station.BulletTime.IsActive ? station.BulletTime.Energy > .02f : station.BulletTime.Energy > .35f);
+                                if (flow.FinalBoss != null || (!flow.IsExitUnlocked && health.CurrentHealth > health.MaxHealth * .65f))
+                                    bot.TickGoldenPath(Time.time - sectorStarted, flow.FinalBoss, events, station.State, 6.5f);
+                                else bot.TickDirectedSurvival(Time.time - sectorStarted);
+                            }
+                        }
+                        else { requestShift = false; bot.Pause("Transition"); }
+                        yield return null;
+                    }
+                    requestShift = false;
+                    if (station != null) { station.TestRigAimWorld = null; station.LabShiftInput = null; station.InputOwner?.ReleaseBulletTime(); station.BulletTime.Release(); }
+                    Time.timeScale = 1f;
+                    Debug.Log($"[LiveRoute] S{sector}: hp={lastHp:F1}, elapsed={lastElapsed:F1}, pressure={lastPressure:F1}, bossHP={lastBossHp:F1}, kills={run.GetCurrentRunKills()}, parts={lastInstalled}/{lastReserve}, rewards={rewardCount}, victory={victoryCount}, bot={bot.State}");
+                    if (sector == RunRoute.FinalSector)
+                        Assert.That(victoryCount, Is.EqualTo(1), $"Boss was not defeated; last HP={lastHp:F1}, boss HP={lastBossHp:F1}.");
+                    else
+                    {
+                        Assert.That(health != null && !health.IsDead, Is.True, $"Live route died in sector {sector} after {lastElapsed:F1}s.");
+                        Assert.That(flow.IsLevelCompleted, Is.True, $"Bot did not reach physical exit in sector {sector}.");
+                    }
+                }
+                if (sector < RunRoute.FinalSector) Assert.That(run.CompletedLevels, Is.EqualTo(sector));
+                if (sector < RunRoute.FinalSector)
+                {
+                    yield return CoreTestSupport.Await(() => Object.FindFirstObjectByType<LevelChoiceManager>() is { IsChoosing: true });
+                    yield return EnterSector(node.Next.OrderBy(n => n.DurationSeconds).First());
+                }
+            }
+        }
+        finally { Time.timeScale = 1f; RunFlowController.DebugVictoryConfirmed -= OnVictory; }
+        Assert.That(victoryCount, Is.EqualTo(1));
+        Assert.That(optionalBuilds, Is.GreaterThan(0));
+        Assert.That(rewardCount, Is.GreaterThanOrEqualTo(5));
+        yield return AwaitBunker();
+        var presenter = Object.FindFirstObjectByType<BunkerRunSummaryPresenter>();
+        yield return CoreTestSupport.Await(() => Field<RunSummary>(presenter, "displayedSummary") != null);
+        var summary = Field<RunSummary>(presenter, "displayedSummary");
+        Assert.That(summary.EndReason, Is.EqualTo(RunEndReason.Victory));
+        Assert.That(summary.CompletedLevels, Is.EqualTo(RunRoute.FinalSector));
+        Assert.That(summary.GridUnlockedCells, Is.EqualTo(9));
+        Assert.That(goldAtVictory, Is.GreaterThanOrEqualTo(gold)); Assert.That(CurrencyManager.Instance.TotalGold, Is.EqualTo(goldAtVictory + summary.GoldEarned));
+        Assert.That(run.EndRun(RunEndReason.Victory, id), Is.Null);
+        yield return Launch();
+        Assert.That(run.ThreatValue, Is.Zero.Within(.1f));
+        Assert.That(run.OrbitalStationState.Telekinetic.PermanentField, Is.EqualTo(mask));
+        Assert.That(run.OrbitalStationState.Telekinetic.Reserve, Is.Empty);
+        Debug.Log($"[LiveRoute] Victory: rewards={rewardCount}, optional builds={optionalBuilds}, gold={summary.GoldEarned}");
+    }
+
+    private static int PartPreference(TelekineticBuild build, TelekineticPart kind)
+    {
+        int weapons = build.Items.Count(item => item.IsWeapon);
+        return kind switch
+        {
+            TelekineticPart.Sniper => weapons < 3 ? 110 : 30,
+            TelekineticPart.Pistol => weapons < 3 ? 100 : 30,
+            TelekineticPart.Shotgun => weapons < 3 ? 90 : 30,
+            TelekineticPart.FR => 85,
+            TelekineticPart.DMG => 80,
+            TelekineticPart.Pierce => 65,
+            TelekineticPart.Crit => 60,
+            _ => 40
+        };
+    }
+
+    private static int PartScore(TelekineticBuild build, UpgradeData card)
+    {
+        if (card is not OrbitalRewardData orbital || OrbitalRewardProvider.GetRigPart(orbital.RewardKind) is not TelekineticPart kind)
+            return -1;
+        return PartPreference(build, kind) + (FindPlacement(build, kind).HasValue ? 1000 : 0);
+    }
+
+    private static (Vector2Int cell, int turns)? FindPlacement(TelekineticBuild build, TelekineticPart kind)
+    {
+        int best = int.MinValue;
+        (Vector2Int cell, int turns)? result = null;
+        bool weapon = kind is TelekineticPart.Pistol or TelekineticPart.Sniper or TelekineticPart.Shotgun;
+        for (int y = -4; y <= 4; y++) for (int x = -4; x <= 4; x++) for (int turns = 0; turns < 4; turns++)
+        {
+            var cell = new Vector2Int(x, y);
+            if (!build.CanPlace(kind, cell, turns)) continue;
+            var occupied = TelekineticItem.Shape(kind).Select(offset => cell + TelekineticItem.RotateOffset(offset, turns)).ToArray();
+            int adjacent = build.Items.Count(item => item.IsWeapon != weapon &&
+                item.Footprint.Any(offset => occupied.Any(p =>
+                {
+                    var q = item.Position + TelekineticItem.RotateOffset(offset, item.QuarterTurns);
+                    return Mathf.Abs(p.x - q.x) + Mathf.Abs(p.y - q.y) == 1;
+                })));
+            int score = adjacent * 100 + (weapon ? x * 10 - Mathf.Abs(y) * 5 : -Mathf.Abs(x) - Mathf.Abs(y));
+            if (score <= best) continue;
+            best = score; result = (cell, turns);
+        }
+        return result;
+    }
+
     private static void PrepareStartScreen()
     {
         PlayerPrefs.BeginSandbox(true);
