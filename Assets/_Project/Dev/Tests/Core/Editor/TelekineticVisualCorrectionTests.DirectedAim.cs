@@ -214,6 +214,107 @@ public sealed partial class TelekineticVisualCorrectionTests
         yield return Capture("run-permanent-grid");
     }
 
+    [Category("Core"), UnityTest, Timeout(120000)]
+    public IEnumerator DirectedRelayInMvp()
+    {
+        OpenStartScreen();
+        OrbitalSlotMachine.ClearPending();
+        PlayerPrefs.DeleteKey(PermanentGridProgression.SaveKey);
+        yield return new EnterPlayMode();
+        yield return RunWeaponScenario(CheckDirectedRelay);
+    }
+
+    private static IEnumerator CheckDirectedRelay(CharacterSpawner player)
+    {
+        var station = player.Station;
+        var rig = station.Rig;
+        Assert.That(rig.Build.Items.Count, Is.EqualTo(1));
+        Assert.That(rig.Build.Items[0].Kind, Is.EqualTo(TelekineticPart.Pistol));
+        WorldRuleController.Instance?.Clear();
+        foreach (var enemy in EnemyHealth.ActiveInstances.ToArray())
+            if (enemy != null) Object.Destroy(enemy.gameObject);
+        var spawner = Object.FindFirstObjectByType<WorldEventSpawner>();
+        spawner.ClearAllDebugEvents();
+        yield return null;
+        var prefab = spawner.EventPrefabs.OfType<OrbitalRelayEvent>().FirstOrDefault(spawner.IsEventPrefabEnabled);
+        Assert.That(prefab, Is.Not.Null);
+        var bounds = GameplayAreaService.Instance.PlayableArea.bounds;
+        WorldEvent spawned = null;
+        foreach (float y in new[] { .5f, .3f, .7f })
+        {
+            foreach (float x in new[] { .5f, .3f, .7f })
+            {
+                var point = new Vector2(Mathf.Lerp(bounds.min.x, bounds.max.x, x),
+                    Mathf.Lerp(bounds.min.y, bounds.max.y, y));
+                if (spawner.SpawnSiteEventAt(prefab, point, bounds.center, bounds.size, false, out spawned))
+                    break;
+            }
+            if (spawned != null) break;
+        }
+        var relay = spawned as OrbitalRelayEvent;
+        Assert.That(relay, Is.Not.Null, "An authored production Relay must fit the arena.");
+        var start = (CircleCollider2D)typeof(OrbitalRelayEvent).GetField("startArea", Hidden).GetValue(relay);
+        var body = player.SpawnedPlayer.GetComponent<Rigidbody2D>();
+        body.position = start.transform.TransformPoint(start.offset);
+        body.transform.position = body.position;
+        body.linearVelocity = Vector2.zero;
+        Physics2D.SyncTransforms();
+        yield return CoreTestSupport.Await(() => relay.CanInteract);
+
+        var wallet = CurrencyManager.Instance;
+        var manager = UpgradeManager.Instance;
+        var movement = player.SpawnedPlayer.GetComponent<CharacterMovement2D>();
+        var oldIntent = movement.MovementIntent;
+        var mask = rig.Build.PermanentField;
+        var phases = new System.Collections.Generic.HashSet<OrbitalRelayPhase>();
+        int activations = 0, goldBeforeResult = 0, commits = 0;
+        OrbitalRelayResult? result = null;
+        relay.PhaseChanged += phase => phases.Add(phase);
+        relay.Finished += value => { result = value; goldBeforeResult = wallet.TotalGold; activations = relay.Snapshot.StabilizationActivations; };
+        manager.RewardCommitted += _ => commits++;
+        Time.captureFramerate = 30;
+        movement.MovementIntent = () => relay != null && !relay.IsCompleted
+            ? OrbitalRelayBotSteering.GetDesiredMovement(relay, station, body.position) : Vector2.zero;
+        try
+        {
+            relay.Interact();
+            Assert.That(relay.IsStarted, Is.True);
+            float deadline = Time.realtimeSinceStartup + 75f;
+            while (!result.HasValue && Time.realtimeSinceStartup < deadline)
+            {
+                if (relay != null && relay.ActiveNode != null)
+                    station.TestRigAimWorld = relay.ActiveNode.transform.position;
+                yield return null;
+            }
+            Assert.That(result.HasValue, Is.True, "Relay must complete within its active runtime.");
+            Assert.That(result.Value.Success, Is.True, "Actual mouse-directed weapon contact must stabilize all nodes.");
+            Assert.That(activations, Is.EqualTo(3));
+            Assert.That(phases.Contains(OrbitalRelayPhase.Transition), Is.True);
+            Assert.That(phases.Contains(OrbitalRelayPhase.Bonus), Is.True);
+            Assert.That(result.Value.BonusActivations, Is.GreaterThan(0));
+            Assert.That(wallet.TotalGold, Is.EqualTo(goldBeforeResult + result.Value.Gold));
+            Assert.That(result.Value.UpgradeSelections, Is.EqualTo(1));
+            movement.MovementIntent = () => Vector2.zero;
+            yield return CoreTestSupport.Await(() => manager.IsChoosingUpgrade);
+            var levels = rig.Build.Items.Concat(rig.Build.Reserve).ToDictionary(item => item.Id, item => item.Level);
+            var cards = manager.DebugCurrentChoices.Cast<OrbitalRewardData>().ToArray();
+            int index = System.Array.FindIndex(cards, card => OrbitalRewardProvider.GetRigPart(card.RewardKind).HasValue);
+            Assert.That(index, Is.GreaterThanOrEqualTo(0));
+            var promised = OrbitalRewardProvider.GetRigPart(cards[index].RewardKind).Value;
+            yield return ClickReward(index);
+            Assert.That(commits, Is.EqualTo(1));
+            AssertNewPart(rig.Build, levels, promised);
+            Assert.That(rig.Build.PermanentField, Is.EqualTo(mask));
+            Assert.That(manager.IsRewardQueueIdle, Is.True);
+            Assert.That(station.InputOwner.IsConstructing, Is.False);
+        }
+        finally
+        {
+            movement.MovementIntent = oldIntent;
+            station.TestRigAimWorld = null;
+        }
+    }
+
     private static GameObject VisibleUpgradeCard(Transform cards, int index)
     {
         for (int i = 0; i < cards.childCount; i++)
