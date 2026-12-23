@@ -198,6 +198,41 @@ public sealed partial class TelekineticVisualCorrectionTests
     }
 
     [Category("Core"), UnityTest, Timeout(120000)]
+    public IEnumerator ConstructorInspectionUsesSelectedLanguage()
+    {
+        OpenStartScreen();
+        OrbitalSlotMachine.ClearPending();
+        PlayerPrefs.DeleteKey(PermanentGridProgression.SaveKey);
+        yield return new EnterPlayMode();
+        yield return SelectVika();
+        yield return StartExpedition();
+        var station = Object.FindFirstObjectByType<OrbitalStationRuntime>();
+        Assert.That(station.Interaction.OpenConstructor(), Is.True);
+        var rig = station.Rig;
+        var language = LocalizationService.Instance;
+        var describe = typeof(TelekineticRig).GetMethod("DescribeItem",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        Assert.That(describe, Is.Not.Null);
+        string Describe(TelekineticItem part) =>
+            (string)describe.Invoke(rig, new object[] { part, rig.Build, null, false });
+        language.SetLanguage(GameLanguage.English);
+        foreach (var kind in new[] { Part.Frame, Part.DMG, Part.FR, Part.Double, Part.RIC, Part.Energy,
+                     Part.Pierce, Part.Splash, Part.Chain, Part.Crit, Part.Slow, Part.Shred, Part.Knock, Part.Echo, Part.Link })
+        {
+            var part = rig.Build.Grant(kind);
+            var description = Describe(part);
+            Assert.That(description, Is.Not.Empty, kind.ToString());
+            Assert.That(description, Does.Not.Match(@"[\u0400-\u04FF]"), kind.ToString());
+            Assert.That(description, Does.Not.StartWith("constructor."), kind.ToString());
+        }
+        var fr = rig.Build.Reserve.First(item => item.Kind == Part.FR);
+        Assert.That(Describe(fr), Does.Contain("Attack rate"));
+        language.SetLanguage(GameLanguage.Russian);
+        Assert.That(Describe(fr), Does.Match(@"[\u0400-\u04FF]"));
+        station.Interaction.CloseConstructor();
+    }
+
+    [Category("Core"), UnityTest, Timeout(120000)]
     public IEnumerator DirectedMetaPurchasesInMvp()
     {
         OpenStartScreen();

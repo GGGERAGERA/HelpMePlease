@@ -2092,6 +2092,96 @@ MonoBehaviour:
   - key: constructor.count
     ru: "Оружия на поле: {0} → {1}"
     en: "Weapons on grid: {0} → {1}"
+  - key: constructor.effect.DMG
+    ru: "Урон атак +{0:P0}"
+    en: "Attack damage +{0:P0}"
+  - key: constructor.effect.FR
+    ru: "Частота атак +{0:P0}"
+    en: "Attack rate +{0:P0}"
+  - key: constructor.effect.Double
+    ru: "Дополнительная атака"
+    en: "Extra attack"
+  - key: constructor.effect.RIC
+    ru: "Рикошеты +{0}"
+    en: "Ricochets +{0}"
+  - key: constructor.effect.Energy
+    ru: "Сила эффектов соседних модулей +{0:P0}"
+    en: "Adjacent module effects +{0:P0}"
+  - key: constructor.effect.Pierce
+    ru: "+{0} цели до рикошета. Только снаряды."
+    en: "Pierces {0} extra targets before ricocheting. Projectiles only."
+  - key: constructor.effect.Splash
+    ru: "Первое попадание залпа: {0:P0} урона соседям в радиусе {1:0.##} м."
+    en: "First hit of a volley: {0:P0} damage to nearby targets within {1:0.##} m."
+  - key: constructor.effect.Chain
+    ru: "Прямое убийство вызывает дугу: {0:P0} урона. До {1} добиваний за залп."
+    en: "Direct kills trigger an arc for {0:P0} damage. Up to {1} follow-up kills per volley."
+  - key: constructor.effect.Crit
+    ru: "Каждая атака ×{0:0.##} урона"
+    en: "Each attack deals ×{0:0.##} damage"
+  - key: constructor.effect.Slow
+    ru: "Замедляет на {0:P0} на {1:0.##} с. Предел {2:P0}."
+    en: "Slows by {0:P0} for {1:0.##} s. Cap {2:P0}."
+  - key: constructor.effect.Shred
+    ru: "Атака обходит щиты"
+    en: "Attacks bypass shields"
+  - key: constructor.effect.Knock
+    ru: "Добавляет {0:P0} разницы между базовым толчком и пределом {1:0.##}."
+    en: "Adds {0:P0} of the gap between base knockback and its cap of {1:0.##}."
+  - key: constructor.effect.Echo
+    ru: "Через {0:0.##} с повторяет атаку из прежней точки с {1:P0} урона."
+    en: "Repeats the attack from its original position after {0:0.##} s for {1:P0} damage."
+  - key: constructor.effect.Link
+    ru: "Два разных ствола рядом. Попади обоими в одну цель за {0:0.#} с для бонуса {1:P0} от первого удара."
+    en: "Needs two adjacent weapons. Hit the same target with both within {0:0.#} s for a bonus of {1:P0} of the first hit."
+  - key: constructor.effect.Frame
+    ru: "Соединяет части конструкции"
+    en: "Connects construction parts"
+  - key: constructor.moduleSuppressed
+    ru: "Отключён аномалией"
+    en: "Disabled by an anomaly"
+  - key: constructor.moduleNeedsTwo
+    ru: "Неактивен: стволов рядом {0}/2."
+    en: "Inactive: adjacent weapons {0}/2."
+  - key: constructor.moduleRecipients
+    ru: "Связано стволов: {0}"
+    en: "Connected weapons: {0}"
+  - key: constructor.moduleNoRecipient
+    ru: "Неактивен: нет подходящего оружия рядом."
+    en: "Inactive: no compatible adjacent weapon."
+  - key: constructor.hitsPerAttack
+    ru: "Ударов за атаку: {0}"
+    en: "Hits per attack: {0}"
+  - key: constructor.volleysPerAttack
+    ru: "Залпов за атаку: {0}"
+    en: "Volleys per attack: {0}"
+  - key: constructor.ricochets
+    ru: "Рикошеты: +{0}"
+    en: "Ricochets: +{0}"
+  - key: constructor.splashDamage
+    ru: "Урон по области: {0:0.##} ({1:0.##} м)"
+    en: "Area damage: {0:0.##} ({1:0.##} m)"
+  - key: constructor.chainDamage
+    ru: "Урон по цепи: {0:0.##} ({1:0.##} м)"
+    en: "Chain damage: {0:0.##} ({1:0.##} m)"
+  - key: constructor.critDamage
+    ru: "Критический урон: ×{0:0.##}"
+    en: "Critical damage: ×{0:0.##}"
+  - key: constructor.slowDamage
+    ru: "Замедление: {0:P0} на {1:0.##} с"
+    en: "Slow: {0:P0} for {1:0.##} s"
+  - key: constructor.echoCount
+    ru: "Повторов: {0} · через {1:0.##} с"
+    en: "Echoes: {0} · after {1:0.##} s"
+  - key: constructor.echoDamage
+    ru: "Урон Эхо: {0}{1}"
+    en: "Echo damage: {0}{1}"
+  - key: constructor.linkDamage
+    ru: "LINK: до +{0:0.##}, если этот ствол попал первым"
+    en: "LINK: up to +{0:0.##} if this weapon hits first"
+  - key: constructor.modulesSuppressed
+    ru: "Модули подавлены"
+    en: "Modules suppressed"
   - key: constructor.none
     ru: "На поле не останется оружия"
     en: "No weapons will remain on the grid"

@@ -428,14 +428,14 @@ namespace Subject42.Combat.Telekinetic
             previewTitle = ItemName(projected, !Build.HasPermanentField);
             if (exchanged != null)
                 previewTitle += "   ·   " + string.Format(Text(heldFromReserve ? "constructor.swapStock" : "constructor.swapGrid"), ItemName(exchanged, !Build.HasPermanentField));
-            if (projected.IsWeapon && projected.Kind != TelekineticPart.Saw)
+            if (!UsesDirectedAim && projected.IsWeapon && projected.Kind != TelekineticPart.Saw)
                 previewTitle += $"   ·   {Mathf.Repeat(projected.Heading, 360):0.#}°";
             if (projected.IsModule)
             {
                 int count = CountWeapons(projected, preview);
-                previewTitle += Suppressed ? "   ·   Подавлен" :
-                    projected.Kind == TelekineticPart.Link && count < 2 ? $"   ·   Неактивен, нужно два ствола ({count}/2)" :
-                    $"   ·   Связано стволов: {count}";
+                previewTitle += "   ·   " + (Suppressed ? Text("constructor.moduleSuppressed") :
+                    projected.Kind == TelekineticPart.Link && count < 2 ? string.Format(Text("constructor.moduleNeedsTwo"), count) :
+                    string.Format(Text("constructor.moduleRecipients"), count));
             }
             if (!preview.Items.Any(weapon => weapon.IsWeapon))
             {
@@ -629,31 +629,31 @@ namespace Subject42.Combat.Telekinetic
             ApplyModule(ref modifier, item, layout);
             string effect = item.Kind switch
             {
-                TelekineticPart.DMG => $"Урон атак +{modifier.DamageBonus:P0}",
-                TelekineticPart.FR => $"Частота атак +{modifier.RateBonus:P0}",
-                TelekineticPart.Double => "Дополнительная атака",
-                TelekineticPart.RIC => $"Рикошеты +{modifier.Ricochets}",
-                TelekineticPart.Energy => $"Сила числовых эффектов соседних модулей +{Modules.EnergyBonus * item.Level:P0}",
-                TelekineticPart.Pierce => $"+{Mathf.RoundToInt(Modules.PierceBodies * modifier.PierceStrength)} цели до рикошета. Только снаряды.",
-                TelekineticPart.Splash => $"Первое попадание залпа наносит {modifier.SplashFraction:P0} урона соседям в радиусе {Modules.SplashRadius:0.##} м.",
-                TelekineticPart.Chain => $"При прямом убийстве дуга наносит {modifier.ChainFraction:P0} урона. До {ChainMaxJumps} добиваний за залп.",
-                TelekineticPart.Crit => $"Каждая атака ×{modifier.CritMultiplier:0.##} урона",
-                TelekineticPart.Slow => $"Замедляет на {Mathf.Min(modifier.SlowReduction, 1 - MinSlowFactor):P0} на {Modules.SlowSeconds:0.##} с. Предел {1 - MinSlowFactor:P0}.",
-                TelekineticPart.Shred => "Атака обходит щиты",
-                TelekineticPart.Knock => $"Добавляет {Mathf.Clamp01(modifier.Knockback / MaxKnockback):P0} разницы между базовым толчком и пределом {MaxKnockback:0.##}.",
-                TelekineticPart.Echo => $"Через {Modules.EchoDelay:0.##} с повторяет атаку из прежней точки с {modifier.EchoFractions?[0] ?? 0:P0} урона.",
-                TelekineticPart.Link => $"Два разных ствола рядом. Попади обоими в одну цель за {TelekineticModuleTuning.LinkSeconds:0.#} с для бонуса {modifier.Links?[0].Fraction ?? 0:P0} от первого удара.",
-                _ => "Соединяет части конструкции"
+                TelekineticPart.DMG => string.Format(Text("constructor.effect.DMG"), modifier.DamageBonus),
+                TelekineticPart.FR => string.Format(Text("constructor.effect.FR"), modifier.RateBonus),
+                TelekineticPart.Double => Text("constructor.effect.Double"),
+                TelekineticPart.RIC => string.Format(Text("constructor.effect.RIC"), modifier.Ricochets),
+                TelekineticPart.Energy => string.Format(Text("constructor.effect.Energy"), Modules.EnergyBonus * item.Level),
+                TelekineticPart.Pierce => string.Format(Text("constructor.effect.Pierce"), Mathf.RoundToInt(Modules.PierceBodies * modifier.PierceStrength)),
+                TelekineticPart.Splash => string.Format(Text("constructor.effect.Splash"), modifier.SplashFraction, Modules.SplashRadius),
+                TelekineticPart.Chain => string.Format(Text("constructor.effect.Chain"), modifier.ChainFraction, ChainMaxJumps),
+                TelekineticPart.Crit => string.Format(Text("constructor.effect.Crit"), modifier.CritMultiplier),
+                TelekineticPart.Slow => string.Format(Text("constructor.effect.Slow"), Mathf.Min(modifier.SlowReduction, 1 - MinSlowFactor), Modules.SlowSeconds, 1 - MinSlowFactor),
+                TelekineticPart.Shred => Text("constructor.effect.Shred"),
+                TelekineticPart.Knock => string.Format(Text("constructor.effect.Knock"), Mathf.Clamp01(modifier.Knockback / MaxKnockback), MaxKnockback),
+                TelekineticPart.Echo => string.Format(Text("constructor.effect.Echo"), Modules.EchoDelay, modifier.EchoFractions?[0] ?? 0),
+                TelekineticPart.Link => string.Format(Text("constructor.effect.Link"), TelekineticModuleTuning.LinkSeconds, modifier.Links?[0].Fraction ?? 0),
+                _ => Text("constructor.effect.Frame")
             };
             if (!layout.IsInstalled(item)) return effect;
-            if (Suppressed) return "Отключён аномалией";
+            if (Suppressed) return Text("constructor.moduleSuppressed");
             if (ModuleFactor(item) == 0) return LocalizationService.Instance.Get("world.anomaly.glitch.block");
             if (!item.IsModule) return effect;
             int recipients = CountWeapons(item, layout);
             if (item.Kind == TelekineticPart.Link && recipients < 2)
-                return $"Неактивен. Стволов рядом {recipients}/2.\n" + effect;
+                return string.Format(Text("constructor.moduleNeedsTwo"), recipients) + "\n" + effect;
             if (!listLinks && recipients > 0) return effect;
-            return recipients > 0 ? effect + $"\nСвязано стволов: {recipients}" : "Неактивен. Нет подходящего оружия рядом.\n" + effect;
+            return recipients > 0 ? effect + "\n" + string.Format(Text("constructor.moduleRecipients"), recipients) : Text("constructor.moduleNoRecipient") + "\n" + effect;
         }
 
         private string WeaponTooltip(TelekineticItem item, TelekineticBuild layout, bool listLinks,
@@ -673,27 +673,27 @@ namespace Subject42.Combat.Telekinetic
                 lines.Add(string.Format(Text("constructor.interval"), 1f / attack.AttacksPerSecond));
             }
             else lines.Add(string.Format(Text("constructor.range"), attack.Profile.Range));
-            if (attack.Volleys > 1) lines.Add($"{(contact ? "Ударов" : "Залпов")} за атаку: {attack.Volleys}");
-            if (attack.Ricochets > 0) lines.Add($"Рикошеты: +{attack.Ricochets}");
+            if (attack.Volleys > 1) lines.Add(string.Format(contact ? Text("constructor.hitsPerAttack") : Text("constructor.volleysPerAttack"), attack.Volleys));
+            if (attack.Ricochets > 0) lines.Add(string.Format(Text("constructor.ricochets"), attack.Ricochets));
             if (!contact && attack.Profile.BodyPierces > 1) lines.Add(string.Format(Text("constructor.piercing"), attack.Profile.BodyPierces));
-            if (impact.SplashDamage > 0) lines.Add($"Урон по области: {impact.SplashDamage:0.##} ({impact.SplashRadius:0.##} м)");
-            if (impact.ChainDamage > 0) lines.Add($"Урон по цепи: {impact.ChainDamage:0.##} ({impact.ChainRadius:0.##} м)");
-            if (modifiers.CritBonus > 0) lines.Add($"Критический урон: ×{modifiers.CritMultiplier:0.##}");
-            if (impact.Slow < 1) lines.Add($"Замедление: {1 - impact.Slow:P0} на {impact.SlowSeconds:0.##} с" +
-                (impact.Slow <= MinSlowFactor ? " · предел" : ""));
+            if (impact.SplashDamage > 0) lines.Add(string.Format(Text("constructor.splashDamage"), impact.SplashDamage, impact.SplashRadius));
+            if (impact.ChainDamage > 0) lines.Add(string.Format(Text("constructor.chainDamage"), impact.ChainDamage, impact.ChainRadius));
+            if (modifiers.CritBonus > 0) lines.Add(string.Format(Text("constructor.critDamage"), modifiers.CritMultiplier));
+            if (impact.Slow < 1) lines.Add(string.Format(Text("constructor.slowDamage"), 1 - impact.Slow, impact.SlowSeconds) +
+                (impact.Slow <= MinSlowFactor ? " · " + Text("constructor.cap") : ""));
             if (attack.Profile.BypassShields) lines.Add(Text("constructor.bypass"));
             if (attack.Profile.Knockback > 0) lines.Add(string.Format(Text("constructor.knock"), attack.Profile.Knockback) +
                 (attack.Profile.Knockback >= MaxKnockback ? " · " + Text("constructor.cap") : ""));
             if (attack.Echoes > 0)
             {
-                lines.Add($"Повторов: {attack.Echoes} · через {Modules.EchoDelay:0.##} с");
-                lines.Add("Урон Эхо: " + string.Join(" + ", attack.EchoFractions.Select(f => $"{f * attack.Damage:0.##}")) + damageUnit);
+                lines.Add(string.Format(Text("constructor.echoCount"), attack.Echoes, Modules.EchoDelay));
+                lines.Add(string.Format(Text("constructor.echoDamage"), string.Join(" + ", attack.EchoFractions.Select(f => $"{f * attack.Damage:0.##}")), damageUnit));
             }
             if (attack.Impact.Links != null)
-                lines.Add($"LINK: до +{LinkBonus(attack):0.##}, если этот ствол попал первым");
+                lines.Add(string.Format(Text("constructor.linkDamage"), LinkBonus(attack)));
             if (Suppressed)
             {
-                lines.Add("Модули подавлены");
+                lines.Add(Text("constructor.modulesSuppressed"));
                 return string.Join("\n", lines);
             }
             if (!listLinks) return string.Join("\n", lines);
