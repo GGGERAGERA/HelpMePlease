@@ -92,10 +92,12 @@ public sealed class DeathResultPresentation : MonoBehaviour
         bool grid = summary.GridSize > 0;
         stationLabel.SetKey(grid ? "result.rig" : "result.orbital");
         ringsLabel.SetKey(grid ? "result.weapons" : "result.rings");
-        coreLabel.SetKey(grid ? "result.grid" : "result.core");
+        bool permanentGrid = summary.GridUnlockedCells > 0;
+        coreLabel.SetKey(permanentGrid ? "result.gridCells" : grid ? "result.grid" : "result.core");
         rings.text = (grid ? summary.InstalledWeapons : summary.OrbitalRingCount).ToString();
         modules.text = summary.OrbitalModuleCount.ToString();
-        core.text = grid ? $"{summary.GridSize}×{summary.GridSize}" : "0";
+        core.text = permanentGrid ? $"{summary.GridUnlockedCells}/{summary.GridSize * summary.GridSize - 1}"
+            : grid ? $"{summary.GridSize}×{summary.GridSize}" : "0";
         coreRewards.Show(summary.Cores);
         FitToCanvas();
     }

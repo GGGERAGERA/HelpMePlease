@@ -162,6 +162,9 @@ public sealed class Subject42GoldenPathTests
         var config = run.CurrentConfig;
         string token = run.Expedition.Snapshot.RunToken;
         var build = run.OrbitalStationState.Telekinetic;
+        var mask = build.PermanentField;
+        Assert.That(mask, Is.EqualTo(PermanentGridProgression.DefaultMask));
+        Assert.That(build.Items.Count, Is.EqualTo(1));
         var arc = AssetDatabase.LoadAssetAtPath<AnomalyItemData>("Assets/_Project/Data/Anomalies/AnomalyItems/Arc.asset");
         Assert.That(run.DebugTryGrantAnomalyItem(arc), Is.EqualTo(AnomalyGrantResult.Accepted));
 
@@ -171,7 +174,15 @@ public sealed class Subject42GoldenPathTests
         {
             var node = run.CurrentSector.RouteNode;
             Assert.That(node.SectorNumber, Is.EqualTo(sector));
+            var ownedBefore = build.Items.Concat(build.Reserve).Select(item => item.Id).ToArray();
             yield return CoreTestSupport.LeaveSectorViaExit();
+            yield return CoreTestSupport.Await(() => UpgradeManager.Instance.IsRewardQueueIdle);
+            Assert.That(build.PermanentField, Is.EqualTo(mask));
+            Assert.That(build.Items.Concat(build.Reserve).Select(item => item.Id), Is.SupersetOf(ownedBefore));
+            Assert.That(build.Items.Count + build.Reserve.Count, Is.EqualTo(ownedBefore.Length + 1));
+            Assert.That(build.Items.Concat(build.Reserve).All(item => item.Level == 1), Is.True);
+            Assert.That(Object.FindFirstObjectByType<CharacterSpawner>().Station.Rig.Editing, Is.False);
+            Debug.Log($"[DirectedRoute] Sector {sector}: reward in reserve, field {PermanentGridProgression.UnlockedCount(mask)}/80");
             if (sector == RunRoute.FinalSector)
                 yield return CoreTestSupport.Await(() => RunFlowController.Instance.Phase == RunPhase.FinalBossCombat);
             else
@@ -183,7 +194,7 @@ public sealed class Subject42GoldenPathTests
             Assert.That(run.CompletedLevels, Is.EqualTo(sector));
         }
 
-        Assert.That(build.Items.Concat(build.Reserve).Any(item => item.Level > 1), Is.True);
+        Assert.That(build.Reserve.Count, Is.EqualTo(completed));
         var player = Object.FindFirstObjectByType<CharacterSpawner>();
         var station = player.Station;
         var power = player.SpawnedPlayer.GetComponents<MonoBehaviour>()
@@ -204,13 +215,24 @@ public sealed class Subject42GoldenPathTests
         {
             // Count installed items once, even when they span two cells. Keep both kinds of spare in reserve.
             Assert.That(run.GetRunSummarySnapshot(reason).OrbitalModuleCount, Is.Zero);
-            Assert.That(build.Expand(), Is.True);
-            Assert.That(build.Install(build.Grant(TelekineticPart.Energy), Vector2Int.up), Is.True);
-            Assert.That(build.Install(build.Grant(TelekineticPart.Link), Vector2Int.right), Is.True);
-            build.Grant(TelekineticPart.Shotgun);
+            Assert.That(build.Expand(), Is.False);
+            Assert.That(station.Interaction.OpenConstructor(), Is.True);
+            build.Grant(TelekineticPart.FR);
+            build.Grant(TelekineticPart.DMG);
+            Assert.That(station.Rig.Place(TelekineticPart.FR, Vector2Int.up), Is.True);
+            Assert.That(station.Rig.Place(TelekineticPart.DMG, new Vector2Int(-1, -1)), Is.True);
+            station.Interaction.CloseConstructor();
+            build.Grant(TelekineticPart.Pistol);
             build.Grant(TelekineticPart.FR);
             var health = player.SpawnedPlayer.GetComponent<PlayerHealth>();
-            Assert.That(health.TakeDamage(health.MaxHealth * 10f, Vector2.zero), Is.True);
+            bool lethalApplied = false;
+            float deathDeadline = Time.realtimeSinceStartup + 4f;
+            while (!lethalApplied && Time.realtimeSinceStartup < deathDeadline)
+            {
+                lethalApplied = health.TakeDamage(health.MaxHealth * 10f, Vector2.zero);
+                if (!lethalApplied) yield return null;
+            }
+            Assert.That(lethalApplied, Is.True, "Existing invulnerability must expire before the lethal hit.");
             Assert.That(health.IsDead, Is.True);
             Assert.That(RunFlowController.Instance.Phase, Is.EqualTo(RunPhase.Stopped));
             Assert.That(Time.timeScale, Is.Zero);
@@ -223,14 +245,14 @@ public sealed class Subject42GoldenPathTests
                 localization.SetLanguage(language);
                 var labels = Field<RectTransform>(death, "window").GetComponentsInChildren<TMP_Text>()
                     .Select(label => label.text).ToArray();
-                foreach (string key in new[] { "result.rig", "result.weapons", "result.modules", "result.grid" })
+                foreach (string key in new[] { "result.rig", "result.weapons", "result.modules", "result.gridCells" })
                 {
                     Assert.That(localization.HasKey(key), Is.True, key);
                     Assert.That(labels, Does.Contain(localization.Get(key)), key);
                 }
                 Assert.That(Field<TMP_Text>(death, "rings").text, Is.EqualTo("1"));
                 Assert.That(Field<TMP_Text>(death, "modules").text, Is.EqualTo("2"));
-                Assert.That(Field<TMP_Text>(death, "core").text, Is.EqualTo("7×7"));
+                Assert.That(Field<TMP_Text>(death, "core").text, Is.EqualTo("8/80"), "Permanent field summary must show usable cells, not 9x9 envelope.");
                 yield return Capture(language == GameLanguage.English ? "death" : "death-Russian");
             }
             localization.SetLanguage(originalLanguage);
@@ -263,7 +285,8 @@ public sealed class Subject42GoldenPathTests
         Assert.That(summary.EndReason, Is.EqualTo(reason));
         Assert.That(summary.CompletedLevels, Is.EqualTo(completed));
         Assert.That(summary.SectorNumber, Is.EqualTo(victory ? RunRoute.FinalSector : 2));
-        Assert.That(summary.GridSize, Is.EqualTo(reason == RunEndReason.PlayerDied ? 7 : 5));
+        Assert.That(summary.GridSize, Is.EqualTo(9));
+        Assert.That(summary.GridUnlockedCells, Is.EqualTo(8));
         Assert.That(summary.InstalledWeapons, Is.EqualTo(1));
         Assert.That(summary.OrbitalModuleCount, Is.EqualTo(reason == RunEndReason.PlayerDied ? 2 : 0));
         Assert.That(summary.GoldEarned, Is.EqualTo(expectedGold));
@@ -298,7 +321,8 @@ public sealed class Subject42GoldenPathTests
         Assert.That(hp.CurrentHealth, Is.EqualTo(hp.MaxHealth));
         var rig = fresh.Station.Rig;
         Assert.That(rig.Build, Is.Not.SameAs(build));
-        Assert.That(rig.Build.AvailableRadius, Is.EqualTo(2));
+        Assert.That(rig.Build.PermanentField, Is.EqualTo(mask));
+        Assert.That(PermanentGridProgression.UnlockedCount(rig.Build.PermanentField), Is.EqualTo(8));
         Assert.That(rig.Build.Reserve, Is.Empty);
         var gun = rig.Build.Items.Single();
         Assert.That(gun.Kind, Is.EqualTo(TelekineticPart.Pistol));

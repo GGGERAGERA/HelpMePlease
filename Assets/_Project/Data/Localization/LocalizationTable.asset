@@ -1801,6 +1801,9 @@ MonoBehaviour:
   - key: result.grid
     ru: "ПОЛЕ"
     en: "GRID"
+  - key: result.gridCells
+    ru: "КЛЕТКИ"
+    en: "CELLS"
   - key: result.rings
     ru: "КОЛЬЦА"
     en: "RINGS"

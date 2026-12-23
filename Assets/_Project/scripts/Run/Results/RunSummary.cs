@@ -11,6 +11,7 @@ public sealed class RunSummary
     public int SectorNumber;
     public int PlayerLevel = 1;
     public int GridSize;
+    public int GridUnlockedCells; // Zero denotes a legacy square grid.
     public int InstalledWeapons;
     public int OrbitalRingCount;
     public int OrbitalModuleCount;

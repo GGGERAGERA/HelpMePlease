@@ -757,6 +757,8 @@ public sealed class RunStateManager : MonoBehaviour
         if (OrbitalStationState?.Telekinetic is { } build)
         {
             summary.GridSize = build.AvailableRadius * 2 + 1;
+            if (build.HasPermanentField)
+                summary.GridUnlockedCells = PermanentGridProgression.UnlockedCount(build.PermanentField);
             foreach (var item in build.Items)
             {
                 if (item.IsWeapon) summary.InstalledWeapons++;
