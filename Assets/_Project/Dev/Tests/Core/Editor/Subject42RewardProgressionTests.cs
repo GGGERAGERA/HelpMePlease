@@ -275,7 +275,9 @@ public sealed class CasinoRewardTests
     public void StoredAndNewWinsUseOnlyTheReserveOrExpansion(int persistedId, TelekineticPart expected, int count)
     {
         var symbol = (OrbitalSlotSymbol)persistedId;
-        if (symbol != OrbitalSlotSymbol.Saw) Assert.That(OrbitalSlotMachine.Symbols, Does.Contain(symbol));
+        if (symbol is OrbitalSlotSymbol.Saw or OrbitalSlotSymbol.Expansion || OrbitalSlotMachine.IsWaitingForWeaponUnlock(symbol))
+            CollectionAssert.DoesNotContain(OrbitalSlotMachine.Symbols, symbol);
+        else CollectionAssert.Contains(OrbitalSlotMachine.Symbols, symbol);
         foreach (bool custom in new[] { false, true })
         {
             var original = OrbitalRunState.CreateDefault(42, custom);

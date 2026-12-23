@@ -35,6 +35,7 @@ public sealed class BunkerSelectionEntryModel
     // Character cards show the authored gameplay visual; Icon remains the detail portrait.
     public Sprite CharacterVisual;
     public bool IsCharacter;
+    public bool IsPermanentGrid;
     public Color IconColor = Color.white;
     public Color AccentColor = StationPixelVisuals.Cyan;
     public string Feature;

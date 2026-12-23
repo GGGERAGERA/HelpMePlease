@@ -4,7 +4,7 @@ public class MetaUpgradeApplier : MonoBehaviour
 {
     [Header("Bonuses Per Level")]
     [SerializeField] private float hpPerLevel = 1f;
-    [SerializeField] private float damagePercentPerLevel = 0.05f;
+    [SerializeField] private float damagePercentPerLevel = MetaProgressionManager.GlobalDamagePercentPerLevel;
     [SerializeField] private float xpGainPercentPerLevel = 0.05f;
     [SerializeField] private float goldGainPercentPerLevel = 0.10f;
     [SerializeField] private float pickupRadiusPercentPerLevel = 0.05f;

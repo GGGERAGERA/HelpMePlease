@@ -112,6 +112,22 @@ public sealed partial class UpgradeManager : MonoBehaviour
             return false;
 
         bool weapon = profile == RewardProfile.WeaponLevel;
+        if (build.HasPermanentField)
+        {
+            var partCards = orbitalRewardProvider?.BuildRoutePartChoices(upgradePanelView.CardViews.Count, weapon);
+            if (partCards == null || partCards.Count == 0) return false;
+            orbitalStation?.InputOwner?.PrepareForExternalPause();
+            previousTimeScale = Time.timeScale;
+            Time.timeScale = 0f;
+            isChoosingUpgrade = true;
+            currentChoices = partCards;
+            currentOnClosed = () => currentChoices = null;
+            // Use the ordinary reward flow, including its eligibility and commit guard.
+            upgradePanelView.Show("reward.route.title", "reward.panel.chooseUpgrade", partCards, SelectUpgrade);
+            RewardOpened?.Invoke(upgradePanelView);
+            return true;
+        }
+
         var targets = build.RouteRewardTargets(weapon).Take(upgradePanelView.CardViews.Count).ToList();
         if (targets.Count == 0) targets.Add(null);
         var cards = new List<UpgradeData>(targets.Count);
@@ -234,6 +250,7 @@ public sealed partial class UpgradeManager : MonoBehaviour
     {
         granted = null;
         if (state == null || !state.Validate(out _)) return false;
+        if (state.Telekinetic?.HasPermanentField == true && OrbitalSlotMachine.IsWaitingForWeaponUnlock(bonus)) return false;
         var candidate = JsonUtility.FromJson<OrbitalRunState>(JsonUtility.ToJson(state));
         // JsonUtility materializes inline objects even for an uninitialized rig.
         if (!state.UsesTelekineticRig) candidate.Telekinetic = null;
@@ -708,12 +725,16 @@ public sealed partial class UpgradeManager : MonoBehaviour
         }
         upgradePanelView?.Hide();
         orbitalRewardFlow = station.RewardFlow;
-        bool started = orbitalRewardFlow.Begin(reward,
-            () => CompleteGrantedReward(reward), ReturnToCurrentChoices);
+        bool immediatePart = orbitalRewardFlow.GrantsPartToReserveImmediately(reward);
+        bool started = orbitalRewardFlow.Begin(reward, () =>
+        {
+            if (immediatePart) RewardChosen?.Invoke(reward);
+            CompleteGrantedReward(reward);
+        }, ReturnToCurrentChoices);
         if (started)
         {
             AudioService.Instance?.Play(AudioCueId.RewardSelect);
-            RewardChosen?.Invoke(reward);
+            if (!immediatePart) RewardChosen?.Invoke(reward);
         }
         if (!started && isChoosingUpgrade)
         {

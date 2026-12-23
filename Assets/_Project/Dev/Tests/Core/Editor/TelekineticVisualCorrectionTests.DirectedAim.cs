@@ -1,0 +1,228 @@
+#if UNITY_EDITOR
+using System.Collections;
+using System.Linq;
+using NUnit.Framework;
+using Subject42.Combat.OrbitalStation;
+using Subject42.Combat.Telekinetic;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+public sealed partial class TelekineticVisualCorrectionTests
+{
+    // GDD 4.2 (2026-12-23): actual production aiming follows the pointer immediately, including after a pause.
+    [UnityTest, Timeout(90000)] public IEnumerator DirectedAimInMvp()
+    {
+        OpenStartScreen();
+        yield return new EnterPlayMode();
+        yield return SelectVika();
+        var starter = Object.FindFirstObjectByType<BunkerRunStarter>();
+        starter.StartRun(starter.transform);
+        yield return CoreTestSupport.Await(() => SceneManager.GetActiveScene().name == "MVP"
+            && ProductionSceneComposition.Active is { IsReady: true } && !SceneTransitionOverlay.IsTransitioning);
+        yield return CoreTestSupport.SelectInitialRouteNode();
+        // Route selection can rebuild station state on the same frame.
+        yield return null;
+        yield return CoreTestSupport.Await(() => Object.FindFirstObjectByType<CharacterSpawner>()?.Station is { IsInitialized: true } ready
+            && ready.Rig != null && ready.State.Telekinetic != null && ready.Rig.HasWeapon);
+        var player = Object.FindFirstObjectByType<CharacterSpawner>();
+        var station = player.Station;
+        var rig = station.Rig;
+        player.SpawnedPlayer.GetComponent<PlayerHealth>().DebugInvulnerable = true;
+        var aim = typeof(OrbitalStationRuntime).GetProperty("TestRigAimWorld");
+        Assert.That(aim, Is.Not.Null, "Production must accept a world-pointer sample, independent of Q/E.");
+        Assert.That(rig, Is.Not.Null);
+        Assert.That(station.State.Telekinetic.Items.Count, Is.EqualTo(1));
+        var gun = station.State.Telekinetic.Items[0];
+        Assert.That(gun.Kind, Is.EqualTo(TelekineticPart.Pistol));
+        var mount = rig.Construction.Find(TelekineticBuild.Label(gun.Kind) + " #" + gun.Id);
+        Assert.That(mount, Is.Not.Null);
+        try
+        {
+            station.State.TelekineticAngle = 0;
+            aim.SetValue(station, (Vector2)station.Owner.Transform.position + Vector2.up * 10);
+            yield return null;
+            yield return null;
+            Assert.That(Mathf.Abs(Mathf.DeltaAngle(rig.Angle, 90)), Is.LessThan(1f));
+            Assert.That(Vector2.Dot((Vector2)mount.right, Vector2.up), Is.GreaterThan(.99f));
+            Assert.That(Vector2.Dot(((Vector2)mount.position - (Vector2)station.Owner.Transform.position).normalized, Vector2.up), Is.GreaterThan(.99f), "Starter GUN must be on the cursor-facing side of the hero.");
+            VerifyDirectedRewardsAndHud();
+            Assert.That(station.Interaction.OpenConstructor(), Is.True);
+            var constructor = Object.FindFirstObjectByType<TelekineticConstructorPanel>();
+            Assert.That(constructor, Is.Not.Null);
+            var rotateButton = (UnityEngine.UI.Button)typeof(TelekineticConstructorPanel).GetField("rotate", Hidden).GetValue(constructor);
+            Assert.That(rotateButton.gameObject.activeSelf, Is.False, "F auto-rotation must not be offered.");
+            aim.SetValue(station, (Vector2)station.Owner.Transform.position + Vector2.left * 10);
+            yield return new WaitForSecondsRealtime(.1f);
+            Assert.That(Mathf.Abs(Mathf.DeltaAngle(rig.Angle, 90)), Is.LessThan(1f), "Aim must freeze while editing.");
+            station.Interaction.CloseConstructor();
+            yield return null;
+            yield return null;
+            Assert.That(Mathf.Abs(Mathf.DeltaAngle(rig.Angle, 180)), Is.LessThan(1f));
+            Assert.That(Vector2.Dot((Vector2)mount.right, Vector2.left), Is.GreaterThan(.99f));
+            var diagonal = new Vector2(-1, -1).normalized;
+            aim.SetValue(station, (Vector2)station.Owner.Transform.position + diagonal * 10);
+            yield return null;
+            yield return null;
+            Assert.That(Vector2.Dot(((Vector2)mount.position - (Vector2)station.Owner.Transform.position).normalized, diagonal), Is.GreaterThan(.99f));
+            yield return VerifyDirectedProjectile(station, gun, diagonal);
+        }
+        finally { aim.SetValue(station, null); }
+    }
+
+    // Create the closure after EnterPlayMode: domain reload cannot retain
+    // a compiler-generated display class allocated before EnterPlayMode.
+    private static IEnumerator VerifyDirectedProjectile(OrbitalStationRuntime station, TelekineticItem gun, Vector2 diagonal)
+    {
+        var combat = (ProductionOrbitalCombatAdapter)station.Combat;
+        Vector2? flight = null;
+        void Capture(long id, int weapon, Vector2 direction) { if (weapon == gun.Id) flight = direction; }
+        combat.ProjectileSpawned += Capture;
+        try
+        {
+            gun.ShotRemaining = 0;
+            yield return CoreTestSupport.Await(() => flight.HasValue);
+            Assert.That(Vector2.Dot(flight.Value, diagonal), Is.GreaterThan(.99f), "Actual projectile must fly toward the cursor.");
+        }
+        finally { combat.ProjectileSpawned -= Capture; }
+    }
+
+    private static void VerifyDirectedRewardsAndHud()
+    {
+        var kinds = UpgradeManager.Instance.GetEligibleNormalRewards().OfType<OrbitalRewardData>()
+            .Select(reward => reward.RewardKind).ToArray();
+        CollectionAssert.Contains(kinds, OrbitalRewardKind.Pistol);
+        if (OrbitalRewardProvider.IsModuleUnlocked(OrbitalModuleKind.Shotgun))
+            CollectionAssert.Contains(kinds, OrbitalRewardKind.Shotgun);
+        else CollectionAssert.DoesNotContain(kinds, OrbitalRewardKind.Shotgun);
+        CollectionAssert.Contains(kinds, OrbitalRewardKind.Sniper);
+        CollectionAssert.DoesNotContain(kinds, OrbitalRewardKind.Saw);
+        CollectionAssert.DoesNotContain(kinds, OrbitalRewardKind.ContactDamage);
+        CollectionAssert.DoesNotContain(kinds, OrbitalRewardKind.ContactSize);
+        Assert.That(GameObject.Find("Rotation energy"), Is.Null, "Obsolete rotation energy is not a gameplay stat.");
+    }
+
+    [Test] public void PermanentFieldRules()
+    {
+        string mask = PermanentGridProgression.DefaultMask;
+        Assert.That(mask.Length, Is.EqualTo(81));
+        Assert.That(PermanentGridProgression.UnlockedCount(mask), Is.EqualTo(8));
+        Assert.That(PermanentGridProgression.CanUnlock(mask, Vector2Int.zero), Is.False);
+        Assert.That(PermanentGridProgression.CanUnlock(mask, new Vector2Int(2, 2)), Is.False, "Diagonal-only contact is insufficient.");
+        Assert.That(PermanentGridProgression.CanUnlock(mask, new Vector2Int(5, 0)), Is.False);
+        Assert.That(PermanentGridProgression.TryUnlock(mask, new Vector2Int(2, 0), out string larger), Is.True);
+        Assert.That(PermanentGridProgression.UnlockedCount(larger), Is.EqualTo(9));
+
+        var build = new TelekineticBuild();
+        Assert.That(build.TrySetPermanentField(mask), Is.True);
+        Assert.That(build.ValidateInventory(), Is.True);
+        Assert.That(build.Place(TelekineticPart.Pistol, Vector2Int.right), Is.True);
+        Assert.That(build.Place(TelekineticPart.FR, new Vector2Int(2, 0)), Is.False);
+        Assert.That(build.TrySetPermanentField(larger), Is.False, "A run snapshot cannot change.");
+        Assert.That(build.Expand(), Is.False);
+        Assert.That(build.CanMove(build.Items[0], new Vector2Int(2, 0), 0), Is.False);
+        var reloaded = JsonUtility.FromJson<TelekineticBuild>(JsonUtility.ToJson(build));
+        Assert.That(reloaded.PermanentField, Is.EqualTo(mask));
+        Assert.That(reloaded.ValidateInventory(), Is.True);
+        Assert.That(reloaded.Place(TelekineticPart.FR, new Vector2Int(2, 0)), Is.False);
+
+        var next = new TelekineticBuild();
+        Assert.That(next.TrySetPermanentField(larger), Is.True);
+        Assert.That(next.Place(TelekineticPart.Pistol, Vector2Int.right), Is.True);
+        Assert.That(next.Place(TelekineticPart.FR, new Vector2Int(2, 0)), Is.True);
+        Assert.That(next.Place(TelekineticPart.Shotgun, new Vector2Int(1, 1)), Is.False, "Whole footprint must fit.");
+
+        // Test the same wallet/save boundary used by bunker purchases, in an isolated profile.
+        bool ownSandbox = !PlayerPrefs.IsSandboxActive;
+        if (ownSandbox) PlayerPrefs.BeginSandbox(true);
+        var fixture = new GameObject("Permanent grid wallet test");
+        try
+        {
+            Assert.That(PlayerPrefs.IsSandboxActive, Is.True);
+            Assert.That(CurrencyManager.Instance == null, Is.True);
+            PlayerPrefs.SetInt("TOTAL_GOLD", 100);
+            PlayerPrefs.DeleteKey(PermanentGridProgression.SaveKey);
+            var wallet = fixture.AddComponent<CurrencyManager>();
+            wallet.AddGoldExact(100 - wallet.TotalGold);
+            Assert.That(wallet.TotalGold, Is.EqualTo(100));
+            Assert.That(PermanentGridProgression.TryPurchase(wallet, new Vector2Int(2, 0), 60), Is.True);
+            Assert.That(wallet.TotalGold, Is.EqualTo(40));
+            Assert.That(PermanentGridProgression.ReadMask(), Is.EqualTo(larger));
+            Assert.That(PermanentGridProgression.TryPurchase(wallet, new Vector2Int(2, 0), 30), Is.False);
+            Assert.That(PermanentGridProgression.TryPurchase(wallet, new Vector2Int(3, 0), 60), Is.False);
+            Assert.That(wallet.TotalGold, Is.EqualTo(40));
+            Assert.That(PermanentGridProgression.ReadMask(), Is.EqualTo(larger));
+            Assert.That(build.PermanentField, Is.EqualTo(mask));
+        }
+        finally
+        {
+            Object.DestroyImmediate(fixture);
+            if (ownSandbox) PlayerPrefs.EndSandbox();
+        }
+    }
+
+
+    [UnityTest, Timeout(90000)] public IEnumerator PermanentGridInUpgradeStation()
+    {
+        OpenStartScreen();
+        yield return new EnterPlayMode();
+        yield return SelectVika();
+        PlayerPrefs.DeleteKey(PermanentGridProgression.SaveKey);
+        PlayerPrefs.DeleteKey("ORBITAL_SLOT_PENDING");
+        var currency = CurrencyManager.Instance;
+        currency.AddGoldExact(100 - currency.TotalGold);
+        var panels = Object.FindFirstObjectByType<BunkerPanelManager>();
+        panels.OpenUpgrade();
+        yield return null;
+        var card = GameObject.Find("SelectionCard_directed-grid");
+        Assert.That(card, Is.Not.Null, "Grid must be the first upgrade entry.");
+        Assert.That(VisibleUpgradeCard(card.transform.parent, 0), Is.SameAs(card));
+        card.GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+        yield return null;
+        var cell = GameObject.Find("GridCell_2_0");
+        Assert.That(cell, Is.Not.Null);
+        var select = cell.GetComponent<UnityEngine.UI.Button>();
+        Assert.That(select.interactable, Is.True);
+        select.onClick.Invoke();
+        var buy = GameObject.Find("PurchaseGridCell").GetComponent<UnityEngine.UI.Button>();
+        Assert.That(buy.interactable, Is.True);
+        yield return Capture("bunker-permanent-grid");
+        buy.onClick.Invoke();
+        yield return null;
+        Assert.That(currency.TotalGold, Is.EqualTo(50));
+        Assert.That(PermanentGridProgression.UnlockedCount(PermanentGridProgression.ReadMask()), Is.EqualTo(9));
+        Assert.That(card.transform.parent.childCount, Is.GreaterThan(1), "Other upgrades must still be listed.");
+        var next = VisibleUpgradeCard(card.transform.parent, 1).GetComponent<UnityEngine.UI.Button>();
+        next.onClick.Invoke();
+        yield return null;
+        Assert.That(GameObject.Find("PurchaseGridCell"), Is.Null, "Ordinary upgrade restores its existing detail view.");        panels.CloseAll(false);
+        var starter = Object.FindFirstObjectByType<BunkerRunStarter>();
+        starter.StartRun(starter.transform);
+        yield return CoreTestSupport.Await(() => SceneManager.GetActiveScene().name == "MVP"
+            && ProductionSceneComposition.Active is { IsReady: true } && !SceneTransitionOverlay.IsTransitioning);
+        yield return CoreTestSupport.SelectInitialRouteNode();
+        var player = Object.FindFirstObjectByType<CharacterSpawner>();
+        var build = player.Station.Rig.Build;
+        Assert.That(build.HasPermanentField, Is.True);
+        Assert.That(PermanentGridProgression.UnlockedCount(build.PermanentField), Is.EqualTo(9));
+        Assert.That(build.IsUnlockedCell(new Vector2Int(2, 0)), Is.True);
+        Assert.That(build.IsUnlockedCell(new Vector2Int(2, 1)), Is.False);
+        Assert.That(build.Expand(), Is.False);
+        Assert.That(build.CanFitFootprint(TelekineticPart.Chain), Is.False);
+        VerifyDirectedRewardsAndHud();
+        Assert.That(player.Station.Interaction.OpenConstructor(), Is.True);
+        yield return Capture("run-permanent-grid");
+    }
+
+    private static GameObject VisibleUpgradeCard(Transform cards, int index)
+    {
+        for (int i = 0; i < cards.childCount; i++)
+        {
+            var child = cards.GetChild(i).gameObject;
+            if (!child.activeInHierarchy || child.GetComponent<BunkerSelectionCardView>() == null) continue;
+            if (index-- == 0) return child;
+        }
+        return null;
+    }
+}
+#endif

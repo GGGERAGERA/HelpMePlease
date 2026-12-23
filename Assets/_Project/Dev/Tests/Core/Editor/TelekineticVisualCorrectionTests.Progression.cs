@@ -39,17 +39,17 @@ public sealed partial class TelekineticVisualCorrectionTests
         {
             var run = RunStateManager.Instance;
             Assert.That(run.CurrentLevel, Is.EqualTo(sector));
-            Assert.That(OrbitalSlotMachine.Pending, Is.EqualTo(OrbitalSlotSymbol.None));
+            Assert.That((int)OrbitalSlotMachine.Pending, Is.EqualTo(6), "Historic ring prize is retained until migration.");
             var build = run.OrbitalStationState.Telekinetic;
-            Assert.That(build.AvailableRadius, Is.EqualTo(3), "Only the pending ring can expand the starting grid.");
+            Assert.That(build.PermanentField, Is.EqualTo(PermanentGridProgression.DefaultMask));
             var manager = UpgradeManager.Instance;
             manager.ShowLevelUpChoices(sector + 1);
             var choices = manager.DebugCurrentChoices.Cast<OrbitalRewardData>().ToArray();
             Assert.That(choices.Length, Is.EqualTo(3));
-            Assert.That(choices.Any(c => c.RewardKind == Card.RigExpansion), Is.EqualTo(sector == 5));
-            yield return ClickReward(sector == 5 ? 2 : 0);
-            if (sector == 5) Assert.That(build.AvailableRadius, Is.EqualTo(4));
-            else yield return NextSector();
+            Assert.That(choices.Any(c => c.RewardKind == Card.RigExpansion), Is.False);
+            yield return ClickReward(0);
+            Assert.That(build.PermanentField, Is.EqualTo(PermanentGridProgression.DefaultMask));
+            if (sector < 5) yield return NextSector();
         }
     }
 
@@ -58,13 +58,21 @@ public sealed partial class TelekineticVisualCorrectionTests
         var run = RunStateManager.Instance;
         int previous = run.CurrentLevel;
         var build = run.OrbitalStationState.Telekinetic;
-        var owned = build.Items.Concat(build.Reserve).ToArray();
+        var mask = build.PermanentField;
         bool weapon = run.CurrentSector.RouteNode.RewardProfile == RewardProfile.WeaponLevel;
-        var target = owned.Where(item => (weapon ? item.IsWeapon : item.CanMerge) && item.Level < 3)
-            .OrderBy(item => item.Level).FirstOrDefault();
-        var levels = owned.ToDictionary(item => item.Id, item => item.Level);
-        int radius = build.AvailableRadius;
-        yield return CoreTestSupport.LeaveSectorViaExit();
+        var levels = build.Items.Concat(build.Reserve).ToDictionary(item => item.Id, item => item.Level);
+        yield return CoreTestSupport.LeaveSectorViaExit(false);
+        var manager = UpgradeManager.Instance;
+        var cards = manager.DebugCurrentChoices.OfType<OrbitalRewardData>().ToArray();
+        Assert.That(cards, Has.Length.EqualTo(manager.DebugCurrentChoices.Count), "Route should offer new parts, not ranks.");
+        Assert.That(cards, Is.Not.Empty);
+        Assert.That(cards.All(card => OrbitalRewardProvider.GetModuleKind(card.RewardKind) is not OrbitalModuleKind kind ||
+            OrbitalRewardProvider.IsModuleUnlocked(kind)), Is.True, "Sector rewards cannot contain locked weapons.");
+        var promised = OrbitalRewardProvider.GetRigPart(cards[0].RewardKind).Value;
+        Assert.That(TelekineticRig.WeaponKind(promised), Is.EqualTo(weapon));
+        Assert.That(manager.DebugSelectCurrentChoice(0), Is.True);
+        Assert.That(manager.DebugSelectCurrentChoice(0), Is.False, "A second click must not grant again.");
+        Assert.That(Object.FindFirstObjectByType<OrbitalStationRuntime>().InputOwner.IsConstructing, Is.False);
         var choice = Object.FindFirstObjectByType<LevelChoiceManager>();
         yield return CoreTestSupport.Await(() => choice.IsChoosing);
         Assert.That(choice.DebugSelectFirstRule(), Is.True);
@@ -73,17 +81,155 @@ public sealed partial class TelekineticVisualCorrectionTests
         Object.FindFirstObjectByType<EnemySpawner>().StopSpawning();
         Object.FindFirstObjectByType<CharacterSpawner>().SpawnedPlayer.GetComponent<PlayerHealth>().DebugInvulnerable = true;
         build = run.OrbitalStationState.Telekinetic;
-        Assert.That(build.AvailableRadius, Is.EqualTo(radius));
+        Assert.That(build.PermanentField, Is.EqualTo(mask));
+        AssertNewPart(build, levels, promised);
+    }
+
+    private static void AssertNewPart(TelekineticBuild build, System.Collections.Generic.Dictionary<int, int> levels, Part promised)
+    {
         var after = build.Items.Concat(build.Reserve).ToList();
-        Assert.That(after.Count, Is.EqualTo(owned.Length + (target == null ? 1 : 0)));
-        foreach (var item in owned)
-            Assert.That(after.Single(p => p.Id == item.Id).Level, Is.EqualTo(levels[item.Id] + (target == item ? 1 : 0)));
-        if (target == null)
-        {
-            var bonus = build.Reserve.Single(item => !levels.ContainsKey(item.Id));
-            Assert.That(bonus.Kind, Is.EqualTo(weapon ? Part.Pistol : Part.DMG));
-            Assert.That(bonus.Level, Is.EqualTo(2));
-        }
+        Assert.That(after.Count, Is.EqualTo(levels.Count + 1));
+        foreach (var old in levels)
+            Assert.That(after.Single(p => p.Id == old.Key).Level, Is.EqualTo(old.Value));
+        var bonus = build.Reserve.Single(item => !levels.ContainsKey(item.Id));
+        Assert.That(bonus.Kind, Is.EqualTo(promised));
+        Assert.That(bonus.Level, Is.EqualTo(1));
+    }
+
+    [Category("Core"), UnityTest, Timeout(120000)]
+    public IEnumerator DirectedRunRewardsInMvp()
+    {
+        OpenStartScreen();
+        OrbitalSlotMachine.ClearPending();
+        PlayerPrefs.DeleteKey(PermanentGridProgression.SaveKey);
+        yield return new EnterPlayMode();
+        yield return SelectVika();
+        yield return StartExpedition();
+        yield return NextSector();
+        var run = RunStateManager.Instance;
+        var build = run.OrbitalStationState.Telekinetic;
+        var mask = build.PermanentField;
+        var levels = build.Items.Concat(build.Reserve).ToDictionary(item => item.Id, item => item.Level);
+        var manager = UpgradeManager.Instance;
+        manager.ShowLevelUpChoices(2);
+        var choice = manager.DebugCurrentChoices.Cast<OrbitalRewardData>()
+            .Select((card, index) => (card, index))
+            .First(entry => OrbitalRewardProvider.GetRigPart(entry.card.RewardKind).HasValue);
+        var promised = OrbitalRewardProvider.GetRigPart(choice.card.RewardKind).Value;
+        Assert.That(manager.DebugSelectCurrentChoice(choice.index), Is.True);
+        Assert.That(manager.DebugSelectCurrentChoice(choice.index), Is.False);
+        Assert.That(manager.IsRewardQueueIdle, Is.True, "XP grant must not force construction.");
+        Assert.That(build.PermanentField, Is.EqualTo(mask));
+        AssertNewPart(build, levels, promised);
+        yield return Subject42RewardProgressionTests.CheckChest();
+        var station = Object.FindFirstObjectByType<OrbitalStationRuntime>();
+        Assert.That(station.InputOwner.IsConstructing, Is.False);
+        var rig = station.Rig;
+        Assert.That(station.Interaction.OpenConstructor(), Is.True);
+        build.Grant(Part.FR);
+        build.Grant(Part.FR);
+        var gun = build.Items.Single(item => item.IsWeapon);
+        float baseRate = rig.RateFactor(gun);
+        Assert.That(rig.Place(Part.FR, new Vector2Int(1, 1)), Is.True);
+        var first = build.At(new Vector2Int(1, 1));
+        var second = build.Reserve.First(item => item.Kind == Part.FR);
+        float firstRate = rig.RateFactor(gun);
+        Assert.That(rig.Merge(first, second), Is.False, "Permanent field uses independent parts.");
+        Assert.That(build.Reserve.Contains(second), Is.True);
+        Assert.That(first.Level, Is.EqualTo(1));
+        Assert.That(rig.Place(Part.FR, new Vector2Int(1, -1)), Is.True);
+        Assert.That(firstRate, Is.GreaterThan(baseRate));
+        Assert.That(rig.RateFactor(gun) - firstRate, Is.EqualTo(firstRate - baseRate).Within(.001f));
+        station.Interaction.CloseConstructor();
+    }
+
+    [Category("Core"), UnityTest, Timeout(120000)]
+    public IEnumerator DirectedMetaPurchasesInMvp()
+    {
+        OpenStartScreen();
+        OrbitalSlotMachine.ClearPending();
+        PlayerPrefs.DeleteKey(PermanentGridProgression.SaveKey);
+        PlayerPrefs.SetInt("META_DAMAGE_LEVEL", 0);
+        PlayerPrefs.SetInt("META_UPGRADE_INVESTED_Damage", 0);
+        PlayerPrefs.SetInt("META_ORBITAL_MODULE_LEVEL_Pistol", 1);
+        PlayerPrefs.SetInt("META_ORBITAL_MODULE_INVESTED_Pistol", 0);
+        PlayerPrefs.SetInt("BunkerStationLevel_Weapon", 3);
+        PlayerPrefs.SetInt("META_ORBITAL_MODULE_LEVEL_Saw", 2);
+        PlayerPrefs.SetInt("META_ORBITAL_MODULE_INVESTED_Saw", 20);
+        yield return new EnterPlayMode();
+        yield return SelectVika();
+        var meta = MetaProgressionManager.Instance;
+        var wallet = CurrencyManager.Instance;
+        wallet.AddGoldExact(500 - wallet.TotalGold);
+        Assert.That(meta.BuyUpgrade(MetaUpgradeType.Damage), Is.True);
+        Assert.That(meta.TryInvestGoldOrbitalModule(OrbitalModuleKind.Pistol, 100, out int paid), Is.True);
+        Assert.That(paid, Is.EqualTo(100));
+        Assert.That(wallet.TotalGold, Is.EqualTo(300));
+        var hub = Object.FindFirstObjectByType<BunkerSelectionSourceHub>();
+        CollectionAssert.AreEquivalent(new[] { "Pistol", "Shotgun", "Sniper" },
+            hub.Weapons.BuildModel().Entries.Select(entry => entry.Id));
+        Assert.That(meta.TryInvestGoldOrbitalModule(OrbitalModuleKind.Saw, 100, out _), Is.False);
+        Assert.That(wallet.TotalGold, Is.EqualTo(300), "Retired weapon must not take new gold.");
+        Assert.That(meta.GetOrbitalModuleLevel(OrbitalModuleKind.Saw), Is.EqualTo(2));
+        Assert.That(meta.GetOrbitalModuleInvestedGold(OrbitalModuleKind.Saw), Is.EqualTo(20));
+        yield return StartExpedition();
+        AssertMetaDamage();
+        yield return NextSector();
+        AssertMetaDamage();
+    }
+
+    private static void AssertMetaDamage()
+    {
+        var rig = Object.FindFirstObjectByType<OrbitalStationRuntime>().Rig;
+        var gun = rig.Build.Items.Single(item => item.IsWeapon);
+        Assert.That(gun.Level, Is.EqualTo(1));
+        Assert.That(rig.BaseDamage(gun), Is.EqualTo(rig.Settings(gun).Damage * 1.05f * 1.1f).Within(.001f),
+            "Stored global and weapon-class bonuses must apply once to the actual starter shot.");
+    }
+
+    [Category("Core"), UnityTest, Timeout(120000)]
+    public IEnumerator LockedWeaponsStayOutOfRewardsInMvp()
+    {
+        OpenStartScreen();
+        OrbitalSlotMachine.ClearPending();
+        PlayerPrefs.DeleteKey(PermanentGridProgression.SaveKey);
+        PlayerPrefs.SetInt("BunkerStationLevel_Weapon", 1);
+        yield return new EnterPlayMode();
+        yield return SelectVika();
+        var hub = Object.FindFirstObjectByType<BunkerSelectionSourceHub>();
+        Assert.That(hub.Weapons.BuildModel().Entries.Single(entry => entry.Id == "Shotgun").Locked, Is.True);
+        CollectionAssert.DoesNotContain(OrbitalSlotMachine.Symbols, OrbitalSlotSymbol.Shotgun);
+        var wallet = CurrencyManager.Instance;
+        wallet.AddGoldExact(200 - wallet.TotalGold);
+        Assert.That(OrbitalSlotMachine.DebugSpin(wallet, OrbitalSlotSymbol.Shotgun,
+            OrbitalSlotSymbol.Shotgun, OrbitalSlotSymbol.Shotgun, out _), Is.False);
+        Assert.That(wallet.TotalGold, Is.EqualTo(200));
+        // A prize already won by the old version is retained until its type opens.
+        PlayerPrefs.SetInt("ORBITAL_SLOT_PENDING", 10);
+        yield return StartExpedition();
+        var run = RunStateManager.Instance;
+        var build = run.OrbitalStationState.Telekinetic;
+        Assert.That(OrbitalSlotMachine.Pending, Is.EqualTo(OrbitalSlotSymbol.Shotgun));
+        Assert.That(build.Items.Concat(build.Reserve).Any(item => item.Kind == Part.Shotgun), Is.False);
+        var manager = UpgradeManager.Instance;
+        Assert.That(manager.GetEligibleNormalRewards().OfType<OrbitalRewardData>()
+            .Any(card => card.RewardKind == Card.Shotgun), Is.False);
+        manager.ShowLevelUpChoices(2);
+        Assert.That(manager.DebugCurrentChoices.OfType<OrbitalRewardData>()
+            .Any(card => card.RewardKind == Card.Shotgun), Is.False);
+        yield return ClickReward(0);
+        yield return NextSector();
+        var state = run.OrbitalStationState;
+        Assert.That(UpgradeManager.TryGrantPendingCasinoBonus(state, OrbitalSlotSymbol.Shotgun, out _), Is.False);
+
+        // Model the completed station purchase in the isolated profile.
+        PlayerPrefs.SetInt("BunkerStationLevel_Weapon", 3);
+        CollectionAssert.Contains(OrbitalSlotMachine.Symbols, OrbitalSlotSymbol.Shotgun);
+        Assert.That(UpgradeManager.Instance.GetEligibleNormalRewards().OfType<OrbitalRewardData>()
+            .Any(card => card.RewardKind == Card.Shotgun), Is.True);
+        Assert.That(UpgradeManager.TryGrantPendingCasinoBonus(state, OrbitalSlotSymbol.Shotgun, out var granted), Is.True);
+        Assert.That(granted.Telekinetic.Reserve.Any(item => item.Kind == Part.Shotgun), Is.True);
+        Assert.That(state.Telekinetic.Reserve.Any(item => item.Kind == Part.Shotgun), Is.False);
     }
 
     private static IEnumerator ClickReward(int index)
@@ -108,40 +254,31 @@ public sealed partial class TelekineticVisualCorrectionTests
             var manager = UpgradeManager.Instance;
             var build = run.OrbitalStationState.Telekinetic;
             Assert.That(run.CurrentLevel, Is.EqualTo(sector));
-            Assert.That(build.AvailableRadius, Is.EqualTo(sector <= 3 ? 2 : 3));
+            var mask = build.PermanentField;
+            Assert.That(build.HasPermanentField, Is.True);
             Assert.That(run.AnomalyInventory.IsEmpty, Is.True, "Passing a site must not grant an ability.");
             Assert.That(manager.GetEligibleNormalRewards().Cast<OrbitalRewardData>()
-                .Any(card => card.RewardKind == Card.RigExpansion), Is.False, "No automatic expansion in a reel.");
+                .Any(card => card.RewardKind == Card.RigExpansion), Is.False);
             if (sector == 3)
-            {
                 yield return Subject42RewardProgressionTests.CheckChest();
-                Assert.That(build.AvailableRadius, Is.EqualTo(2));
-            }
             int commits = 0;
             manager.RewardCommitted += _ => commits++;
             int hands = sector == 3 || sector == 5 ? 2 : 1;
             for (int i = 0; i < hands; i++)
             {
-                bool offered = sector == 3 || sector == 5 && i == 0;
-                bool take = offered && (sector == 5 || i == 1);
-                int before = build.AvailableRadius;
                 manager.ShowLevelUpChoices(++level);
                 var choices = manager.DebugCurrentChoices.Cast<OrbitalRewardData>().ToArray();
                 Assert.That(choices.Length, Is.EqualTo(3));
                 Assert.That(choices.Select(c => c.RewardKind).Distinct().Count(), Is.EqualTo(3));
-                Assert.That(OrbitalRewardProvider.GetModuleKind(choices[0].RewardKind).HasValue);
-                if (sector == 1) Assert.That(choices[0].RewardKind, Is.Not.EqualTo(Card.Pistol));
-                Assert.That(OrbitalRewardProvider.GetRigPart(choices[1].RewardKind).HasValue);
-                Assert.That(OrbitalRewardProvider.GetModuleKind(choices[1].RewardKind), Is.Null);
-                Assert.That(choices[2].RewardKind == Card.RigExpansion, Is.EqualTo(offered));
-                if (i == 0 && sector is 1 or 3 or 5)
-                {
-                    yield return new WaitForSecondsRealtime(.45f);
-                    yield return Capture("offers-" + sector);
-                }
-                yield return ClickReward(take ? 2 : sector == 1 ? 0 : 1);
+                Assert.That(choices.Any(card => card.RewardKind == Card.RigExpansion), Is.False);
+                var index = System.Array.FindIndex(choices, card => OrbitalRewardProvider.GetRigPart(card.RewardKind).HasValue);
+                Assert.That(index, Is.GreaterThanOrEqualTo(0));
+                var promised = OrbitalRewardProvider.GetRigPart(choices[index].RewardKind).Value;
+                var levels = build.Items.Concat(build.Reserve).ToDictionary(item => item.Id, item => item.Level);
+                yield return ClickReward(index);
                 Assert.That(commits, Is.EqualTo(i + 1));
-                Assert.That(build.AvailableRadius, Is.EqualTo(before + (take ? 1 : 0)));
+                Assert.That(build.PermanentField, Is.EqualTo(mask));
+                AssertNewPart(build, levels, promised);
                 Assert.That(build.ValidateInventory(), Is.True);
             }
             if (sector < 5) yield return NextSector();

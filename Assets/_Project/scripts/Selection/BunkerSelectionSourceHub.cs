@@ -319,7 +319,11 @@ public sealed class BunkerSelectionSourceHub : MonoBehaviour
         model.ShowConfirmButton = false;
         MetaProgressionManager progression = MetaProgressionManager.EnsureExists();
         progression.ReloadFromStorage();
-        AddNonNull(modules, presentation => AddOrbitalModuleCard(model, presentation, progression));
+        AddNonNull(modules, presentation =>
+        {
+            if (OrbitalRewardProvider.GetRigPart(presentation.Kind) is TelekineticPart part && part != TelekineticPart.Saw)
+                AddOrbitalModuleCard(model, presentation, progression);
+        });
         model.SelectedId = model.Entries.Count > 0
             ? model.Entries[0].Id : null;
         FinalizeUnlockPresentation(model);
@@ -425,7 +429,8 @@ public sealed class BunkerSelectionSourceHub : MonoBehaviour
         var profile = OrbitalPresentationConfig.Active.TelekineticRigPrefab.WeaponProfile(part);
         var localization = LocalizationService.Instance;
         int level = progression.GetOrbitalModuleLevel(kind);
-        float damage = profile.Damage * MetaProgressionManager.GetOrbitalModuleDamageMultiplier(level);
+        float damage = profile.Damage * MetaProgressionManager.GetOrbitalModuleDamageMultiplier(level) *
+            MetaProgressionManager.GetStoredGlobalDamageMultiplier();
         bool contact = part == TelekineticPart.Saw;
         float reach = contact ? profile.ContactRadius : profile.Range;
         float interval = contact ? profile.ContactHitInterval : profile.FireInterval;
@@ -450,6 +455,16 @@ public sealed class BunkerSelectionSourceHub : MonoBehaviour
         model.CloseOnConfirm = false;
 
         model.ShowConfirmButton = false;
+        model.Entries.Add(new BunkerSelectionEntryModel
+        {
+            Id = "directed-grid",
+            DisplayName = string.Format(LocalizationService.Instance.Get("bunker.grid.card"),
+                PermanentGridProgression.UnlockedCount(PermanentGridProgression.ReadMask())),
+            Icon = OrbitalRewardIconResolver.Resolve(OrbitalRewardKind.RigExpansion).Sprite,
+            IsPermanentGrid = true,
+            CanConfirm = false,
+            AccentColor = StationPixelVisuals.Cyan
+        });
         AddNonNull(upgrades, presentation =>
         {
             var entry = new BunkerSelectionEntryModel
@@ -754,7 +769,7 @@ public sealed class BunkerSelectionSourceHub : MonoBehaviour
         return type switch
         {
             MetaUpgradeType.Hp => string.Format(LocalizationService.Instance.Get("bunker.bonus_hp"), level),
-            MetaUpgradeType.Damage => string.Format(LocalizationService.Instance.Get("bunker.bonus_damage"), level * 5),
+            MetaUpgradeType.Damage => string.Format(LocalizationService.Instance.Get("bunker.bonus_damage"), Mathf.RoundToInt(level * MetaProgressionManager.GlobalDamagePercentPerLevel * 100f)),
             MetaUpgradeType.MoveSpeed => string.Format(LocalizationService.Instance.Get("bunker.bonus_speed"), level * 3),
             MetaUpgradeType.XpGain => string.Format(LocalizationService.Instance.Get("bunker.bonus_xp"), level * 5),
             MetaUpgradeType.GoldGain => string.Format(LocalizationService.Instance.Get("bunker.bonus_gold"), level * 10),

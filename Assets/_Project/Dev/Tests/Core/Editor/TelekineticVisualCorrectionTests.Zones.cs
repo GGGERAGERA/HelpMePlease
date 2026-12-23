@@ -11,6 +11,150 @@ using Part = Subject42.Combat.Telekinetic.TelekineticPart;
 
 public sealed partial class TelekineticVisualCorrectionTests
 {
+    [Category("Core"), UnityTest, Timeout(90000)]
+    public IEnumerator DirectedWeatherLayersInMvp()
+    {
+        OpenStartScreen();
+        OrbitalSlotMachine.ClearPending();
+        PlayerPrefs.DeleteKey(PermanentGridProgression.SaveKey);
+        yield return new EnterPlayMode();
+        yield return RunWeaponScenario(CheckDirectedWeatherLayers);
+    }
+
+    private static IEnumerator CheckDirectedWeatherLayers(CharacterSpawner player)
+    {
+        Vector2 origin = PrepareField(player);
+        var station = player.Station;
+        var rig = station.Rig;
+        var combat = (ProductionOrbitalCombatAdapter)station.Combat;
+        var weather = WorldRuleController.Instance;
+        var windRule = AssetDatabase.LoadAssetAtPath<WorldRuleData>("Assets/_Project/Data/World/Rules/WorldRule_Wind.asset");
+        Assert.That(windRule, Is.Not.Null);
+        weather.Apply(windRule);
+        Vector2 wind = weather.ProjectileWindVelocity;
+        Assert.That(wind.sqrMagnitude, Is.GreaterThan(.01f));
+        Vector2 heading = Vector2.Perpendicular(wind).normalized;
+        rig.TickDirected(0, origin + heading * 10, true);
+        Assert.That(Mathf.Abs(Mathf.DeltaAngle(rig.Angle, Vector2.SignedAngle(Vector2.right, heading))), Is.LessThan(.01f));
+        combat.DebugClearProjectiles();
+        const float dt = .04f;
+        Vector2 nominal = heading * rig.Pistol.ProjectileSpeed;
+        var projectiles = (IList)combat.GetType().GetField("projectiles", Hidden).GetValue(combat);
+        void Shoot() => combat.SpawnRigDirectionalProjectile(origin, heading, rig.Pistol, null, 8, 1, 0);
+        void Check(Vector2 expected, float traveled)
+        {
+            var shot = projectiles.Cast<object>().Single(s => (bool)s.GetType().GetField("Active").GetValue(s));
+            var pos = (Vector2)shot.GetType().GetField("Position").GetValue(shot);
+            Assert.That((pos - origin - expected).magnitude, Is.LessThan(.002f), "Weather and local field determine actual travel.");
+            Assert.That((float)shot.GetType().GetField("RemainingRange").GetValue(shot),
+                Is.EqualTo(rig.Pistol.Range - traveled).Within(.002f));
+            var aim = (Vector2)shot.GetType().GetField("Direction").GetValue(shot);
+            Assert.That(Vector2.Dot(aim, heading), Is.GreaterThan(.999f), "Weather should not accumulate changes to fired heading.");
+        }
+
+        Shoot();
+        Vector2 drift = (nominal + wind) * dt;
+        combat.Tick(dt);
+        Check(drift, drift.magnitude);
+        weather.Clear();
+        combat.Tick(dt);
+        Check(drift + nominal * dt, drift.magnitude + nominal.magnitude * dt);
+
+        combat.DebugClearProjectiles();
+        weather.Apply(windRule);
+        var stasis = (StasisZone)Field(LocalAnomalyType.Stasis, origin, 5);
+        rig.TickDirected(0, origin + heading * 10, true);
+        Assert.That(rig.ActiveAnomaly, Is.EqualTo(LocalAnomalyType.Stasis));
+        Assert.That(Mathf.Abs(Mathf.DeltaAngle(rig.Angle, Vector2.SignedAngle(Vector2.right, heading))), Is.LessThan(.01f),
+            "Stasis cannot slow the directed aim angle.");
+        combat.DebugClearProjectiles();
+        Shoot();
+        float stasisScale = AssetDatabase.LoadAssetAtPath<LocalAnomalyData>("Assets/_Project/Data/Anomalies/LocalAnomaly_Stasis.asset").ProjectileSpeedMultiplier;
+        Vector2 combined = (nominal + weather.ProjectileWindVelocity) * dt * stasisScale;
+        combat.Tick(dt);
+        Check(combined, combined.magnitude);
+        combat.DebugClearProjectiles();
+        LevelAnomalyController.Instance.CollapseSiteZone(stasis);
+        weather.Clear();
+        yield return null;
+    }
+
+    [Category("Core"), UnityTest, Timeout(90000)]
+    public IEnumerator DirectedInterferenceInMvp()
+    {
+        OpenStartScreen();
+        OrbitalSlotMachine.ClearPending();
+        PlayerPrefs.DeleteKey(PermanentGridProgression.SaveKey);
+        yield return new EnterPlayMode();
+        yield return RunWeaponScenario(CheckDirectedInterference);
+    }
+
+    private static IEnumerator CheckDirectedInterference(CharacterSpawner player)
+    {
+        Vector2 origin = PrepareField(player);
+        WorldRuleController.Instance?.Clear();
+        var station = player.Station;
+        var rig = station.Rig;
+        var combat = (ProductionOrbitalCombatAdapter)station.Combat;
+        var setup = new ModuleScenario(station, new EnemyHealth[0]);
+        setup.Equip((Part.Pistol, 1, 0, 0), (Part.Pistol, -1, 0, 0));
+        var right = rig.Build.At(Vector2Int.right);
+        var left = rig.Build.At(Vector2Int.left);
+        rig.TickDirected(0, origin + Vector2.right * 10, true);
+        var views = (System.Collections.Generic.Dictionary<int, GameObject>)
+            typeof(TelekineticRig).GetField("views", Hidden).GetValue(rig);
+        var field = Field(LocalAnomalyType.Gravity, views[right.Id].transform.position, 1.4f, 2);
+        Assert.That(field.FocusArea.OverlapPoint(views[right.Id].transform.position), Is.True);
+        Assert.That(field.FocusArea.OverlapPoint(views[left.Id].transform.position), Is.False);
+        Assert.That(field.FocusArea.OverlapPoint(origin), Is.False);
+        // Wait inside the useful part of a predictable combat-clock pulse, without firing.
+        for (int i = 0; i < 10 && Mathf.Abs(Mathf.Sin(rig.CombatSeconds * 2.1f)) < .55f; i++)
+            rig.TickDirected(.2f, origin + Vector2.right * 10, true);
+
+        var shots = new System.Collections.Generic.Dictionary<int, (long id, Vector2 direction)>();
+        void Fired(long id, int weapon, Vector2 direction) => shots[weapon] = (id, direction);
+        var projectiles = (IList)combat.GetType().GetField("projectiles", Hidden).GetValue(combat);
+        void FireAndCheck(Vector2 heading, TelekineticItem affected, TelekineticItem unaffected)
+        {
+            combat.DebugClearProjectiles();
+            shots.Clear();
+            right.ShotRemaining = left.ShotRemaining = 0;
+            rig.TickDirected(0, origin + heading * 10, true);
+            Assert.That(shots.Count, Is.EqualTo(2));
+            Assert.That(Mathf.Abs(Mathf.DeltaAngle(rig.Angle, Vector2.SignedAngle(Vector2.right, heading))), Is.LessThan(.01f));
+            Assert.That(Mathf.Abs(Vector2.SignedAngle(heading, shots[affected.Id].direction)), Is.GreaterThan(5f));
+            Assert.That(Mathf.Abs(Vector2.SignedAngle(heading, shots[unaffected.Id].direction)), Is.LessThan(.01f));
+            foreach (var item in new[] { affected, unaffected })
+            {
+                var view = views[item.Id].transform;
+                Assert.That(Vector2.Dot((Vector2)view.right, heading), Is.GreaterThan(.999f), "Interference does not rotate the barrel.");
+                var shot = projectiles.Cast<object>().Single(s => (bool)s.GetType().GetField("Active").GetValue(s)
+                    && (long)s.GetType().GetField("Sequence").GetValue(s) == shots[item.Id].id);
+                var pos = (Vector2)shot.GetType().GetField("Position").GetValue(shot);
+                Assert.That((pos - (Vector2)view.position - heading * .3f).magnitude, Is.LessThan(.002f),
+                    "Projectile still starts at the real muzzle.");
+            }
+        }
+        combat.ProjectileSpawned += Fired;
+        try
+        {
+            FireAndCheck(Vector2.right, right, left);
+            FireAndCheck(Vector2.left, left, right);
+        }
+        finally { combat.ProjectileSpawned -= Fired; }
+        combat.DebugClearProjectiles();
+        LevelAnomalyController.Instance.CollapseSiteZone(field);
+        field = Field(LocalAnomalyType.Gravity, origin, 4);
+        right.ShotRemaining = left.ShotRemaining = 60;
+        rig.TickDirected(.3f, origin + Vector2.up * 10, true);
+        Assert.That(rig.ActiveAnomaly, Is.EqualTo(LocalAnomalyType.Gravity));
+        station.enabled = true;
+        Assert.That(rig.DistortCenter(Vector2.right), Is.EqualTo(Vector2.right), "RMB displacement stays under direct player control.");
+        station.enabled = false;
+        LevelAnomalyController.Instance.CollapseSiteZone(field);
+        yield return null;
+    }
+
     private static LocalAnomalyZone Field(LocalAnomalyType type, Vector2 center, float width, float height = 5)
     {
         var data = AssetDatabase.LoadAssetAtPath<LocalAnomalyData>($"Assets/_Project/Data/Anomalies/LocalAnomaly_{type}.asset");
@@ -56,6 +200,7 @@ public sealed partial class TelekineticVisualCorrectionTests
 
     private static IEnumerator CheckStasis(CharacterSpawner player)
     {
+        WorldRuleController.Instance?.Clear(); // Isolate the local effect from global wind.
         var origin = PrepareField(player);
         var station = player.Station;
         var rig = station.Rig;

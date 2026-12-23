@@ -11,7 +11,8 @@ namespace Subject42.Combat.Telekinetic
         public IReadOnlyList<TelekineticItem> Reserve => reserve;
         public bool ValidateInventory()
         {
-            if (AvailableRadius < 2 || AvailableRadius > Radius) return false;
+            if (AvailableRadius < 2 || AvailableRadius > Radius ||
+                (HasPermanentField && (AvailableRadius != Radius || !PermanentGridProgression.IsValid(permanentField)))) return false;
             var ids = new HashSet<int>();
             // Old earned parts are still readable. New rewards are filtered at their source.
             foreach (var item in items.Concat(reserve))
@@ -33,6 +34,7 @@ namespace Subject42.Combat.Telekinetic
 
         internal void AwardRouteLevel(bool weapon, TelekineticItem selected)
         {
+            if (HasPermanentField) return;
             var eligible = RouteRewardTargets(weapon);
             var target = selected != null && eligible.Contains(selected) ? selected : eligible.FirstOrDefault();
             target ??= Grant(weapon ? TelekineticPart.Pistol : TelekineticPart.DMG);
@@ -77,8 +79,7 @@ namespace Subject42.Combat.Telekinetic
             {
                 if (item.Kind != TelekineticPart.Sniper) return false;
                 var extra = item.Cell(1);
-                if (InBounds(extra) && Mathf.Abs(extra.x) <= AvailableRadius &&
-                    Mathf.Abs(extra.y) <= AvailableRadius && occupied.Add(extra)) return false;
+                if (IsUnlockedCell(extra) && occupied.Add(extra)) return false;
                 reserve.Add(item);
                 return true;
             });
@@ -102,7 +103,7 @@ namespace Subject42.Combat.Telekinetic
 
         public bool Expand()
         {
-            if (AvailableRadius >= Radius) return false;
+            if (HasPermanentField || AvailableRadius >= Radius) return false;
             AvailableRadius++; return true;
         }
         public bool CanSwap(TelekineticItem a, TelekineticItem b) => Swap(a, b, false);

@@ -519,18 +519,27 @@ namespace Subject42.Combat.OrbitalStation
         {
             // Stored world position prevents station/player translation from dragging an airborne shot.
             Vector2 from = projectile.Position;
-            float travel = projectile.Speed * deltaTime;
+            // Global wind adds world velocity; local stasis scales that actual travel.
+            // Keep the fired heading unchanged, so a change of weather never accumulates steering.
+            Vector2 velocity = projectile.Direction * projectile.Speed;
+            var weather = WorldRuleController.Instance;
+            if (weather != null && weather.isActiveAndEnabled && weather.gameObject.scene == root.gameObject.scene)
+                velocity += weather.ProjectileWindVelocity;
+            float speed = velocity.magnitude;
+            if (speed <= .0001f) return;
+            Vector2 travelDirection = velocity / speed;
+            float travel = speed * deltaTime;
             var zones = LevelAnomalyController.Instance;
             if (zones != null)
-                travel = zones.ProjectileTravel(from, projectile.Direction, travel);
+                travel = zones.ProjectileTravel(from, travelDirection, travel);
             float distance = Mathf.Min(travel, projectile.RemainingRange);
             projectileHits.Clear();
             if (projectile.BodySize != Vector2.zero)
                 Physics2D.CapsuleCast(from, projectile.BodySize, CapsuleDirection2D.Horizontal,
-                    Mathf.Atan2(projectile.Direction.y, projectile.Direction.x) * Mathf.Rad2Deg,
-                    projectile.Direction, projectileFilter, projectileHits, distance);
+                    Mathf.Atan2(travelDirection.y, travelDirection.x) * Mathf.Rad2Deg,
+                    travelDirection, projectileFilter, projectileHits, distance);
             else
-                Physics2D.CircleCast(from, projectile.Radius, projectile.Direction,
+                Physics2D.CircleCast(from, projectile.Radius, travelDirection,
                     projectileFilter, projectileHits, distance);
             // Process the complete swept segment in travel order; piercing cannot skip a plate.
             projectileHits.Sort((a, b) => a.distance.CompareTo(b.distance));
@@ -545,7 +554,7 @@ namespace Subject42.Combat.OrbitalStation
                     if (projectile.BypassShields) continue;
                     point = hit.collider.ClosestPoint(point);
                     bool consume = projectile.Volley == null || !projectile.Volley.Shields.Contains(enemy);
-                    if (!shield.BlockProjectile(projectile.Direction, point, consume)) continue;
+                    if (!shield.BlockProjectile(travelDirection, point, consume)) continue;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                     if (projectile.LabSequence != 0) LabProjectileContact?.Invoke(projectile.LabSequence, 0f, false, true);
 #endif
@@ -569,13 +578,13 @@ namespace Subject42.Combat.OrbitalStation
                 if (projectile.LabSequence != 0)
                     LabProjectileContact?.Invoke(projectile.LabSequence, Mathf.Min(damage, healthBefore), killed, false);
 #endif
-                ProjectileImpact?.Invoke(point, projectile.Direction, projectile.Color);
-                if (projectile.ChargedLinePresentation) ChargedLineVisualImpact?.Invoke(point, projectile.Direction);
-                else ProjectileVisualImpact?.Invoke(point, projectile.Direction, projectile.Color, projectile.Kind);
-                LabBodyImpact?.Invoke(point, projectile.Direction, projectile.BodiesRemaining > 1);
+                ProjectileImpact?.Invoke(point, travelDirection, projectile.Color);
+                if (projectile.ChargedLinePresentation) ChargedLineVisualImpact?.Invoke(point, travelDirection);
+                else ProjectileVisualImpact?.Invoke(point, travelDirection, projectile.Color, projectile.Kind);
+                LabBodyImpact?.Invoke(point, travelDirection, projectile.BodiesRemaining > 1);
                 if (projectile.Knockback > 0f && !enemy.IsDead && enemy.TryGetComponent<EnemyMovement>(out var movement) &&
                     (projectile.Volley == null || projectile.Volley.Pushed.Add(enemy)))
-                    movement.ApplyKnockback(projectile.Direction, Mathf.Clamp(projectile.Knockback, 0f, 5f));
+                    movement.ApplyKnockback(travelDirection, Mathf.Clamp(projectile.Knockback, 0f, 5f));
                 // Finish the straight PIERCE segment before choosing any RIC target.
                 if (--projectile.BodiesRemaining > 0) continue;
                 if (projectile.RicochetsRemaining > 0)
@@ -597,9 +606,9 @@ namespace Subject42.Combat.OrbitalStation
                 Release(projectile);
                 return;
             }
-            projectile.Position = from + projectile.Direction * distance;
+            projectile.Position = from + travelDirection * distance;
             projectile.GameObject.transform.position = projectile.Position;
-            projectile.GameObject.transform.right = projectile.Direction;
+            projectile.GameObject.transform.right = travelDirection;
             projectile.RemainingRange -= distance;
             if (projectile.RemainingRange <= 0f)
             {

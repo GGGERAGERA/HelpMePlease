@@ -25,6 +25,7 @@ public sealed class BunkerSelectionDetailView : MonoBehaviour
     [SerializeField] private GameObject lockBlock;
     [SerializeField] private TextMeshProUGUI lockText;
     [SerializeField] private BunkerStationItemDetail itemDetail;
+    [SerializeField] private PermanentGridBunkerPanel permanentGrid;
 
     private string displayedSubjectId;
     private bool displayedSubjectLocked;
@@ -55,6 +56,7 @@ public sealed class BunkerSelectionDetailView : MonoBehaviour
 
     public void ShowEmpty(string message)
     {
+        permanentGrid?.Hide();
         contentRoot?.SetActive(false);
         itemDetail?.gameObject.SetActive(false);
         if (emptyText != null)
@@ -72,6 +74,15 @@ public sealed class BunkerSelectionDetailView : MonoBehaviour
             return;
         }
 
+        if (entry.IsPermanentGrid && permanentGrid != null)
+        {
+            contentRoot?.SetActive(false);
+            itemDetail?.gameObject.SetActive(false);
+            emptyText?.gameObject.SetActive(false);
+            permanentGrid.Show();
+            return;
+        }
+        permanentGrid?.Hide();
         bool showItemDetail = !entry.IsCharacter && !entry.Locked;
         itemDetail?.gameObject.SetActive(showItemDetail);
         if (showItemDetail && itemDetail != null)

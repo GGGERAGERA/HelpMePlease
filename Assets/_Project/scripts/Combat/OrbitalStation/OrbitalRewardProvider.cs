@@ -118,6 +118,22 @@ namespace Subject42.Combat.OrbitalStation
                 : result;
         }
 
+        // Sector categories use the same usable part pool as XP and chest rewards.
+        internal List<UpgradeData> BuildRoutePartChoices(int count, bool weapon)
+        {
+            var category = weapon ? RigRewardCardType.Weapon : RigRewardCardType.Module;
+            var pool = GetEligibleNormalRewards().OfType<OrbitalRewardData>()
+                .Where(card => card.CardType == category).ToList();
+            var result = new List<UpgradeData>();
+            while (result.Count < count && pool.Count > 0)
+            {
+                var selected = Draw(pool);
+                result.Add(selected);
+                pool.Remove(selected);
+            }
+            return OrderRigCards(result.Cast<OrbitalRewardData>()).Cast<UpgradeData>().ToList();
+        }
+
         private static OrbitalRewardData Draw(List<OrbitalRewardData> pool)
         {
             float roll = RewardRandom.value * pool.Sum(value => Mathf.Max(.01f, value.Weight));
@@ -164,7 +180,9 @@ namespace Subject42.Combat.OrbitalStation
         internal static bool IsSupportedByState(OrbitalRewardKind kind, OrbitalRunState state) =>
             Enum.IsDefined(typeof(OrbitalRewardKind), kind) &&
             (state?.UsesTelekineticRig==true ? RigSupported(kind) : kind<OrbitalRewardKind.RigExpansion) &&
-            (GetModuleKind(kind) is not OrbitalModuleKind module || state == null || state.IsWeaponAvailable(module)) &&
+            (GetModuleKind(kind) is not OrbitalModuleKind module || state == null ||
+                state.IsWeaponAvailable(module) &&
+                (state.Telekinetic?.HasPermanentField != true || !IsLockedRangedWeapon(module))) &&
             (state?.UsesSegmentedOrbit == true
                 ? kind is not (OrbitalRewardKind.RingSpeed or OrbitalRewardKind.RingPower or OrbitalRewardKind.RingCapacity or
                     OrbitalRewardKind.ArcEmitter or OrbitalRewardKind.LinkPair or OrbitalRewardKind.LinkMatrix or OrbitalRewardKind.ModuleDamage)
@@ -238,7 +256,7 @@ namespace Subject42.Combat.OrbitalStation
                 if (demoOnly ? !IsInActivePool(reward, state) : !IsSupportedByState(reward.RewardKind, state)) continue;
                 OrbitalModuleKind? moduleKind = GetModuleKind(reward.RewardKind);
                 bool eligible = state.UsesTelekineticRig && GetRigPart(reward.RewardKind).HasValue ? true :
-                    state.UsesTelekineticRig && reward.RewardKind==OrbitalRewardKind.RigExpansion ? state.Telekinetic.AvailableRadius<Subject42.Combat.Telekinetic.TelekineticBuild.Radius : GetSegmentedLinkKind(reward.RewardKind).HasValue ? state.UsesSegmentedOrbit : moduleKind.HasValue
+                    state.UsesTelekineticRig && reward.RewardKind==OrbitalRewardKind.RigExpansion ? !state.Telekinetic.HasPermanentField && state.Telekinetic.AvailableRadius<Subject42.Combat.Telekinetic.TelekineticBuild.Radius : GetSegmentedLinkKind(reward.RewardKind).HasValue ? state.UsesSegmentedOrbit : moduleKind.HasValue
                     ? freeMounts >= (moduleKind.Value == OrbitalModuleKind.LinkNode ? 2 : 1)
                     : reward.RewardKind switch
                 {
@@ -451,6 +469,11 @@ namespace Subject42.Combat.OrbitalStation
         {
             return upgrade != null && (slots == null || slots.CanAccept(upgrade));
         }
+
+        // The bunker is the source of truth for new ranged weapon eligibility.
+        public static bool IsLockedRangedWeapon(OrbitalModuleKind kind) =>
+            (kind is OrbitalModuleKind.Pistol or OrbitalModuleKind.Shotgun or OrbitalModuleKind.Sniper) &&
+            !IsModuleUnlocked(kind);
 
         public static bool IsModuleUnlocked(OrbitalModuleKind kind) =>
             BunkerStationProgressionService.GetStoredLevel(BunkerStationId.Weapon) >=

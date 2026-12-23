@@ -24,6 +24,9 @@ namespace Subject42.Combat.Telekinetic
         public Transform Construction { get; private set; }
         public bool Editing => station != null && station.InputOwner != null && station.InputOwner.IsConstructing;
         public float Angle => station.State.TelekineticAngle;
+        // The production runtime drives the mouse; disabled laboratory stations retain their own controls.
+        public bool UsesDirectedAim => station != null && station.isActiveAndEnabled;
+        internal float ConstructorHeading(TelekineticItem item) => UsesDirectedAim && item.Kind != TelekineticPart.Saw ? 0f : item.Heading;
         public float RotationEnergy => station.State.RotationEnergy;
         public bool AutoRotate { get => station.State.TelekineticAutoRotate; set => station.State.TelekineticAutoRotate=value; }
         public int ShotsFired { get; private set; }
@@ -93,7 +96,7 @@ namespace Subject42.Combat.Telekinetic
 
         public bool TurnWeapon(TelekineticItem item, int steps)
         {
-            if (!CanEdit || item == null || !item.IsWeapon || !Build.Items.Contains(item)) return false;
+            if (UsesDirectedAim || !CanEdit || item == null || !item.IsWeapon || !Build.Items.Contains(item)) return false;
             item.AimSteps = ((item.AimSteps + steps) % 8 + 8) % 8;
             views[item.Id].transform.localRotation = Quaternion.Euler(0, 0, item.Heading);
             return true;
@@ -114,19 +117,57 @@ namespace Subject42.Combat.Telekinetic
             }
             return changed;
         }
-        public void Tick(float dt,bool q,bool e,bool allowed)
+        // Legacy laboratory paths keep their historical inputs; production uses directed aim.
+        public void Tick(float dt,bool q,bool e,bool allowed) =>
+            TickCore(dt, q, e, allowed, false, null);
+
+        public void TickDirected(float dt, Vector2? cursor, bool allowed) =>
+            TickCore(dt, false, false, allowed, true, cursor);
+
+        private void TickCore(float dt, bool q, bool e, bool allowed, bool directed, Vector2? cursor)
         {
             if (!ready) return;
             if (station.Owner.IsDead || station.IsRunEnded) { ResetAnomaly(); return; }
             if (!allowed) { previousDiskPose = null; ApplyPose(); return; }
             TickAnomaly(dt);
-            AdvanceRotation(dt,q,e);
+            if (directed)
+            {
+                if (cursor is Vector2 point)
+                {
+                    Vector2 forward = point - (Vector2)station.Owner.Transform.position;
+                    if (forward.sqrMagnitude > .0001f)
+                        station.State.TelekineticAngle = Mathf.Repeat(Vector2.SignedAngle(Vector2.right, forward), 360f);
+                }
+            }
+            else AdvanceRotation(dt,q,e);
             ApplyPose();
+            if (directed) ApplyDirectedWeaponPose(cursor);
             UpdateItemZones();
             TickGlitch(dt);
             CombatSeconds+=dt;
             TickEffectTimers();
-            TickWeapons(dt); combat.Tick(dt);
+            TickWeapons(dt, directed); combat.Tick(dt);
+        }
+
+        private void ApplyDirectedWeaponPose(Vector2? cursor)
+        {
+            // Update visible muzzles before attack clocks and zone checks. Physical
+            // placement remains unchanged. Sniper aims from its own mount.
+            foreach (var item in Build.Items)
+            {
+                if (!item.IsWeapon || item.Kind == TelekineticPart.Saw) continue;
+                if (!views.TryGetValue(item.Id, out var view) || view == null) continue;
+                if (item.Kind == TelekineticPart.Sniper)
+                {
+                    if (cursor is Vector2 point)
+                    {
+                        Vector2 forward = point - (Vector2)view.transform.position;
+                        if (forward.sqrMagnitude > .0001f) view.transform.right = forward;
+                    }
+                    continue;
+                }
+                view.transform.localRotation = Quaternion.identity;
+            }
         }
         public void AdvanceRotation(float dt,bool q,bool e)
         {
@@ -160,7 +201,7 @@ namespace Subject42.Combat.Telekinetic
         {
             if (Construction!=null) Construction.rotation=Quaternion.Euler(0,0,Angle);
         }
-        public Vector2 DistortCenter(Vector2 offset) => ActiveAnomaly==LocalAnomalyType.Gravity
+        public Vector2 DistortCenter(Vector2 offset) => !UsesDirectedAim && ActiveAnomaly==LocalAnomalyType.Gravity
             ? (Vector2)(Quaternion.Euler(0,0,18*Mathf.Sin(anomalyElapsed*2.1f))*offset) : offset;
         public bool HasWeapon => Build.Items.Any(c=>c.IsWeapon);
         private readonly Dictionary<int,SpriteRenderer[]> weaponBodies=new();

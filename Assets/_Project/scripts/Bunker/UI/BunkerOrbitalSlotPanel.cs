@@ -31,7 +31,7 @@ public sealed class BunkerOrbitalSlotPanel : MonoBehaviour
     private static readonly Color Violet = new Color(.72f, .38f, 1f);
     private static readonly Color IdleBorder = new Color(.12f, .36f, .42f);
     private readonly OrbitalRewardIconResolver.Icon[] icons = new OrbitalRewardIconResolver.Icon[12];
-    private OrbitalSlotSymbol[] result = { OrbitalSlotSymbol.Gun, OrbitalSlotSymbol.Expansion, OrbitalSlotSymbol.Gold };
+    private OrbitalSlotSymbol[] result = { OrbitalSlotSymbol.Gun, OrbitalSlotSymbol.Ricochet, OrbitalSlotSymbol.Gold };
     private readonly float[] nextChange = new float[3];
     private readonly bool[] stopped = new bool[3];
     private Vector2 bodyPosition;
@@ -128,6 +128,7 @@ public sealed class BunkerOrbitalSlotPanel : MonoBehaviour
         }
         float elapsed = 0f;
         int cycle = 0;
+        var available = OrbitalSlotMachine.Symbols;
         while (elapsed < 1.2f)
         {
             bool tick = false;
@@ -142,7 +143,7 @@ public sealed class BunkerOrbitalSlotPanel : MonoBehaviour
                 if (elapsed >= nextChange[i])
                 {
                     // Cosmetic cycling must not consume the gameplay random stream.
-                    SetReel(i, OrbitalSlotMachine.Symbols[(cycle++ + i * 3) % OrbitalSlotMachine.Symbols.Count]);
+                    SetReel(i, available[(cycle++ + i * 3) % available.Count]);
                     float progress = elapsed / stopAt;
                     nextChange[i] = elapsed + Mathf.Lerp(.035f, .14f, progress * progress);
                     tick = true;
@@ -232,7 +233,8 @@ public sealed class BunkerOrbitalSlotPanel : MonoBehaviour
             pendingText.text = LocalizationService.Instance.Get("bunker.slot_pending") + RewardLabel(pending);
         }
         hintText.text = spinning ? string.Empty :
-            showPending ? LocalizationService.Instance.Get("bunker.slot_begin_run") :
+            showPending ? LocalizationService.Instance.Get(pending == OrbitalSlotSymbol.Expansion ? "bunker.slot_legacy_grid" :
+                OrbitalSlotMachine.IsWaitingForWeaponUnlock(pending) ? "bunker.slot_wait_unlock" : "bunker.slot_begin_run") :
             currency == null || currency.TotalGold < OrbitalSlotMachine.Stake ?
                 LocalizationService.Instance.Get("bunker.slot_need_gold") : LocalizationService.Instance.Get("bunker.slot_next_run");
     }

@@ -118,7 +118,7 @@ namespace Subject42.Combat.Telekinetic
             }
         }
 
-        private void TickWeapons(float dt)
+        private void TickWeapons(float dt, bool directed)
         {
             for (int i = diskCooldowns.Count - 1; i >= 0; i--)
             {
@@ -148,6 +148,7 @@ namespace Subject42.Combat.Telekinetic
                     if (item.ShotRemaining > 0) continue;
                 }
                 var attack = CaptureAttack(item);
+                if (directed && !saw) attack.ShotDeflectionDegrees = InterferenceDeflection(item);
                 if (saw) attack.KnockOrigin = station.Owner.Transform.position;
                 if (!EmitCaptured(attack, attack.Volleys, ref point, direction, saw)) continue;
                 if (!saw)

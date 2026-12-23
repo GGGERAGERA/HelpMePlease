@@ -15,6 +15,7 @@ namespace Subject42.Combat.OrbitalStation
         public bool DebugBulletTimeHeld { get; set; }
 #if UNITY_EDITOR
         public int? TestRigTurn { get; set; }
+        public Vector2? TestRigAimWorld { get; set; }
 #endif
         public bool LabShiftBulletTime { get; set; }
         public System.Func<float, bool, bool, bool> LabShiftInput { get; set; }
@@ -343,12 +344,21 @@ namespace Subject42.Combat.OrbitalStation
             if (UsesTelekineticRig)
             {
                 // deltaTime reflects the previous Shift blend. Consume it before setting next frame's scale.
-                bool keyboard = Application.isFocused && InputOwner.CanUseDebugPlacement;
-                bool q = keyboard && Input.GetKey(KeyCode.Q), e = keyboard && Input.GetKey(KeyCode.E);
+                Vector2? cursor = null;
+                var camera = InputOwner.PointerCamera;
+                if (Application.isFocused && camera != null && !InputOwner.IsGameplayPointerBlocked)
+                {
+                    Vector3 screen = Input.mousePosition;
+                    if (camera.pixelRect.Contains(screen))
+                    {
+                        screen.z = Owner.Transform.position.z - camera.transform.position.z;
+                        cursor = camera.ScreenToWorldPoint(screen);
+                    }
+                }
 #if UNITY_EDITOR
-                if (TestRigTurn is int turn) { q = turn > 0; e = turn < 0; }
+                if (TestRigAimWorld is Vector2 aim) cursor = aim;
 #endif
-                Rig.Tick(Time.deltaTime,q,e,
+                Rig.TickDirected(Time.deltaTime,cursor,
                     Owner.CanControl && !IsRunEnded && Time.timeScale>0 && InputOwner.IsIdle && !InputOwner.IsGameplayInputBlocked && InputOwner.IsRewardQueueIdle);
                 UpdateRightMouse(Time.unscaledDeltaTime);
                 UpdateFlashes(); return;
@@ -871,6 +881,7 @@ namespace Subject42.Combat.OrbitalStation
             DebugBulletTimeHeld = DebugRotationPaused = false;
 #if UNITY_EDITOR
             TestRigTurn = null;
+            TestRigAimWorld = null;
 #endif
 #endif
             rotationSign = 1;

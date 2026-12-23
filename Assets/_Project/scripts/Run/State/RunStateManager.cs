@@ -327,7 +327,19 @@ public sealed class RunStateManager : MonoBehaviour
         developmentRun = isDevelopmentRun;
         orbitalRunSequence++;
         CreateDefaultOrbitalRunState(character);
-        if (!developmentRun) ApplyPendingSlotBonus();
+        if (!developmentRun)
+        {
+            // Fixed permanent field is captured once, before the first sector and any bonus.
+            OrbitalStationState.EnableTelekineticRig();
+            if (!OrbitalStationState.Telekinetic.TrySetPermanentField(PermanentGridProgression.ReadMask()))
+                throw new System.InvalidOperationException("The permanent grid cannot contain the starting loadout.");
+            // The legacy character weapon applier cannot reach the station's shots.
+            // Capture the paid global bonus once, not again on every sector spawn.
+            float metaDamage = MetaProgressionManager.GetStoredGlobalDamageMultiplier();
+            OrbitalStationState.ShootingDamageMultiplier *= metaDamage;
+            OrbitalStationState.ContactDamageMultiplier *= metaDamage;
+            ApplyPendingSlotBonus();
+        }
 
         ClearCurrentSector();
         RouteGraph = entryGraph = graph;
@@ -389,6 +401,10 @@ public sealed class RunStateManager : MonoBehaviour
     {
         var bonus = OrbitalSlotMachine.Pending;
         if (bonus == OrbitalSlotSymbol.None) return;
+        // An old expansion jackpot has no approved conversion yet. Retain the earned
+        // bonus in storage; never mutate the fixed run field or consume its receipt.
+        if (OrbitalStationState.Telekinetic?.HasPermanentField == true &&
+            (bonus == OrbitalSlotSymbol.Expansion || OrbitalSlotMachine.IsWaitingForWeaponUnlock(bonus))) return;
         if (!UpgradeManager.TryGrantPendingCasinoBonus(OrbitalStationState, bonus, out var candidate))
         {
             Debug.LogError($"[OrbitalSlot] Cannot apply {bonus}; pending bonus retained.", this);
@@ -671,7 +687,8 @@ public sealed class RunStateManager : MonoBehaviour
         completedLevelRewardMultiplierTotal +=
             CurrentSector.CompletionGoldMultiplier * (CurrentSector.Duration / 180f);
         lastCompletedSectorNumber = sectorNumber;
-        if (CurrentSector.RouteNode is { } node)
+        // Directed station sector parts are committed through the shared reward flow.
+        if (CurrentSector.RouteNode is { } node && OrbitalStationState?.Telekinetic?.HasPermanentField != true)
             OrbitalStationState?.AwardRouteLevel(node.RewardProfile == RewardProfile.WeaponLevel, rewardTarget);
         RefreshExpeditionProgress();
         CurrentRewardChanged?.Invoke();

@@ -26,6 +26,15 @@ namespace Subject42.Combat.Telekinetic
             weapon.Kind != TelekineticPart.Saw && itemZones.TryGetValue(weapon.Id, out var field)
             && field is BerserkZone fury && fury != null ? fury.FireRateMultiplier : 1f;
 
+        // Interference changes only the shot at emission, based on the barrel's
+        // physical footprint centre. The shared combat clock stops during pauses.
+        private const float InterferenceDegrees = 18f, InterferenceFrequency = 2.1f;
+        private float InterferenceDeflection(TelekineticItem weapon) =>
+            weapon.IsWeapon && weapon.Kind != TelekineticPart.Saw &&
+            itemZones.TryGetValue(weapon.Id, out var field) && field is GravityZone interference &&
+            interference != null && !interference.IsSpecialOrbitMode
+                ? InterferenceDegrees * Mathf.Sin(CombatSeconds * InterferenceFrequency) : 0f;
+
         private const float GlitchPeriod = 8, WarningAt = GlitchPeriod - 1, GlitchDuration = 3;
         private const float GlitchBoost = 1.5f;
         private float anomalyElapsed, glitchClock;

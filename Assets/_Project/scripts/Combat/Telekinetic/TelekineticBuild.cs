@@ -84,6 +84,25 @@ namespace Subject42.Combat.Telekinetic
         internal bool IsInstalled(TelekineticItem item) => items.Contains(item);
         [SerializeField] private int nextId;
         public int AvailableRadius = Radius;
+        [SerializeField] private string permanentField;
+        public bool HasPermanentField => !string.IsNullOrEmpty(permanentField);
+        public string PermanentField => permanentField;
+        public bool IsUnlockedCell(Vector2Int p) => InBounds(p) && (HasPermanentField
+            ? PermanentGridProgression.IsUnlocked(permanentField, p)
+            : Mathf.Abs(p.x) <= AvailableRadius && Mathf.Abs(p.y) <= AvailableRadius);
+
+        // Only set once, before a run. Keep the 9x9 radius as the visual envelope.
+        public bool TrySetPermanentField(string mask)
+        {
+            if (HasPermanentField) return permanentField == mask;
+            if (!PermanentGridProgression.IsValid(mask)) return false;
+            foreach (var item in items)
+                for (int i = 0; i < item.CellCount; i++)
+                    if (!PermanentGridProgression.IsUnlocked(mask, item.Cell(i))) return false;
+            permanentField = mask;
+            AvailableRadius = Radius;
+            return true;
+        }
         public readonly HashSet<Vector2Int> Disconnected = new();
         public string Message { get; private set; } = "Выберите деталь, затем зелёную клетку.";
         public TelekineticItem At(Vector2Int p)
@@ -98,6 +117,22 @@ namespace Subject42.Combat.Telekinetic
         }
         public static bool Adjacent(Vector2Int a, Vector2Int b) => Math.Abs(a.x-b.x)+Math.Abs(a.y-b.y)==1;
         public static bool InBounds(Vector2Int p) => Math.Abs(p.x)<=Radius && Math.Abs(p.y)<=Radius && p!=Vector2Int.zero;
+        // Is there any legal footprint on the permanent mask, ignoring the rearrangeable loadout?
+        public bool CanFitFootprint(TelekineticPart kind)
+        {
+            var shape = TelekineticItem.Shape(kind);
+            for (int y = -Radius; y <= Radius; y++)
+                for (int x = -Radius; x <= Radius; x++)
+                    for (int turns = 0; turns < 4; turns++)
+                    {
+                        bool fits = true;
+                        foreach (var offset in shape)
+                            if (!IsUnlockedCell(new Vector2Int(x, y) + TelekineticItem.RotateOffset(offset, turns)))
+                            { fits = false; break; }
+                        if (fits) return true;
+                    }
+            return false;
+        }
         public bool CanPlace(TelekineticPart kind,Vector2Int p,int turns=0) => CanPlace(kind,p,turns,out _);
         private bool CanPlace(TelekineticPart kind,Vector2Int anchor,int turns,out string reason)
         {
@@ -106,7 +141,7 @@ namespace Subject42.Combat.Telekinetic
             for (int i=0;i<shape.Count;i++)
             {
                 var p=anchor+TelekineticItem.RotateOffset(shape[i],turns);
-                if (!InBounds(p) || Math.Abs(p.x)>AvailableRadius || Math.Abs(p.y)>AvailableRadius) { reason="Вся форма должна быть внутри сетки и не занимать ядро."; return false; }
+                if (!IsUnlockedCell(p)) { reason="Вся форма должна быть внутри сетки и не занимать ядро."; return false; }
                 if (At(p)!=null) { reason="Для целого предмета недостаточно свободного места."; return false; }
                 foreach (var side in Sides) if (p+side==Vector2Int.zero || At(p+side)!=null) connected=true;
             }
@@ -129,7 +164,7 @@ namespace Subject42.Combat.Telekinetic
         // consumes a new ID, or moves an attack timer.
         internal bool PreviewDrop(TelekineticItem item, Vector2Int p, int turns, int aim, out TelekineticBuild layout)
         {
-            layout = new TelekineticBuild { AvailableRadius = AvailableRadius, nextId = nextId };
+            layout = new TelekineticBuild { AvailableRadius = AvailableRadius, permanentField = permanentField, nextId = nextId };
             var copy = item.CopyForPlacement();
             foreach (var current in items)
                 layout.items.Add(current == item ? copy : current.CopyForPlacement());
@@ -203,6 +238,7 @@ namespace Subject42.Combat.Telekinetic
 
         public bool Merge(TelekineticItem keep, TelekineticItem consume)
         {
+            if (HasPermanentField) return false;
             Disconnected.Clear();
             if (!IsMergePair(keep, consume) || !items.Contains(keep) || !items.Contains(consume) && !reserve.Contains(consume))
                 return Reject("Выберите второй модуль того же типа и уровня I или II.");
@@ -229,7 +265,7 @@ namespace Subject42.Combat.Telekinetic
                     var p = item.Cell(i);
                     if (p == Vector2Int.zero)
                         reason ??= "Центр занят ядром.";
-                    else if (!InBounds(p) || Math.Abs(p.x) > AvailableRadius || Math.Abs(p.y) > AvailableRadius)
+                    else if (!IsUnlockedCell(p))
                         reason ??= OutsideField;
                     else if (!occupied.Add(p))
                         reason ??= "После обмена детали перекрывают друг друга.";

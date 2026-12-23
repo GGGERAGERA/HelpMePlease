@@ -33,15 +33,19 @@ namespace Subject42.Combat.OrbitalStation
         // Check the owned size at presentation time. Skipping and a casino start
         // both keep the next step eligible without a second progression counter.
         private static bool CanOfferExpansion(TelekineticBuild build, int sector) =>
-            build.AvailableRadius switch { 2 => sector >= 3, 3 => sector >= 5, _ => false };
+            !build.HasPermanentField && (build.AvailableRadius switch { 2 => sector >= 3, 3 => sector >= 5, _ => false });
 
         private static bool IsUsefulRigReward(OrbitalRewardKind kind, TelekineticBuild build)
         {
             // Earned parts and explicit test grants remain valid even when not offered.
             if (kind is OrbitalRewardKind.RigCrit or OrbitalRewardKind.ExtraShotLink or
                 OrbitalRewardKind.RigShred or OrbitalRewardKind.RigEnergy) return false;
-            if (kind is OrbitalRewardKind.ContactDamage or OrbitalRewardKind.ContactSize) return HasSaw(build);
-            if (GetRigPart(kind) is not TelekineticPart part || TelekineticRig.WeaponKind(part)) return true;
+            // GDD Directed Station: new run offers are ranged only; legacy earned parts remain readable.
+            if (kind is OrbitalRewardKind.Saw or OrbitalRewardKind.ContactDamage or OrbitalRewardKind.ContactSize) return false;
+            if (build.HasPermanentField && kind == OrbitalRewardKind.RigExpansion) return false;
+            if (GetRigPart(kind) is not TelekineticPart part) return true;
+            if (build.HasPermanentField && !build.CanFitFootprint(part)) return false;
+            if (TelekineticRig.WeaponKind(part)) return true;
 
             // Placement is free during the reward pause. Count owned weapons, including
             // duplicate types in reserve, independently of the current grid geometry.

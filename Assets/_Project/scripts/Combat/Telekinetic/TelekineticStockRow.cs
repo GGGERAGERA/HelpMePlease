@@ -18,7 +18,7 @@ namespace Subject42.Combat.Telekinetic
         {
             Item = item;
             OrbitalRewardIconView.Set(icon, rig.GetItemIcon(item.Kind));
-            label.text = TelekineticRig.ItemName(item, true);
+            label.text = TelekineticRig.ItemName(item, !rig.Build.HasPermanentField);
 
             // Use the rotated footprint, including parts stored after a swap.
             var min = item.Cell(0);

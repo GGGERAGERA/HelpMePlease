@@ -115,7 +115,7 @@ namespace Subject42.Combat.Telekinetic { public sealed partial class Telekinetic
                     }
                 }
                 go.transform.localPosition=c.Center*CellSpacing;
-                go.transform.localRotation=Quaternion.Euler(0,0,c.IsWeapon ? c.Heading : 0);
+                go.transform.localRotation=Quaternion.Euler(0,0,c.IsWeapon ? ConstructorHeading(c) : 0);
                 if (c.Kind==TelekineticPart.Saw) go.transform.localScale=Vector3.one*station.State.ContactSizeMultiplier;
                 float reach=CellSpacing*.75f;
                 if (weaponBodies.TryGetValue(c.Id,out var bodies))

@@ -35,7 +35,7 @@ namespace Subject42.Combat.Telekinetic
         {
             internal TelekineticItem Item;
             internal OrbitalWeaponSettings Profile;
-            internal float Damage, AttacksPerSecond;
+            internal float Damage, AttacksPerSecond, ShotDeflectionDegrees;
             internal Vector2 KnockOrigin;
             internal int Ricochets, Volleys;
             internal List<float> EchoFractions;
@@ -45,7 +45,8 @@ namespace Subject42.Combat.Telekinetic
             internal CapturedAttack Repeat(float fraction) => new()
             {
                 Item = Item, Profile = Profile, Damage = Damage * fraction, AttacksPerSecond = AttacksPerSecond,
-                Ricochets = Ricochets, Volleys = 1, KnockOrigin = KnockOrigin, Impact = Impact.Copy(fraction, repeat: true)
+                Ricochets = Ricochets, Volleys = 1, KnockOrigin = KnockOrigin,
+                ShotDeflectionDegrees = ShotDeflectionDegrees, Impact = Impact.Copy(fraction, repeat: true)
             };
         }
         private sealed class DelayedEcho
@@ -250,7 +251,7 @@ namespace Subject42.Combat.Telekinetic
                 for (int i=0;i<profile.Pellets;i++)
                 {
                     float angle=profile.Pellets>1 ? Mathf.Lerp(-.5f,.5f,(float)i/(profile.Pellets-1))*profile.SpreadDegrees : 0;
-                    Vector2 flight=Quaternion.Euler(0,0,angle)*direction;
+                    Vector2 flight=Quaternion.Euler(0,0,angle + attack.ShotDeflectionDegrees)*direction;
                     Vector2 origin=point+direction*.3f+new Vector2(-direction.y,direction.x)*shot*.09f;
                     combat.SpawnRigDirectionalProjectile(origin,flight,profile,volley,attack.Damage,item.Id,attack.Ricochets);
                 }

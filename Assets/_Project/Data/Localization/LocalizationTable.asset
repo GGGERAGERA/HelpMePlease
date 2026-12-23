@@ -203,8 +203,8 @@ MonoBehaviour:
     ru: "КОЛЕЦ"
     en: "RINGS"
   - key: pause.rigSummary
-    ru: "На поле: {0}\nВ запасе: {1}\nQ/E — поворот · ПКМ — центр\n{2}"
-    en: "Installed: {0}\nIn reserve: {1}\nQ/E — rotate · RMB — move center\n{2}"
+    ru: "На поле: {0}\nВ запасе: {1}\nМышь — наведение • ПКМ — сдвиг центра"
+    en: "Installed: {0}\nIn reserve: {1}\nMouse - aim • RMB - move center"
   - key: pause.ring
     ru: "КОЛЬЦО"
     en: "RING"
@@ -836,23 +836,23 @@ MonoBehaviour:
     ru: "Vika"
     en: "Vika"
   - key: character.gera.specialty
-    ru: "БЫСТРАЯ ПОДЗАРЯДКА"
-    en: "FAST RECHARGE"
+    ru: "ПРЯМОЕ НАВЕДЕНИЕ"
+    en: "DIRECT AIM"
   - key: character.gera.trait
-    ru: "Энергия Q/E возвращается быстрее."
-    en: "Q/E energy recharges faster."
+    ru: "Станция следует за курсором."
+    en: "The station follows the cursor."
   - key: character.gera.description
-    ru: "Отпускайте Q/E между взмахами пилы, чтобы быстрее накопить энергию для следующего поворота."
-    en: "Release Q/E between saw sweeps to recharge faster for the next turn."
+    ru: "Направляй станцию мышью и перемещайся в бою."
+    en: "Aim the station with the mouse while moving in combat."
   - key: character.dimag.specialty
-    ru: "ВРАЩЕНИЕ В ЗАМЕДЛЕНИИ"
-    en: "SLOW-MOTION ROTATION"
+    ru: "ПРЯМОЕ НАВЕДЕНИЕ"
+    en: "DIRECT AIM"
   - key: character.dimag.trait
-    ru: "Shift не замедляет вращение станции."
-    en: "The station spins at normal speed during Shift."
+    ru: "Наведение не зависит от замедления времени."
+    en: "Aiming does not slow down during bullet time."
   - key: character.dimag.description
-    ru: "Удерживайте Shift и доворачивайте станцию с обычной скоростью. Поворот на тот же угол стоит столько же энергии."
-    en: "Hold Shift to turn the station at normal speed. The same turn costs the same amount of energy."
+    ru: "Используй Shift, чтобы замедлить происходящее, и направляй станцию мышью."
+    en: "Hold Shift to slow time and aim the station with the mouse."
   - key: character.vika.specialty
     ru: "ДАЛЬНИЙ ВЫНОС"
     en: "EXTENDED REACH"
@@ -947,11 +947,11 @@ MonoBehaviour:
     ru: "Награда за прохождение"
     en: "Completion reward"
   - key: route.reward.weapon
-    ru: "Оружие +1 ур. или пистолет II в запас"
-    en: "Weapon +1 level or a level II pistol in reserve"
+    ru: "Новое оружие в запас"
+    en: "New weapon in reserve"
   - key: route.reward.module
-    ru: "Модуль/ENERGY +1 ур. или DMG II в запас"
-    en: "Module/ENERGY +1 level or a level II DMG in reserve"
+    ru: "Новый модуль в запас"
+    en: "New module in reserve"
   - key: reward.route.title
     ru: "НАГРАДА ЗА СЕКТОР"
     en: "SECTOR REWARD"
@@ -1061,11 +1061,11 @@ MonoBehaviour:
     ru: "ЯРОСТЬ"
     en: "BERSERK"
   - key: world.anomaly.berserk.description
-    ru: "Внутри поля враги быстрее, а стволы стреляют чаще. Выносите их по ПКМ. Если войдёте сами, расход Q/E вырастет в 1,75 раза."
-    en: "Enemies move faster and guns fire faster inside. Reach in with RMB. Entering the field raises your Q/E drain to 1.75×."
+    ru: "Внутри поля враги движутся быстрее, а стрелковое оружие чаще стреляет. Дотянись до поля с помощью ПКМ."
+    en: "Enemies move faster and guns fire faster inside. Reach in with RMB."
   - key: world.anomaly.berserk.pinnedDescription
-    ru: "Враги и стрельба быстрее. Внутри расход Q/E ×1,75."
-    en: "Faster enemies and guns. Q/E drain ×1.75 inside."
+    ru: "Враги и стрельба быстрее."
+    en: "Faster enemies and guns."
   - key: world.anomaly.explosivezone.displayName
     ru: "ПОДАВЛЕНИЕ"
     en: "SUPPRESSION"
@@ -1106,20 +1106,20 @@ MonoBehaviour:
     ru: "ИНТЕРФЕРЕНЦИЯ"
     en: "INTERFERENCE"
   - key: world.anomaly.interference.description
-    ru: "Уровни плавно отклоняются до ±12°, пушки — дополнительно до ±5°. Направления выстрелов меняются; Q/E продолжает работать."
-    en: "Levels drift smoothly up to ±12°, weapons up to an additional ±5°. Shot directions change; Q/E remains available."
+    ru: "Стволы внутри зоны периодически отклоняют выстрелы."
+    en: "Weapons inside this field periodically deflect shots."
   - key: world.anomaly.interference.pinnedDescription
-    ru: "Плавное искажение направлений; Q/E работает."
-    en: "Smooth directional distortion; Q/E remains available."
+    ru: "Выстрелы стволов внутри зоны отклоняются."
+    en: "Shots from weapons inside the field are deflected."
   - key: world.anomaly.stasis.displayName
     ru: "СТАЗИС"
     en: "STASIS"
   - key: world.anomaly.stasis.description
-    ru: "Герой, враги и пули замедляются внутри поля. Когда герой внутри, станция вращается вдвое медленнее при обычном расходе Q/E."
-    en: "The field slows you, enemies and bullets. While you are inside, the station turns at half speed with normal Q/E drain."
+    ru: "Поле замедляет героя, врагов и пули. Наведение мышью остаётся прямым."
+    en: "The field slows you, enemies and bullets. Mouse aiming remains direct."
   - key: world.anomaly.stasis.pinnedDescription
-    ru: "Движение и пули замедлены. Вращение ×0,5."
-    en: "Slower movement and bullets. Half rotation speed."
+    ru: "Движение и пули замедлены."
+    en: "Slower movement and bullets."
   - key: run.message.start.title
     ru: "СЕКТОР АКТИВЕН"
     en: "SECTOR ACTIVE"
@@ -1424,17 +1424,17 @@ MonoBehaviour:
     ru: "Собирай опыт и усиливай сборку"
     en: "Collect XP and strengthen your build"
   - key: onboarding.orbitalControls
-    ru: "Q/E — ПОВОРОТ ЗА ЭНЕРГИЮ\nПКМ — ЦЕНТР К КУРСОРУ\nSHIFT — ЗАМЕДЛЕНИЕ ВРЕМЕНИ\nTAB — СБОРКА НА ПАУЗЕ"
-    en: "Q/E — ROTATE USING ENERGY\nRMB — MOVE CENTER TO CURSOR\nSHIFT — SLOW TIME\nTAB — PAUSE AND BUILD"
+    ru: "МЫШЬ — НАВЕДЕНИЕ\nПКМ — СДВИГ ЦЕНТРА\nSHIFT — ЗАМЕДЛЕНИЕ ВРЕМЕНИ\nTAB — ПАУЗА И СБОРКА"
+    en: "MOUSE - AIM\nRMB - MOVE CENTER TO CURSOR\nSHIFT - SLOW TIME\nTAB - PAUSE AND BUILD"
   - key: onboarding.orbitalControls.gera
-    ru: "Q/E — ПОВОРОТ ЗА ЭНЕРГИЮ\nПКМ — ЦЕНТР К КУРСОРУ\nSHIFT — ЗАМЕДЛЕНИЕ ВРЕМЕНИ\nГЕРА БЫСТРЕЕ ЗАРЯЖАЕТ Q/E"
-    en: "Q/E — ROTATE USING ENERGY\nRMB — MOVE CENTER TO CURSOR\nSHIFT — SLOW TIME\nGERA RECHARGES Q/E FASTER"
+    ru: "МЫШЬ — НАВЕДЕНИЕ\nПКМ — СДВИГ ЦЕНТРА\nSHIFT — ЗАМЕДЛЕНИЕ ВРЕМЕНИ\nTAB — ПАУЗА И СБОРКА"
+    en: "MOUSE - AIM\nRMB - MOVE CENTER TO CURSOR\nSHIFT - SLOW TIME\nTAB - PAUSE AND BUILD"
   - key: onboarding.orbitalControls.dimag
-    ru: "Q/E — ПОВОРОТ ЗА ЭНЕРГИЮ\nПКМ — ЦЕНТР К КУРСОРУ\nSHIFT — ЗАМЕДЛЕНИЕ ВРЕМЕНИ\nВРАЩЕНИЕ ОСТАЁТСЯ ПРЕЖНИМ"
-    en: "Q/E — ROTATE USING ENERGY\nRMB — MOVE CENTER TO CURSOR\nSHIFT — SLOW TIME\nSPIN SPEED STAYS THE SAME"
+    ru: "МЫШЬ — НАВЕДЕНИЕ\nПКМ — СДВИГ ЦЕНТРА\nSHIFT — ЗАМЕДЛЕНИЕ ВРЕМЕНИ\nTAB — ПАУЗА И СБОРКА"
+    en: "MOUSE - AIM\nRMB - MOVE CENTER TO CURSOR\nSHIFT - SLOW TIME\nTAB - PAUSE AND BUILD"
   - key: onboarding.orbitalControls.vika
-    ru: "Q/E — ПОВОРОТ ЗА ЭНЕРГИЮ\nПКМ — ЦЕНТР К КУРСОРУ\nSHIFT — ЗАМЕДЛЕНИЕ ВРЕМЕНИ\nВИКА ВЫНОСИТ ЦЕНТР ДАЛЬШЕ"
-    en: "Q/E — ROTATE USING ENERGY\nRMB — MOVE CENTER TO CURSOR\nSHIFT — SLOW TIME\nVIKA CAN REACH FARTHER WITH RMB"
+    ru: "МЫШЬ — НАВЕДЕНИЕ\nПКМ — СДВИГ ЦЕНТРА\nSHIFT — ЗАМЕДЛЕНИЕ ВРЕМЕНИ\nВИКА СДВИГАЕТ ЦЕНТР ДАЛЬШЕ"
+    en: "MOUSE - AIM\nRMB - MOVE CENTER TO CURSOR\nSHIFT - SLOW TIME\nVIKA CAN REACH FARTHER WITH RMB"
   - key: onboarding.slowField
     ru: "Удерживайте Shift, чтобы замедлить время. У Shift свой запас энергии."
     en: "Hold Shift to slow time. Shift uses its own energy bar."
@@ -2033,8 +2033,8 @@ MonoBehaviour:
     ru: "Модули"
     en: "Modules"
   - key: constructor.controls
-    ru: "ЛКМ — перетаскивание     ·     Колесо — поворот оружия на 45°     ·     R — поворот формы"
-    en: "LMB — drag     ·     Mouse wheel — turn weapon 45°     ·     R — rotate shape"
+    ru: "ЛКМ — перетаскивание     •     R — поворот формы     •     Мышь — наведение в бою"
+    en: "LMB - drag     •     R - rotate shape     •     Mouse - aim in combat"
   - key: constructor.close
     ru: "Закрыть"
     en: "Close"
@@ -2655,3 +2655,30 @@ MonoBehaviour:
   - key: station.damage_bonus
     ru: "УРОН ×{0:0.0}"
     en: "DAMAGE ×{0:0.0}"
+  - key: bunker.grid.title
+    ru: "ПОЛЕ КОНСТРУКТОРА"
+    en: "CONSTRUCTOR GRID"
+  - key: bunker.grid.card
+    ru: "Конструктор {0}/80"
+    en: "Grid {0}/80"
+  - key: bunker.grid.count
+    ru: "Открыто: {0} / {1}"
+    en: "Unlocked: {0} / {1}"
+  - key: bunker.grid.legend
+    ru: "Голубые — открыты\n+ — можно купить\n42 — герой\nТёмные — закрыты"
+    en: "Blue - unlocked\n+ - available\n42 - subject\nDark - locked"
+  - key: bunker.grid.choose
+    ru: "Выбери соседнюю клетку. Покупки остаются между забегами."
+    en: "Select an adjacent cell. Purchases persist between runs."
+  - key: bunker.grid.selected
+    ru: "Клетка ({0}, {1})\nЗолото: {2}"
+    en: "Cell ({0}, {1})\nGold: {2}"
+  - key: bunker.grid.buy
+    ru: "ОТКРЫТЬ · {0} ЗОЛОТА"
+    en: "UNLOCK · {0} GOLD"
+  - key: bunker.slot_wait_unlock
+    ru: "Выигрыш сохранён. Откройте оружие в бункере."
+    en: "Prize saved. Unlock the weapon in the bunker."
+  - key: bunker.slot_legacy_grid
+    ru: "Старый выигрыш сохранён. Обмен пока не настроен."
+    en: "Legacy prize preserved. Redemption is not configured yet."

@@ -52,6 +52,11 @@ namespace Subject42.Combat.OrbitalStation
 
         public void Bind(OrbitalStationRuntime runtime) => station = runtime;
 
+        internal bool GrantsPartToReserveImmediately(OrbitalRewardData selected) =>
+            selected != null && station?.State.Telekinetic?.HasPermanentField == true &&
+            OrbitalRewardProvider.GetRigPart(selected.RewardKind).HasValue &&
+            RunStateManager.Instance?.CurrentSector?.SectorNumber != RunRoute.TutorialSector;
+
         public bool Begin(OrbitalRewardData selected,
             Action onCompleted, Action onCancelled)
         {
@@ -75,8 +80,14 @@ namespace Subject42.Combat.OrbitalStation
                 if (OrbitalRewardProvider.GetRigPart(selected.RewardKind) is Subject42.Combat.Telekinetic.TelekineticPart part)
                     station.State.Telekinetic.Grant(part);
                 else if (!station.State.Telekinetic.Expand()) { Clear(false); return false; }
-                committed=true; State=OrbitalRewardFlowState.Construction;
-                // Exactly one grant. The constructor closes through the existing reward barrier.
+                committed=true;
+                if (GrantsPartToReserveImmediately(selected))
+                {
+                    CompleteReward();
+                    return true;
+                }
+                State=OrbitalRewardFlowState.Construction;
+                // Tutorial and historical modes preserve the authored placement step.
                 if (!station.Interaction.OpenConstructor()) { CompleteReward(); }
                 return true;
             }

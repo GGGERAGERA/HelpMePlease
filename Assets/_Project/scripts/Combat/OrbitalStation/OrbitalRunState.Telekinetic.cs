@@ -37,8 +37,13 @@ namespace Subject42.Combat.OrbitalStation
                 item.Level = 1 + gun.DamageLevel;
                 // Keep initial / already installed weapons usable; surplus stays in reserve.
                 if (Modules.Contains(gun))
+                {
+                    // Directed Station GDD 4.2: local +X is the cursor-facing front.
+                    // Prefer the front cell; fallback preserves imported extra weapons.
+                    if (Telekinetic.Install(item, Vector2Int.right)) continue;
                     for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++)
                         if (Telekinetic.Reserve.Contains(item)) Telekinetic.Install(item, new Vector2Int(x,y));
+                }
             }
             foreach (var link in SegmentedLinks.Select(l => l.Kind).Concat(SegmentedLinkStock))
                 Telekinetic.Grant(link switch {

@@ -184,7 +184,7 @@ namespace Subject42.Combat.Telekinetic
         }
 
         private static int CellRing(Vector2Int cell) => Mathf.Max(Mathf.Abs(cell.x), Mathf.Abs(cell.y));
-        private bool InsideUnlocked(Vector2Int cell) => CellRing(cell) <= Build.AvailableRadius;
+        private bool InsideUnlocked(Vector2Int cell) => cell == Vector2Int.zero || Build.IsUnlockedCell(cell);
 
         private static Rect AreaRect(int radius, float step)
         {
@@ -319,14 +319,14 @@ namespace Subject42.Combat.Telekinetic
                     e.Use();
                     break;
 
-                case EventType.ScrollWheel when onBoard && held?.IsWeapon == true:
+                case EventType.ScrollWheel when !UsesDirectedAim && onBoard && held?.IsWeapon == true:
                     heldAim = (heldAim + (e.delta.y > 0 ? 7 : 1)) % 8;
                     moving = true;
                     preview = null;
                     e.Use();
                     break;
 
-                case EventType.ScrollWheel when onBoard && held == null && selected?.IsWeapon == true:
+                case EventType.ScrollWheel when !UsesDirectedAim && onBoard && held == null && selected?.IsWeapon == true:
                     if (TurnWeapon(selected, e.delta.y > 0 ? -1 : 1)) Flash(selected);
                     e.Use();
                     break;
@@ -345,8 +345,8 @@ namespace Subject42.Combat.Telekinetic
                             else if (selected != null) Feedback(selected, Rotate(selected));
                             break;
                         case KeyCode.Delete: StowSelected(); break;
-                        case KeyCode.M when held == null: ToggleMerge(); break;
-                        case KeyCode.F: AutoRotate = !AutoRotate; break;
+                        case KeyCode.M when held == null && !Build.HasPermanentField: ToggleMerge(); break;
+                        case KeyCode.F when !UsesDirectedAim: AutoRotate = !AutoRotate; break;
                         default: return;
                     }
                     e.Use();
@@ -413,9 +413,9 @@ namespace Subject42.Combat.Telekinetic
             TelekineticItem exchanged = null;
             for (int i = 0; i < projected.CellCount; i++)
                 if (Build.At(projected.Cell(i)) is { } current && current != held) { exchanged = current; break; }
-            previewTitle = ItemName(projected, true);
+            previewTitle = ItemName(projected, !Build.HasPermanentField);
             if (exchanged != null)
-                previewTitle += "   ·   " + string.Format(Text(heldFromReserve ? "constructor.swapStock" : "constructor.swapGrid"), ItemName(exchanged, true));
+                previewTitle += "   ·   " + string.Format(Text(heldFromReserve ? "constructor.swapStock" : "constructor.swapGrid"), ItemName(exchanged, !Build.HasPermanentField));
             if (projected.IsWeapon && projected.Kind != TelekineticPart.Saw)
                 previewTitle += $"   ·   {Mathf.Repeat(projected.Heading, 360):0.#}°";
             if (projected.IsModule)
@@ -491,7 +491,7 @@ namespace Subject42.Combat.Telekinetic
                 var item = preview.At(previewAnchor);
                 if (item.IsWeapon && item.Kind != TelekineticPart.Saw)
                 {
-                    float angle = item.Heading * Mathf.Deg2Rad;
+                    float angle = ConstructorHeading(item) * Mathf.Deg2Rad;
                     Vector2 axis = new(Mathf.Cos(angle), -Mathf.Sin(angle));
                     Vector2 point = ToUi(item.Center);
                     // At the outer rows keep the aim indicator clear of the tutorial and action bar.
@@ -538,7 +538,7 @@ namespace Subject42.Combat.Telekinetic
 
         internal void ToggleMerge()
         {
-            merging = !merging && selected != null && selected.CanMerge && selected.Level < 3;
+            merging = !Build.HasPermanentField && !merging && selected != null && selected.CanMerge && selected.Level < 3;
             rejectedAt = -10;
         }
 
@@ -688,7 +688,7 @@ namespace Subject42.Combat.Telekinetic
             foreach (var module in LinkedModules(item, layout))
             {
                 if (ModuleFactor(module) == 0) continue;
-                string name = ItemName(module, showFirstLevel: true);
+                string name = ItemName(module, showFirstLevel: !Build.HasPermanentField);
                 float energy = ModuleEnergyBonus(module, layout);
                 lines.Add(energy > 0 ? $"{name} · ENERGY +{energy:P0}" : name);
             }
@@ -708,7 +708,7 @@ namespace Subject42.Combat.Telekinetic
         private void DrawOrientedIcon(Vector2 point, float size, TelekineticItem item)
         {
             var matrix = GUI.matrix;
-            if (item.IsWeapon) RotateUiAroundPivot(-item.Heading, point);
+            if (item.IsWeapon) RotateUiAroundPivot(-ConstructorHeading(item), point);
             DrawIcon(new Rect(point - Vector2.one * (size * .5f), Vector2.one * size), item.Kind);
             GUI.matrix = matrix;
         }

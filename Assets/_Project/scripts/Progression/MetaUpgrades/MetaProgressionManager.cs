@@ -72,6 +72,10 @@ public sealed partial class MetaProgressionManager : MonoBehaviour
     }
 
     private const int MaxUpgradeLevel = 10;
+    public const float GlobalDamagePercentPerLevel = .05f;
+
+    public static float GetStoredGlobalDamageMultiplier() =>
+        1f + Mathf.Clamp(PlayerPrefs.GetInt(DamageLevelKey, 0), 0, MaxUpgradeLevel) * GlobalDamagePercentPerLevel;
 
     private const string HpLevelKey = "META_HP_LEVEL";
     private const string DamageLevelKey = "META_DAMAGE_LEVEL";
@@ -247,7 +251,8 @@ public sealed partial class MetaProgressionManager : MonoBehaviour
 
     public bool CanInvestOrbitalModule(OrbitalModuleKind kind)
     {
-        if (!IsMetaOrbitalModule(kind) ||
+        // Retired SAW progress remains readable, but new investments cannot be made.
+        if (kind == OrbitalModuleKind.Saw || !IsMetaOrbitalModule(kind) ||
             !OrbitalRewardProvider.IsModuleUnlocked(kind))
             return false;
         int level = GetOrbitalModuleLevel(kind);

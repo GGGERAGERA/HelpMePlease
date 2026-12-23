@@ -1,4 +1,5 @@
 using Subject42.Combat.Telekinetic;
+using Subject42.Combat.OrbitalStation;
 using UnityEngine;
 
 // Persisted IDs 4, 5 and 6 also redeem existing ARC, LinkNode pair and ring wins.
@@ -39,7 +40,7 @@ public static class OrbitalSlotMachine
         out OrbitalSlotSymbol[] reels)
     {
         reels = null;
-        if (!CanSpin(currency)) return false;
+        if (!CanSpin(currency) || forced != null && System.Array.Exists(forced, IsWaitingForWeaponUnlock)) return false;
         resolving = true;
         try
         {
@@ -71,15 +72,41 @@ public static class OrbitalSlotMachine
     private static readonly OrbitalSlotSymbol[] symbols =
     {
         OrbitalSlotSymbol.Gun, OrbitalSlotSymbol.Ricochet, OrbitalSlotSymbol.FireRatePair,
-        OrbitalSlotSymbol.Expansion, OrbitalSlotSymbol.Gold, OrbitalSlotSymbol.Skull,
+        OrbitalSlotSymbol.Gold, OrbitalSlotSymbol.Skull,
         OrbitalSlotSymbol.Shotgun, OrbitalSlotSymbol.Sniper
     };
-    public static OrbitalSlotSymbol Roll() => symbols[Random.Range(0, symbols.Length)];
-    public static System.Collections.Generic.IReadOnlyList<OrbitalSlotSymbol> Symbols => symbols;
+    public static bool IsWaitingForWeaponUnlock(OrbitalSlotSymbol symbol) => symbol switch
+    {
+        OrbitalSlotSymbol.Gun => OrbitalRewardProvider.IsLockedRangedWeapon(OrbitalModuleKind.Pistol),
+        OrbitalSlotSymbol.Shotgun => OrbitalRewardProvider.IsLockedRangedWeapon(OrbitalModuleKind.Shotgun),
+        OrbitalSlotSymbol.Sniper => OrbitalRewardProvider.IsLockedRangedWeapon(OrbitalModuleKind.Sniper),
+        _ => false
+    };
+
+    private static int cachedStationLevel = -1;
+    private static OrbitalSlotSymbol[] unlockedSymbols;
+    private static OrbitalSlotSymbol[] AvailableSymbols()
+    {
+        int level = BunkerStationProgressionService.GetStoredLevel(BunkerStationId.Weapon);
+        if (unlockedSymbols == null || cachedStationLevel != level)
+        {
+            unlockedSymbols = System.Array.FindAll(symbols, symbol => !IsWaitingForWeaponUnlock(symbol));
+            cachedStationLevel = level;
+        }
+        return unlockedSymbols;
+    }
+
+    public static OrbitalSlotSymbol Roll()
+    {
+        var available = AvailableSymbols();
+        return available[Random.Range(0, available.Length)];
+    }
+    public static System.Collections.Generic.IReadOnlyList<OrbitalSlotSymbol> Symbols => AvailableSymbols();
     public static OrbitalSlotSymbol Neighbour(OrbitalSlotSymbol symbol, int offset)
     {
-        int index = System.Array.IndexOf(symbols, symbol);
-        return symbols[(Mathf.Max(0, index) + offset % symbols.Length + symbols.Length) % symbols.Length];
+        var available = AvailableSymbols();
+        int index = System.Array.IndexOf(available, symbol);
+        return available[(Mathf.Max(0, index) + offset % available.Length + available.Length) % available.Length];
     }
 
     public static void ClearPending()

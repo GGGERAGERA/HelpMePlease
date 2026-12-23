@@ -36,8 +36,8 @@ internal sealed class CombatVitalsHud : MonoBehaviour
         }
 
         var rig = station != null && station.IsInitialized ? station.Rig : null;
-        energyStat.gameObject.SetActive(rig != null);
-        if (rig != null)
+        energyStat.gameObject.SetActive(rig != null && !rig.UsesDirectedAim);
+        if (rig != null && !rig.UsesDirectedAim)
         {
             int capacity = Mathf.CeilToInt(rig.RotationCapacity);
             int current = Mathf.Clamp(Mathf.CeilToInt(rig.RotationEnergy), 0, capacity);

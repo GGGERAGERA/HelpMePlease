@@ -47,6 +47,7 @@ public static class BunkerStationPresentationAuthoring
                 return;
             }
             if (command == "migrate" && !EditorApplication.isPlayingOrWillChangePlaymode) { Migrate(); return; }
+            if (command == "permanent-grid" && !EditorApplication.isPlayingOrWillChangePlaymode) { BuildPermanentGridPanel(); return; }
             File.WriteAllText(Output + "/state.txt", "Playing=" + EditorApplication.isPlaying + "\n" +
                 string.Join("\n", Resources.FindObjectsOfTypeAll<BunkerSelectionWindow>()
                     .Select(w => w.name + " active=" + w.gameObject.activeInHierarchy)));
@@ -76,6 +77,87 @@ public static class BunkerStationPresentationAuthoring
         PopulateCatalog();
         File.WriteAllText(Output + "/migration.result", "PASS: shared approved prefab updated; original GUID/component references retained.");
     }
+
+    [MenuItem("Tools/Subject42/Author permanent grid in shared station")]
+    public static void BuildPermanentGridPanel()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+        var root = PrefabUtility.LoadPrefabContents(PrefabPath);
+        try
+        {
+            var info = root.GetComponent<StationUIShell>().InfoPanel;
+            if (info.Find("PermanentGridPanel") != null)
+                throw new InvalidOperationException("Permanent grid already exists; preserve authored changes.");
+            var font = root.GetComponentsInChildren<TextMeshProUGUI>(true).First().font;
+            var panel = Rect("PermanentGridPanel", info);
+            Region(panel, .255f, .31f, .975f, .84f);
+            var view = panel.gameObject.AddComponent<PermanentGridBunkerPanel>();
+            var title = Text("GridTitle", panel, font, 22);
+            Region(title.rectTransform, .02f, .86f, .41f, .99f);
+            var gridRoot = Rect("PermanentGrid", panel);
+            Region(gridRoot, .02f, .05f, .41f, .85f);
+            var grid = gridRoot.gameObject.AddComponent<GridLayoutGroup>();
+            grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+            grid.constraintCount = 9;
+            grid.startCorner = GridLayoutGroup.Corner.UpperLeft;
+            grid.startAxis = GridLayoutGroup.Axis.Horizontal;
+            grid.childAlignment = TextAnchor.MiddleCenter;
+            grid.spacing = Vector2.one * 3;
+            grid.cellSize = Vector2.one * 32;
+            var buttons = new Button[81];
+            var labels = new TextMeshProUGUI[81];
+            for (int i = 0; i < buttons.Length; i++)
+            {
+                int x = i % 9 - 4, y = 4 - i / 9;
+                var cell = Rect($"GridCell_{x}_{y}", gridRoot);
+                var image = cell.gameObject.AddComponent<Image>();
+                image.color = StationPixelVisuals.PanelRaised;
+                var button = cell.gameObject.AddComponent<Button>();
+                button.targetGraphic = image;
+                buttons[i] = button;
+                labels[i] = Text("Symbol", cell, font, 17);
+                Stretch(labels[i].rectTransform);
+            }
+            var count = Text("OwnedCells", panel, font, 20);
+            Region(count.rectTransform, .46f, .75f, .98f, .92f);
+            var legend = Text("GridLegend", panel, font, 15);
+            Region(legend.rectTransform, .46f, .38f, .98f, .75f);
+            legend.textWrappingMode = TextWrappingModes.Normal;
+            var status = Text("GridStatus", panel, font, 15);
+            Region(status.rectTransform, .46f, .22f, .98f, .38f);
+            var buy = Rect("PurchaseGridCell", panel);
+            Region(buy, .46f, .05f, .98f, .22f);
+            var buyImage = buy.gameObject.AddComponent<Image>();
+            buyImage.color = StationPixelVisuals.CyanMuted;
+            var purchase = buy.gameObject.AddComponent<Button>();
+            purchase.targetGraphic = buyImage;
+            var buyLabel = Text("Label", buy, font, 15);
+            Stretch(buyLabel.rectTransform);
+            Set(view, "grid", grid); Set(view, "purchase", purchase); Set(view, "title", title);
+            Set(view, "count", count); Set(view, "legend", legend); Set(view, "status", status); Set(view, "buyLabel", buyLabel);
+            var so = new SerializedObject(view);
+            var cb = so.FindProperty("cells"); var cl = so.FindProperty("cellLabels");
+            cb.arraySize = cl.arraySize = buttons.Length;
+            for (int i = 0; i < buttons.Length; i++)
+            {
+                cb.GetArrayElementAtIndex(i).objectReferenceValue = buttons[i];
+                cl.GetArrayElementAtIndex(i).objectReferenceValue = labels[i];
+            }
+            so.ApplyModifiedPropertiesWithoutUndo();
+            Set(info.GetComponent<BunkerSelectionDetailView>(), "permanentGrid", view);
+            panel.gameObject.SetActive(false);
+            PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
+        }
+        finally { PrefabUtility.UnloadPrefabContents(root); }
+        File.WriteAllText(Output + "/grid.result", "PASS: permanent grid added to existing shared prefab; previous regions and references retained.");
+    }
+
+    private static void Region(RectTransform rect, float left, float bottom, float right, float top)
+    {
+        rect.anchorMin = new Vector2(left, bottom); rect.anchorMax = new Vector2(right, top);
+        rect.offsetMin = rect.offsetMax = Vector2.zero;
+    }
+
 
     private static void BuildItemDetail(GameObject window, RectTransform info, GameObject buttonTemplate)
     {

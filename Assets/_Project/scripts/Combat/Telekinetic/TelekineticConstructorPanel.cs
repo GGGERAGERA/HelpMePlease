@@ -58,6 +58,7 @@ namespace Subject42.Combat.Telekinetic
         internal void Open(TelekineticRig owner, TelekineticPart? awarded)
         {
             rig = owner;
+            rotate.gameObject.SetActive(!owner.UsesDirectedAim);
             portrait.sprite = owner.Character.GameplayIcon;
             Notice(null);
             Refresh();
@@ -108,6 +109,9 @@ namespace Subject42.Combat.Telekinetic
             {
                 radius = activeRadius;
                 size.text = $"{side} × {side}";
+                if (rig.Build.HasPermanentField)
+                    size.text = string.Format(LocalizationService.Instance.Get("bunker.grid.count"),
+                        PermanentGridProgression.UnlockedCount(rig.Build.PermanentField), 80);
                 grid.constraintCount = side;
                 grid.cellSize = Vector2.one * step - grid.spacing;
                 ((RectTransform)grid.transform).sizeDelta = Vector2.one * (step * side);
@@ -120,6 +124,9 @@ namespace Subject42.Combat.Telekinetic
                 var cell = new Vector2Int(i % side - radius, radius - i / side);
                 var socket = cells[i].available;
                 bool free = frontier.Contains(cell);
+                if (rig.Build.HasPermanentField && cells[i].root.TryGetComponent<Image>(out var tile))
+                    tile.color = cell != Vector2Int.zero && !rig.Build.IsUnlockedCell(cell)
+                        ? new Color(.035f, .045f, .05f, .45f) : new Color(.10f, .18f, .20f, 1f);
                 if (socket.activeSelf != free) socket.SetActive(free);
             }
         }
@@ -134,8 +141,8 @@ namespace Subject42.Combat.Telekinetic
             if (item != null)
             {
                 OrbitalRewardIconView.Set(icon, rig.GetItemIcon(item.Kind));
-                itemName.text = TelekineticRig.ItemName(item, true);
-                angle.text = item.IsWeapon && item.Kind != TelekineticPart.Saw
+                itemName.text = TelekineticRig.ItemName(item, !rig.Build.HasPermanentField);
+                angle.text = !rig.UsesDirectedAim && item.IsWeapon && item.Kind != TelekineticPart.Saw
                     ? $"{Mathf.Repeat(item.Heading, 360):0.#}°" : "";
                 effect.text = rig.DescribeItem(item, layout, out string improvement);
                 bonus.text = improvement;
@@ -152,7 +159,7 @@ namespace Subject42.Combat.Telekinetic
                 if (!visible) continue;
                 var neighbour = neighbours[i];
                 OrbitalRewardIconView.Set(slot.icon, rig.GetItemIcon(neighbour.Kind));
-                slot.label.text = TelekineticRig.ItemName(neighbour, true);
+                slot.label.text = TelekineticRig.ItemName(neighbour, !rig.Build.HasPermanentField);
             }
         }
 
@@ -168,7 +175,7 @@ namespace Subject42.Combat.Telekinetic
                 pairing = merging;
                 mergeLabel.text = "M   " + Text(merging ? "constructor.pair" : "constructor.merge");
             }
-            bool canMerge = selection != null && selection.CanMerge && selection.Level < 3;
+            bool canMerge = !rig.Build.HasPermanentField && selection != null && selection.CanMerge && selection.Level < 3;
             if (merge.gameObject.activeSelf != canMerge) merge.gameObject.SetActive(canMerge);
             bool canStow = selection != null && !merging;
             if (stow.gameObject.activeSelf != canStow) stow.gameObject.SetActive(canStow);
