@@ -211,6 +211,7 @@ public sealed class Subject42GoldenPathTests
                                         var place = FindPlacement(rig.Build, part.Kind);
                                         if (place.HasValue) Assert.That(rig.Place(part.Kind, place.Value.cell, place.Value.turns), Is.True);
                                     }
+                                    AssertDirectedCacheEquivalent(rig);
                                     Assert.That(station.InputOwner.TryToggleConstructor(), Is.True);
                                 }
                             }
@@ -301,6 +302,36 @@ public sealed class Subject42GoldenPathTests
             TelekineticPart.Crit => 60,
             _ => 40
         };
+    }
+
+    internal static void AssertDirectedCacheEquivalent(TelekineticRig rig)
+    {
+        var field = typeof(TelekineticRig).GetField("cachedConnectionsLayout", BindingFlags.NonPublic | BindingFlags.Instance);
+        var evaluate = typeof(TelekineticRig).GetMethod("ActiveModifiers", BindingFlags.NonPublic | BindingFlags.Instance);
+        Assert.That(field, Is.Not.Null);
+        Assert.That(evaluate, Is.Not.Null);
+        var active = field.GetValue(rig);
+        Assert.That(active, Is.SameAs(rig.Build), "The committed layout must use the structural cache.");
+        try
+        {
+            foreach (var weapon in rig.Build.Items.Where(item => item.IsWeapon))
+            {
+                var cached = evaluate.Invoke(rig, new object[] { weapon, rig.Build });
+                float rate = rig.RateFactor(weapon);
+                field.SetValue(rig, null); // Compare the unchanged board with the existing uncached evaluator.
+                var direct = evaluate.Invoke(rig, new object[] { weapon, rig.Build });
+                Assert.That(rig.RateFactor(weapon), Is.EqualTo(rate).Within(.00001f), $"FR {weapon.Id}");
+                foreach (var modifier in cached.GetType().GetFields(BindingFlags.Public | BindingFlags.Instance))
+                {
+                    var a = modifier.GetValue(cached);
+                    var b = modifier.GetValue(direct);
+                    if (a is float value) Assert.That((float)b, Is.EqualTo(value).Within(.00001f), modifier.Name);
+                    else Assert.That(b, Is.EqualTo(a), modifier.Name);
+                }
+                field.SetValue(rig, active);
+            }
+        }
+        finally { field.SetValue(rig, active); }
     }
 
     private static int PartScore(TelekineticBuild build, UpgradeData card)

@@ -177,6 +177,7 @@ public sealed partial class TelekineticVisualCorrectionTests
         Assert.That(first.Level, Is.EqualTo(1));
         Assert.That(rig.Place(Part.FR, new Vector2Int(1, -1)), Is.True);
         Assert.That(firstRate, Is.GreaterThan(baseRate));
+        Subject42GoldenPathTests.AssertDirectedCacheEquivalent(rig);
         float twoRate = rig.RateFactor(gun);
         Assert.That(twoRate - firstRate, Is.EqualTo(firstRate - baseRate).Within(.001f));
         Assert.That(rig.Move(first, new Vector2Int(-1, 0)), Is.True);
@@ -187,10 +188,12 @@ public sealed partial class TelekineticVisualCorrectionTests
         Assert.That(rig.Place(Part.Energy, new Vector2Int(-1, 1), 1), Is.True);
         var energy = build.At(new Vector2Int(-1, 1));
         Assert.That(rig.RateFactor(gun), Is.GreaterThan(twoRate), "Adjacent Energy must still boost FR.");
+        Subject42GoldenPathTests.AssertDirectedCacheEquivalent(rig);
         Assert.That(rig.Remove(energy), Is.True);
         Assert.That(rig.RateFactor(gun), Is.EqualTo(twoRate).Within(.001f));
         Assert.That(rig.Remove(first), Is.True);
         Assert.That(rig.RateFactor(gun), Is.EqualTo(firstRate).Within(.001f));
+        Subject42GoldenPathTests.AssertDirectedCacheEquivalent(rig);
         station.Interaction.CloseConstructor();
     }
 
