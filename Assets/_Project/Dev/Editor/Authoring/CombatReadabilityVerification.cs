@@ -32,6 +32,7 @@ public static class CombatReadabilityVerification
             else if (command == "build-buffer") Build(false, false, false, true);
             else if (command == "build-directed-demo") Build(directedDemo: true);
             else if (command == "build-directed-demo-r2") Build(directedDemo: true, revision: "-r2");
+            else if (command == "build-directed-demo-r3") Build(directedDemo: true, revision: "-r3");
             File.WriteAllText(Output + "/editor-result.txt", command + " SUCCESS " + DateTime.UtcNow.ToString("O"));
         }
         catch (Exception exception)
