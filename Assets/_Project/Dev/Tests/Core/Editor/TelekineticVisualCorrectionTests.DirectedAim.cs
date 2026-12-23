@@ -192,6 +192,16 @@ public sealed partial class TelekineticVisualCorrectionTests
                 Debug.Log($"[HeroStyleMovement] {character.Id}: travelled={travelled}, measured={movement.MeasuredMovementSpeed}, input={movement.HasMovementInput}");
                 Assert.That(travelled, Is.GreaterThan(4f), "Fixture must actually move in the arena, not push against a wall.");
                 Assert.That(rig.RateFactor(gun), Is.EqualTo(expectedRate).Within(.02f), character.Id + " movement must affect actual weapon rate only as designed.");
+                yield return null;
+                var tempoHud = GameObject.Find("Movement tempo");
+                if (character.Id == CharacterId.Gera)
+                {
+                    Assert.That(tempoHud, Is.Not.Null, "Gera needs visible feedback for the actual movement rate bonus.");
+                    Assert.That(tempoHud.GetComponentInChildren<TMPro.TMP_Text>().text, Does.Contain("+20%"));
+                    yield return Capture("hero-tempo-hud");
+                }
+                else Assert.That(tempoHud, Is.Null, "Do not add Gera's stat to other heroes.");
+                Assert.That(GameObject.Find("Rotation energy"), Is.Null, "Directed heroes have no rotation energy.");
                 Assert.That(station.Interaction.OpenConstructor(), Is.True);
                 rig.Build.Grant(TelekineticPart.FR);
                 Assert.That(rig.Place(TelekineticPart.FR, gun.Position + Vector2Int.up), Is.True);
@@ -205,6 +215,8 @@ public sealed partial class TelekineticVisualCorrectionTests
                 float stopDeadline = Time.realtimeSinceStartup + 5f;
                 while (Time.time - stopped < 1.3f && Time.realtimeSinceStartup < stopDeadline) yield return null;
                 Assert.That(rig.RateFactor(gun), Is.EqualTo(rig.Modules.RapidMultiplier).Within(.02f), "Stopping must remove tempo but keep FR.");
+                if (character.Id == CharacterId.Gera)
+                    Assert.That(tempoHud.GetComponentInChildren<TMPro.TMP_Text>().text, Does.Contain("+0%"));
                 station.BulletTime.Reset();
                 station.BulletTime.Tick(true, 3f);
                 Assert.That(station.BulletTime.Energy, Is.EqualTo(character.Id == CharacterId.DiMag ? 1f / 3f : 0f).Within(.001f));

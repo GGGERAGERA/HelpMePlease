@@ -15,7 +15,7 @@ internal sealed class CombatVitalsHud : MonoBehaviour
 
     private RectTransform panel;
     private float compactHeight;
-    private int shownEnergy = -1, shownCapacity = -1, shownCores = -1;
+    private int shownEnergy = -1, shownCapacity = -1, shownCores = -1, shownTempo = -1;
     private int shownRelaySeconds = -1, shownRelayTotal = -1;
     private string relayFormat;
 
@@ -36,9 +36,26 @@ internal sealed class CombatVitalsHud : MonoBehaviour
         }
 
         var rig = station != null && station.IsInitialized ? station.Rig : null;
-        energyStat.gameObject.SetActive(rig != null && !rig.UsesDirectedAim);
-        if (rig != null && !rig.UsesDirectedAim)
+        bool legacyEnergy = rig != null && !rig.UsesDirectedAim;
+        bool tempo = rig != null && rig.HasMovementTempo;
+        bool showEnergy = legacyEnergy || tempo;
+        if (energyStat.gameObject.activeSelf != showEnergy) energyStat.gameObject.SetActive(showEnergy);
+        if (tempo)
         {
+            // Reuse the compact bolt slot as a percentage, not an obsolete energy meter.
+            if (energyStat.name != "Movement tempo") energyStat.name = "Movement tempo";
+            int percent = Mathf.RoundToInt(rig.MovementTempoBonus * 100f);
+            if (shownTempo != percent)
+            {
+                shownTempo = percent;
+                energy.SetText("FR +{0}%", percent);
+            }
+            shownEnergy = shownCapacity = -1;
+        }
+        else if (legacyEnergy)
+        {
+            if (energyStat.name != "Rotation energy") energyStat.name = "Rotation energy";
+            shownTempo = -1;
             int capacity = Mathf.CeilToInt(rig.RotationCapacity);
             int current = Mathf.Clamp(Mathf.CeilToInt(rig.RotationEnergy), 0, capacity);
             if (shownEnergy != current || shownCapacity != capacity)
@@ -48,6 +65,7 @@ internal sealed class CombatVitalsHud : MonoBehaviour
                 energy.SetText("{0}/{1}", current, capacity);
             }
         }
+        else shownTempo = -1;
 
         var wallet = CurrencyManager.Instance;
         coreStat.gameObject.SetActive(wallet != null);

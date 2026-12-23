@@ -43,7 +43,9 @@ namespace Subject42.Combat.Telekinetic
         private bool ready;
         private CharacterMovement2D locomotion;
         private float movementTempo;
-        private float MovementRateMultiplier => 1f + movementTempo * (Character?.movementFireRateBonus ?? 0f);
+        internal bool HasMovementTempo => UsesDirectedAim && station.State?.Telekinetic?.HasPermanentField == true && Character != null && Character.movementFireRateBonus > 0f;
+        internal float MovementTempoBonus => HasMovementTempo ? movementTempo * Character.movementFireRateBonus : 0f;
+        private float MovementRateMultiplier => 1f + MovementTempoBonus;
 
         private void TickMovementTempo(float dt)
         {
