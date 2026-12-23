@@ -48,6 +48,20 @@ public sealed class ProductionBoundaryAuthoringTests
         Assert.That(report.ErrorCount, Is.Zero, report.FormatErrors());
     }
 
+    // Keep retired sample and screenshot folders isolated from every remaining asset, including Dev.
+    [Test]
+    public void RetiredSampleFoldersHaveNoExternalUnityDependencies()
+    {
+        string[] retired = { "Assets/Shapes2D/Demos", "Assets/_Project/Documentation/BunkerNavigationQA" };
+        bool IsRetired(string path) => retired.Any(root => path == root || path.StartsWith(root + "/", StringComparison.Ordinal));
+        var all = AssetDatabase.GetAllAssetPaths().Where(path => path.StartsWith("Assets/", StringComparison.Ordinal) &&
+            !AssetDatabase.IsValidFolder(path)).ToArray();
+        var roots = all.Where(path => !IsRetired(path)).ToArray();
+        var incoming = AssetDatabase.GetDependencies(roots, true).Where(IsRetired).ToArray();
+        Debug.Log($"[RepoAudit] Retired assets={all.Count(IsRetired)}, inspected remaining roots={roots.Length}, outside dependencies={incoming.Length}");
+        Assert.That(incoming, Is.Empty, "Remaining project or Dev assets still depend on a retired sample folder.");
+    }
+
     [Test]
     public void IntentionalNullsAreAcceptedInScenesPrefabsAndConfigs()
     {

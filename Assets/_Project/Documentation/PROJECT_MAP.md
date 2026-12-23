@@ -4,7 +4,7 @@ Current production and development navigation. Historical QA reports describe th
 
 ## Game design
 
-[GDD Core](Subject42_Game_Design_Bible_Core.md) is the working entry; the [full Bible](Subject42_Game_Design_Bible.md) contains the design principles and detailed contracts. Both were reconciled on 2026-10-26; see the [evidence and open gaps](../../../docs/gdd-reconciliation-2026-10-26.md). Gameplay design changes must reference the affected GDD section and update accepted decisions in the same work, per [AGENTS.md](../../../AGENTS.md).
+[Directed Station Contract (23.12.2026)](../../../docs/DIRECTED_STATION_CONTRACT.md) is the current combat, hero, constructor, reward and progression contract. Read the relevant section only. [GDD Core](Subject42_Game_Design_Bible_Core.md) and [full Bible](Subject42_Game_Design_Bible.md) contain principles and historical rules; read matching sections for systems not covered by the new contract. Update accepted decisions in the same work, per [AGENTS.md](../../../AGENTS.md).
 
 ## Production flow
 
@@ -14,19 +14,19 @@ Enabled build scenes, in order:
 2. `Scenes/MainBuild/MainMenu.unity` — Bunker selection, progression, missions and minigames.
 3. `Scenes/MainBuild/MVP.unity` — exploration, combat, world events and rewards.
 
-Paths here are relative to `Assets/_Project`. `RunRoute` defines three exploration sectors; the last sector enters the final boss phase through `RunFlowController`. `RunStateManager` owns cross-scene state and run identity. `RunEndService` handles return, death and confirmed victory.
+Paths here are relative to `Assets/_Project`. `RunRoute` defines an optional tutorial sector 0 and five exploration sectors; exiting sector 5 leads to the final boss through `RunFlowController`. `RunStateManager` owns cross-scene state and run identity. `RunEndService` handles return, death and confirmed victory.
 
-`ProductionSceneComposition` assigns typed services/configs and scene bindings before consumers run. Shared authored service prefabs are in `prefabs/Bootstrap`; readiness controls scene reveal. CharacterData selects `prefabs/Characters/Gera.prefab`, `DiMag.prefab` or `Vika.prefab` (Circle, FigureEight or Custom). `PlayerLoadoutFactory` builds the ORBITAL loadout. WeaponData and Pistol/Laser prefabs still have live consumers; they are retained.
+`ProductionSceneComposition` assigns typed services/configs and scene bindings before consumers run. Shared authored service prefabs are in `prefabs/Bootstrap`; readiness controls scene reveal. Character assets in `Data/Characters` hold prefab references and hero stats. `PlayerLoadoutFactory` builds the loadout. Production uses a mouse-directed `TelekineticRig`: a permanent grid (8 open placeable cells to 80), auto-fire, rewards into reserve and optional Tab placement. Older orbit paths are historical compatibility/lab behavior. WeaponData and Pistol/Laser prefabs still have live consumers; they are retained.
 
 ## Runtime ownership
 
 | Domain | Sources and assets |
 | --- | --- |
 | Run/lifecycle | `scripts/Run`, `Data/Stages`, `Data/SurfaceMap` |
-| ORBITAL/combat | `scripts/Combat`, `prefabs/Orbital`, authoritative nested `prefabs/miniWeapons` |
+| Directed combat | `scripts/Combat/Telekinetic`, `scripts/Combat/OrbitalStation`, `scripts/Combat/Player`, `Data/Characters`, `prefabs/Orbital` |
 | Bunker | `scripts/Bunker`, `prefabs/Bunker`, `Data/Meta` |
 | World | `scripts/World`, `Data/World`, `Data/WorldEvents`, `prefabs/Environment` |
-| UI/progression | `scripts/UI`, `scripts/Progression`, `prefabs/UI`, `Data/UI`, `Data/Upgrades` |
+| UI/progression | `scripts/UI`, `scripts/Selection`, `scripts/Progression`, `prefabs/UI`, `Data/UI`, `Data/Upgrades` |
 
 Production Corridor uses `Data/WorldEvents/Corridor` and `prefabs/Environment/WorldEvents/Corridor/PF_CorridorEvent.prefab`. Orbital Relay uses `prefabs/Environment/WorldEvents/OrbitalRelayEvent.prefab` and `Data/World/Events/OrbitalRelayConfig.asset`. Production, tutorial and WorldSystemsLab share these runtimes; Labs provide adapters and controls.
 
@@ -36,8 +36,8 @@ All development tools/scenes/tests live under `Dev` and are excluded from the pr
 
 | Entry | Location | Purpose |
 | --- | --- | --- |
-| F1 Inspector | `Dev/Labs/F1`, F1 in Editor/development runs | Gameplay controls, combat/visual tuning and practice |
-| GoldenPathLab | `Dev/Labs/GoldenPathLab` | Opt-in bot batches, seeds, replay/history |
+| Bunker debug | `Dev/Editor/BunkerDebugTools.cs` | Isolated test profiles, bunker smoke |
+| GoldenPathLab | `Dev/Debug/GoldenPathLab`, `Dev/Tests/Core/Editor/Subject42GoldenPathTests.cs` | Opt-in bot and real directed route, outcomes, reset |
 | OrbitalLab | `Dev/Labs/OrbitalLab` | Reward, enemy and custom orbit scenes |
 | WorldSystemsLab | `Dev/Labs/WorldSystemsLab` | Shared world systems and event adapters |
 
@@ -48,3 +48,5 @@ Authoring/diagnostics are in `Dev/Editor` under `Tools > Subject42 > Dev`. See [
 `ProductionBoundaryAuthoringTests` checks saved production scenes/prefabs/configs and their serialized dependency closure for Dev dependencies, broken references and missing scripts. Explicit optional nulls are accepted. `Tools/QA/Test-ProductionScriptBoundary.ps1` compiles actual Unity response files with every project Dev source removed. The project retains Unity's predefined assemblies; the final asmdef decision and verification are in `docs/phase7-cleanup.md` at repository root.
 
 Artist libraries, audio, gameplay balance and namespaces were not broadly reorganized. Dead assets were removed only after GUID and source-consumer audit; live import roles and moved identities are preserved.
+
+[Repository audit](../../../docs/REPO_AUDIT_2026-12-23.md): historic generated QA is archived in Git; artist VFX library stays. Exclude vendor art and old reports from routine source searches.
