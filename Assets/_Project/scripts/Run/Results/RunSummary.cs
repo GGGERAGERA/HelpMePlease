@@ -17,6 +17,7 @@ public sealed class RunSummary
     public int OrbitalModuleCount;
     public ExpeditionCoreRewards Cores;
     public bool EscapeProtocolCompleted;
+    public string[] OpenedSurfaceSectors = Array.Empty<string>();
 
     public RunSummary(
         RunEndReason endReason,

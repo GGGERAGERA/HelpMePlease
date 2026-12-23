@@ -56,7 +56,11 @@ public sealed partial class MetaProgressionManager : MonoBehaviour
     {
         Missions?.FinishRun(config, RunStateManager.Instance.RunId, reason, productionVictory);
         SurfaceMap?.Content.FinishRun(config, RunStateManager.Instance.RunId, reason, productionVictory);
-        SurfaceMap?.CompleteVictory(config, reason, productionVictory);
+        if (SurfaceMap != null && SurfaceMap.CompleteVictory(config, reason, productionVictory, out var opened) && opened.Length > 0)
+        {
+            var summary = RunStateManager.Instance.GetRunSummarySnapshot(reason);
+            if (summary != null) summary.OpenedSurfaceSectors = opened;
+        }
     }
     private void HandleContentEvent(RunConfig config, int runId, WorldEvent source, string tag)
     {

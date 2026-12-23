@@ -15,6 +15,7 @@ public sealed class BunkerRunSummaryPresenter : MonoBehaviour
     private RunSummary displayedSummary;
     private bool displayedEscapeUpdate;
     private bool displayedProtocolCompletion;
+    private TextMeshProUGUI displayedDiscovery;
 
     private void OnEnable() => LocalizationService.Instance.LanguageChanged += HandleLanguageChanged;
     private void HandleLanguageChanged(GameLanguage language)
@@ -31,6 +32,7 @@ public sealed class BunkerRunSummaryPresenter : MonoBehaviour
             : string.Format(LocalizationService.Instance.Get("bunker.summary_gold"), displayedSummary.GoldEarned);
         if (displayedExtraGold.gameObject.activeSelf)
             displayedExtraGold.text = string.Format(LocalizationService.Instance.Get("bunker.summary_gold"), displayedSummary.GoldEarned);
+        if (displayedDiscovery != null) displayedDiscovery.text = DiscoveryText(displayedSummary);
     }
 
     private const float VisibleDuration = 7f;
@@ -87,6 +89,28 @@ public sealed class BunkerRunSummaryPresenter : MonoBehaviour
             SetLine(gold, gold.text, .74f);
             if (displayedExtraGold.gameObject.activeSelf) SetLine(displayedExtraGold, displayedExtraGold.text, .62f);
         }
+        if (summary?.OpenedSurfaceSectors is { Length: > 0 })
+        {
+            displayedDiscovery = Instantiate(displayedGold, notification);
+            displayedDiscovery.name = "RouteDiscovery";
+            displayedDiscovery.color = new Color32(116, 220, 203, 255);
+            if (summary.Cores != null)
+            {
+                notification.sizeDelta = new Vector2(560f, 320f);
+                SetLine(title, title.text, .88f);
+                SetLine(gold, gold.text, .76f);
+                if (displayedExtraGold.gameObject.activeSelf) SetLine(displayedExtraGold, displayedExtraGold.text, .65f);
+                SetLine(displayedDiscovery, DiscoveryText(summary), .55f);
+            }
+            else
+            {
+                notification.sizeDelta = new Vector2(560f, 200f);
+                SetLine(title, title.text, .83f);
+                SetLine(gold, gold.text, .62f);
+                if (displayedExtraGold.gameObject.activeSelf) SetLine(displayedExtraGold, displayedExtraGold.text, .42f);
+                SetLine(displayedDiscovery, DiscoveryText(summary), .20f);
+            }
+        }
         coreRewards.Show(summary?.Cores);
         if (protocolCompleted) meta.AcknowledgeEscapeProtocolCompletion();
 
@@ -101,6 +125,8 @@ public sealed class BunkerRunSummaryPresenter : MonoBehaviour
         Hide();
         BunkerAmbientBarks.Instance?.TryPlayEvent("return_from_run");
     }
+
+    private static string DiscoveryText(RunSummary summary) => SurfaceMapBriefing.Format("bunker.summary_discovery", string.Join(", ", summary.OpenedSurfaceSectors));
 
     private static void SetLine(TextMeshProUGUI text, string content, float anchorY)
     {

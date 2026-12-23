@@ -83,13 +83,25 @@ public sealed class SurfaceMapService
         if (SelectedTask != null && !SelectedTask.IsAvailable(sector.BuildRunConfig(Definition.Id))) SelectedTask = null;
         config = Content.Resolve(sector.BuildRunConfig(Definition.Id, SelectedTask)); return true;
     }
-    public bool CompleteVictory(RunConfig config, RunEndReason reason, bool confirmedProductionVictory)
+    public bool CompleteVictory(RunConfig config, RunEndReason reason, bool confirmedProductionVictory) =>
+        CompleteVictory(config, reason, confirmedProductionVictory, out _);
+
+    public bool CompleteVictory(RunConfig config, RunEndReason reason, bool confirmedProductionVictory, out string[] opened)
     {
+        opened = Array.Empty<string>();
         if (!confirmedProductionVictory || reason != RunEndReason.Victory || config == null || config.MapId != Definition.Id ||
             GetStatus(config.SectorId) == SurfaceSectorStatus.Locked || state.completed.Contains(config.SectorId)) return false;
         state.completed.Add(config.SectorId);
-        foreach (string next in Definition.Find(config.SectorId).Neighbours) Unlock(next);
-        storage.Save(Definition.Id, JsonUtility.ToJson(state)); Changed?.Invoke(); return true;
+        var newlyOpened = new System.Collections.Generic.List<string>();
+        foreach (string next in Definition.Find(config.SectorId).Neighbours)
+        {
+            bool wasLocked = GetStatus(next) == SurfaceSectorStatus.Locked;
+            Unlock(next);
+            if (wasLocked && GetStatus(next) != SurfaceSectorStatus.Locked) newlyOpened.Add(next);
+        }
+        storage.Save(Definition.Id, JsonUtility.ToJson(state));
+        opened = newlyOpened.ToArray();
+        Changed?.Invoke(); return true;
     }
     private void Unlock(string id) { if (!state.unlocked.Contains(id)) state.unlocked.Add(id); }
 }

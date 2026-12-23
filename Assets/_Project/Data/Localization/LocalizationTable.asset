@@ -496,6 +496,9 @@ MonoBehaviour:
   - key: bunker.summary_access
     ru: "ДОСТУП I ПОЛУЧЕН"
     en: "ACCESS I ACQUIRED"
+  - key: bunker.summary_discovery
+    ru: "Открыт новый маршрут: {0}"
+    en: "NEW ROUTE OPEN: {0}"
   - key: bunker.station_max
     ru: "МАКСИМАЛЬНЫЙ УРОВЕНЬ"
     en: "MAXIMUM LEVEL"

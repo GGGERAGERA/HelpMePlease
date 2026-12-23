@@ -106,3 +106,7 @@
 ## 23.12.2026 - Runtime adjacency cache
 - Directed runs cache structural weapon, FR and Energy links on layout changes only; movement tempo, interference, field rate and tuning are evaluated live. Preview and legacy layouts keep uncached evaluation.
 - Verified four EditMode integration cases: reward/move/remove/Energy, hero tempo, weather and interference (4/4). No frame-time claim without profiling.
+
+## 23.12.2026 — видимое открытие мира
+- Только подтверждённая первая победа сообщает реально впервые открытые маршруты (A2/C2/D2) в существующей сводке бункера; повтор, смерть, досрочный возврат и dev-забег не рисуют ложную награду. Сохраняются текущие правила карты, ядра, золото и протокол. 8/8 тестов, скриншот реального Game View.
+- Дальнейший сюжетный план — `docs/superpowers/plans/2026-12-23-surface-discovery.md`: Relay как возможная основа расследования, раскрытие смысла F1, реальные биомы позднее. Signal Trace пока отключён. Это предложение на развитие, не новая реализованная механика.

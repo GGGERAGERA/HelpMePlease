@@ -398,6 +398,10 @@ public sealed class Subject42GoldenPathTests
         Assert.That(run.DebugTryGrantAnomalyItem(arc), Is.EqualTo(AnomalyGrantResult.Accepted));
 
         bool victory = reason == RunEndReason.Victory;
+        var discoveryMap = MetaProgressionManager.Instance.SurfaceMap;
+        var expectedRoutes = victory ? discoveryMap.Definition.Find(config.SectorId).Neighbours
+            .Where(next => discoveryMap.GetStatus(next) == SurfaceSectorStatus.Locked && !discoveryMap.Definition.Find(next).IsEscapeFinal).ToArray()
+            : System.Array.Empty<string>();
         int completed = victory ? RunRoute.FinalSector : 1;
         for (int sector = 1; sector <= completed; ++sector)
         {
@@ -526,6 +530,14 @@ public sealed class Subject42GoldenPathTests
         var notification = Field<CanvasGroup>(presenter, "notificationGroup");
         Assert.That(notification.alpha, Is.Positive);
         Assert.That(notification.GetComponentsInChildren<TMP_Text>().Select(text => text.text), Does.Contain(displayedGold));
+        var discovery = notification.GetComponentsInChildren<TMP_Text>().SingleOrDefault(text => text.name == "RouteDiscovery");
+        if (expectedRoutes.Length > 0)
+        {
+            Assert.That(discovery, Is.Not.Null, "A real first clear should announce the newly accessible route.");
+            Assert.That(discovery.text, Is.EqualTo(string.Format(LocalizationService.Instance.Get("bunker.summary_discovery"), string.Join(", ", expectedRoutes))));
+            foreach (var route in expectedRoutes) Assert.That(discoveryMap.GetStatus(route), Is.EqualTo(SurfaceSectorStatus.Available));
+        }
+        else Assert.That(discovery, Is.Null, "No new route, no discovery notification.");
         gold += expectedGold;
         cores += summary.Cores.Total;
         AssertWallet(gold, cores);

@@ -28,17 +28,31 @@ public sealed class SurfaceMapProgressionTests
         Assert.That(service.GetStatus("first"), Is.EqualTo(SurfaceSectorStatus.Available));
         Assert.That(service.TrySelect("next"), Is.False); Assert.That(service.TrySelect("unknown"), Is.False);
         Assert.That(service.TrySelect("first"), Is.True); Assert.That(service.TryBuildRunConfig(out var config), Is.True);
-        Assert.That(service.CompleteVictory(config, RunEndReason.PlayerDied, false), Is.False);
-        Assert.That(service.CompleteVictory(config, RunEndReason.ReturnedToBunker, false), Is.False);
-        Assert.That(service.CompleteVictory(config, RunEndReason.Victory, false), Is.False, "Dev/unconfirmed victory cannot advance");
+        Assert.That(service.CompleteVictory(config, RunEndReason.PlayerDied, false, out var died), Is.False);
+        Assert.That(died, Is.Empty);
+        Assert.That(service.CompleteVictory(config, RunEndReason.ReturnedToBunker, false, out var returned), Is.False);
+        Assert.That(returned, Is.Empty);
+        Assert.That(service.CompleteVictory(config, RunEndReason.Victory, false, out var dev), Is.False, "Dev/unconfirmed victory cannot advance");
+        Assert.That(dev, Is.Empty);
         Assert.That(storage.writes, Is.Zero);
-        Assert.That(service.CompleteVictory(config, RunEndReason.Victory, true), Is.True);
-        Assert.That(service.CompleteVictory(config, RunEndReason.Victory, true), Is.False);
+        Assert.That(service.CompleteVictory(config, RunEndReason.Victory, true, out var opened), Is.True);
+        Assert.That(opened, Is.EqualTo(new[] { "next" }));
+        Assert.That(service.CompleteVictory(config, RunEndReason.Victory, true, out var repeated), Is.False);
+        Assert.That(repeated, Is.Empty);
         Assert.That(storage.writes, Is.EqualTo(1));
         var reloaded = new SurfaceMapService(map, storage);
         Assert.That(reloaded.GetStatus("first"), Is.EqualTo(SurfaceSectorStatus.Completed));
         Assert.That(reloaded.GetStatus("next"), Is.EqualTo(SurfaceSectorStatus.Available));
         Assert.That(reloaded.TrySelect("first"), Is.True, "Completed nodes remain replayable");
+    }
+    [Test] public void FirstClearDoesNotAnnounceAlreadyAvailableNeighbour()
+    {
+        var map = Map(); Set(map, "startingSectors", new[] { "first", "next" });
+        var service = new SurfaceMapService(map, new Storage());
+        Assert.That(service.TrySelect("first"), Is.True);
+        Assert.That(service.TryBuildRunConfig(out var config), Is.True);
+        Assert.That(service.CompleteVictory(config, RunEndReason.Victory, true, out var opened), Is.True);
+        Assert.That(opened, Is.Empty);
     }
     [Test] public void DuplicateIdsAndBrokenLinksAreRejected()
     {
