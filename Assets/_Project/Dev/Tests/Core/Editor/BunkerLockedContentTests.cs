@@ -17,6 +17,42 @@ public sealed class BunkerLockedContentTests
 {
     private const string Output = "Artifacts/GeneratedQA/BunkerLockedContent";
 
+    [Test]
+    public void UnlockProgressIgnoresUnmatchedKillSignalsWithoutLogSpam()
+    {
+        PlayerPrefs.BeginSandbox(true);
+        var root = new GameObject("QA unlock registry"); root.SetActive(false);
+        var registry = ScriptableObject.CreateInstance<UnlockRegistry>();
+        var content = ScriptableObject.CreateInstance<UnlockableContentData>();
+        content.id = "qa-kill-test";
+        content.condition = new UnlockConditionData { type = UnlockConditionType.KillEnemyType, targetId = "qa-match", requiredAmount = 2 };
+        typeof(UnlockRegistry).GetField("contents", BindingFlags.NonPublic | BindingFlags.Instance)
+            .SetValue(registry, new System.Collections.Generic.List<UnlockableContentData> { content });
+        var service = root.AddComponent<UnlockProgressService>();
+        typeof(UnlockProgressService).GetField("registry", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(service, registry);
+        int spam = 0;
+        void OnLog(string message, string stack, LogType type)
+        { if (message.StartsWith("[UnlockProgressService] AddProgress:")) spam++; }
+        Application.logMessageReceived += OnLog;
+        try
+        {
+            for (int i = 0; i < 10; i++) service.AddProgressByCondition(UnlockConditionType.KillEnemyType, "qa-unmatched");
+            Assert.That(service.GetProgress(content), Is.Zero);
+            Assert.That(spam, Is.Zero, "Unmatched high-frequency combat signals should not log every kill.");
+            service.AddProgressByCondition(UnlockConditionType.KillEnemyType, "qa-match");
+            Assert.That(service.GetProgress(content), Is.EqualTo(1));
+            Assert.That(service.IsUnlocked(content), Is.False);
+            service.AddProgressByCondition(UnlockConditionType.KillEnemyType, "qa-match");
+            Assert.That(service.IsUnlocked(content), Is.True);
+        }
+        finally
+        {
+            Application.logMessageReceived -= OnLog;
+            Object.DestroyImmediate(root); Object.DestroyImmediate(registry); Object.DestroyImmediate(content);
+            PlayerPrefs.EndSandbox();
+        }
+    }
+
     [UnityTest]
     public IEnumerator LockedContentUsesTheApprovedConcealedPresentationInEveryStation()
     {

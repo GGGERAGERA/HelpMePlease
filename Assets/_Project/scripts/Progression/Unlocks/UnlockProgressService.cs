@@ -174,12 +174,6 @@ public sealed class UnlockProgressService : MonoBehaviour
     int amount = 1
     )
     {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-        Debug.Log(
-            $"[UnlockProgressService] AddProgress: " +
-            $"type={conditionType}, targetId={targetId}, amount={amount}"
-        );
-#endif
         if (registry == null)
         {
             Debug.LogWarning("[UnlockProgressService] Registry is missing.");
@@ -188,16 +182,13 @@ public sealed class UnlockProgressService : MonoBehaviour
 
         foreach (UnlockableContentData content in registry.Contents)
         {
-            if (content == null || content.condition == null)
+            // Match the authored trigger before reading persistent unlock/station state.
+            // Every enemy death reaches this path, but most have no matching condition.
+            if (content == null || content.condition == null ||
+                content.condition.type != conditionType || content.condition.targetId != targetId)
                 continue;
 
             if (IsUnlocked(content))
-                continue;
-
-            if (content.condition.type != conditionType)
-                continue;
-
-            if (content.condition.targetId != targetId)
                 continue;
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
