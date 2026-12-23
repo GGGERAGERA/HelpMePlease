@@ -70,6 +70,66 @@ public sealed partial class TelekineticVisualCorrectionTests
         finally { aim.SetValue(station, null); }
     }
 
+    // Same production first fight for each authored character, with a clean test profile.
+    [UnityTest, Timeout(180000)] public IEnumerator DirectedFirstFightForEveryHero()
+    {
+        PlayerPrefs.BeginSandbox(true);
+        PlayerPrefs.SetInt(BunkerIntroController.ViewedPreferenceKey, 1);
+        UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/_Project/Scenes/MainBuild/StartScreen.unity");
+        yield return new EnterPlayMode();
+        yield return CheckHeroFirstFights();
+    }
+
+    private static IEnumerator CheckHeroFirstFights()
+    {
+        Object.FindFirstObjectByType<StartScreenController>().Begin();
+        yield return CoreTestSupport.Await(() => Object.FindFirstObjectByType<BunkerPlayerLoadoutController>() is { IsReady: true }
+            && !SceneTransitionOverlay.IsTransitioning);
+        float baselineReach = 0;
+        foreach (var assetName in new[] { "01_Gera", "02_Di-mag", "03_Vika" })
+        {
+            var character = UnityEditor.AssetDatabase.LoadAssetAtPath<CharacterData>("Assets/_Project/Data/Characters/" + assetName + ".asset");
+            RunSelectionManager.Instance.SelectCharacter(character);
+            yield return null;
+            var starter = Object.FindFirstObjectByType<BunkerRunStarter>();
+            starter.StartRun(starter.transform);
+            yield return CoreTestSupport.Await(() => TutorialController.Active?.Player != null && !SceneTransitionOverlay.IsTransitioning);
+            var controller = TutorialController.Active;
+            var player = controller.Player;
+            var station = controller.Station;
+            var movement = player.GetComponent<CharacterMovement2D>();
+            var health = player.GetComponent<PlayerHealth>();
+            var shift = station.GetComponent<OrbitalCenterShift>();
+            Assert.That(Object.FindFirstObjectByType<CharacterSpawner>().SpawnedCharacterData, Is.SameAs(character));
+            Assert.That(health.MaxHealth, Is.EqualTo(character.maxHealth));
+            Assert.That(movement.speed, Is.EqualTo(character.moveSpeed).Within(.001f));
+            Assert.That(station.Rig.Build.Items.Single().Kind, Is.EqualTo(TelekineticPart.Pistol));
+            if (character.Id == CharacterId.Gera) baselineReach = shift.MaximumOffset;
+            Assert.That(shift.MaximumOffset, Is.EqualTo(baselineReach * character.centerRangeMultiplier).Within(.001f));
+            station.TestRigAimWorld = (Vector2)player.transform.position + Vector2.up * 10f;
+            yield return null;
+            yield return null;
+            Assert.That(Mathf.Abs(Mathf.DeltaAngle(station.Rig.Angle, 90)), Is.LessThan(1f));
+            movement.MovementIntent = () => Vector2.right;
+            yield return CoreTestSupport.Await(() => controller.Step == TutorialStep.FirstEnemies);
+            movement.MovementIntent = () => Vector2.zero;
+            float started = Time.realtimeSinceStartup;
+            while (controller.Step == TutorialStep.FirstEnemies && Time.realtimeSinceStartup - started < 20f)
+            {
+                var target = EnemyHealth.ActiveInstances.Where(e => e != null)
+                    .OrderBy(e => (e.transform.position - player.transform.position).sqrMagnitude).FirstOrDefault();
+                if (target != null) station.TestRigAimWorld = target.transform.position;
+                yield return null;
+            }
+            Assert.That(controller.Step, Is.GreaterThan(TutorialStep.FirstEnemies), character.Id + " must beat the first enemy through real automatic fire.");
+            Debug.Log($"[DirectedHero] {character.Id}: HP={health.MaxHealth}, speed={movement.speed}, reach={shift.MaximumOffset}, first enemy defeated");
+            station.TestRigAimWorld = null;
+            RunEndService.Instance.ReturnToBunker();
+            yield return CoreTestSupport.Await(() => SceneManager.GetActiveScene().name == RunEndService.BunkerSceneName &&
+                Object.FindFirstObjectByType<BunkerPlayerLoadoutController>() is { IsReady: true } && !SceneTransitionOverlay.IsTransitioning);
+        }
+    }
+
     // Create the closure after EnterPlayMode: domain reload cannot retain
     // a compiler-generated display class allocated before EnterPlayMode.
     private static IEnumerator VerifyDirectedProjectile(OrbitalStationRuntime station, TelekineticItem gun, Vector2 diagonal)
