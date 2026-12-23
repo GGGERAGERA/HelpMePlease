@@ -61,6 +61,7 @@ public sealed class AnomalyFocusAlignmentTests
         starter.StartRun(starter.transform);
         yield return CoreTestSupport.Await(() => ProductionSceneComposition.Active is { IsReady: true } &&
             PlayerRuntimeReference.CachedPlayer != null && !SceneTransitionOverlay.IsTransitioning);
+        yield return CoreTestSupport.SelectInitialRouteNode();
         var player = PlayerRuntimeReference.CachedPlayer;
         player.GetComponent<PlayerHealth>().AddMaxHealth(1000000f);
         Object.FindFirstObjectByType<EnemySpawner>().StopSpawning();
@@ -89,6 +90,11 @@ public sealed class AnomalyFocusAlignmentTests
         body.linearVelocity = Vector2.zero;
         Physics2D.SyncTransforms();
         Directory.CreateDirectory(Output);
+        var notice = controller.GetComponent<LevelAnomalyView>();
+        Assert.That(notice, Is.Not.Null);
+        var noticeRoot = (CanvasGroup)typeof(LevelAnomalyView)
+            .GetField("rootGroup", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(notice);
+        yield return CoreTestSupport.Await(() => noticeRoot.alpha > .99f);
         try
         {
             foreach (float scale in new[] { .75f, 1f, 1.25f })

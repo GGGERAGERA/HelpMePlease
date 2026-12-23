@@ -26,6 +26,63 @@ public sealed class CombatReadabilityTests
     }
 
     [UnityTest, Timeout(120000)]
+    public IEnumerator LocalAnomalyNoticeRemainsCompactUntilExit()
+    {
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);
+        yield return new EnterPlayMode();
+        yield return BeginProductionRun();
+        var view = Object.FindFirstObjectByType<LevelAnomalyView>();
+        Assert.That(view, Is.Not.Null);
+        var root = Read<CanvasGroup>(view, "rootGroup");
+        var card = Read<CanvasGroup>(view, "cardGroup");
+        var rect = Read<RectTransform>(view, "cardRect");
+        var title = Read<TMPro.TextMeshProUGUI>(view, "nameText");
+        var description = Read<TMPro.TextMeshProUGUI>(view, "descriptionText");
+        var anomaly = AssetDatabase.LoadAssetAtPath<LocalAnomalyData>(
+            "Assets/_Project/Data/Anomalies/LocalAnomaly_Stasis.asset");
+        var language = LocalizationService.Instance;
+        language.SetLanguage(GameLanguage.English);
+        Set(view, typeof(LevelAnomalyView), "descriptionDuration", .2f);
+        var visual = view.GetComponent<LocalAnomalyVisual>();
+        Assert.That(visual, Is.Not.Null);
+        // Production site layout clears the old global anomaly before registering local zones.
+        visual.Clear();
+        visual.Show(anomaly);
+        Assert.That(root.alpha, Is.EqualTo(1f), "Site notices must work without the retired global anomaly.");
+        float fullHeight = rect.sizeDelta.y;
+        Assert.That(description.gameObject.activeSelf, Is.True);
+        Assert.That(title.text, Does.Contain("STASIS"));
+        float until = Time.realtimeSinceStartup + .8f;
+        while (Time.realtimeSinceStartup < until) yield return null;
+        Assert.That(card.alpha, Is.EqualTo(1f).Within(.01f), "Active anomaly identity must survive the intro.");
+        Assert.That(rect.sizeDelta.y, Is.LessThan(fullHeight));
+        Assert.That(((RectTransform)rect.Find("Surface")).rect.height, Is.EqualTo(rect.rect.height).Within(.01f),
+            "The dark backdrop must actually shrink with the notice.");
+        Assert.That(description.gameObject.activeSelf, Is.False);
+        Assert.That(title.text, Does.Contain("STASIS").And.Contain("ANOMALY"));
+        Assert.That(root.blocksRaycasts, Is.False);
+        const string output = "Artifacts/GeneratedQA/CombatReadability";
+        System.IO.Directory.CreateDirectory(output);
+        yield return new WaitForEndOfFrame();
+        ScreenCapture.CaptureScreenshot(output + "/local-anomaly-compact-en.png");
+        yield return null;
+        language.SetLanguage(GameLanguage.Russian);
+        title.ForceMeshUpdate();
+        Assert.That(title.text, Does.Contain(language.Get("hud.anomaly")));
+        Assert.That(title.isTextOverflowing, Is.False);
+        yield return new WaitForEndOfFrame();
+        ScreenCapture.CaptureScreenshot(output + "/local-anomaly-compact-ru.png");
+        yield return null;
+        visual.Hide();
+        Assert.That(card.gameObject.activeSelf, Is.False);
+        Assert.That(root.alpha, Is.Zero);
+        visual.Show(anomaly);
+        Assert.That(rect.sizeDelta.y, Is.EqualTo(fullHeight));
+        Assert.That(description.gameObject.activeSelf, Is.True);
+        visual.Hide();
+    }
+
+    [UnityTest, Timeout(120000)]
     public IEnumerator WoundedRetreatChaserOneShotWorldLineAndPause()
     {
         EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);

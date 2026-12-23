@@ -14,6 +14,8 @@ public sealed class LevelAnomalyView : MonoBehaviour
     [SerializeField] private float descriptionDuration = 4f;
     private Coroutine cardRoutine;
     private bool built;
+    private bool compact;
+    private Vector2 expandedSize, expandedNamePosition;
     [SerializeField] private TextMeshProUGUI header;
     private LevelMechanicPresentationData currentPresentation;
     private void OnEnable() => LocalizationService.EnsureExists().LanguageChanged += RefreshLanguage;
@@ -34,6 +36,8 @@ public sealed class LevelAnomalyView : MonoBehaviour
             return;
 
         built = true;
+        expandedSize = cardRect.sizeDelta;
+        expandedNamePosition = nameText.rectTransform.anchoredPosition;
         rootGroup ??= GetComponent<CanvasGroup>();
         ConfigureRootGroup();
 
@@ -62,6 +66,7 @@ public sealed class LevelAnomalyView : MonoBehaviour
     private IEnumerator ShowCardRoutine(
         LevelMechanicPresentationData presentation)
     {
+        SetCompact(false);
         SetData(presentation);
         rootGroup.alpha = 1f;
         rootGroup.blocksRaycasts = false;
@@ -69,15 +74,28 @@ public sealed class LevelAnomalyView : MonoBehaviour
         cardGroup.gameObject.SetActive(true);
         yield return Fade(cardGroup, 0f, 1f, 0.15f);
         yield return new WaitForSecondsRealtime(descriptionDuration);
-        cardGroup.alpha = 0f;
+        // Keep only the identity visible while the player remains inside the field.
+        SetCompact(true);
+        SetData(presentation);
         cardRoutine = null;
+    }
+
+    private void SetCompact(bool value)
+    {
+        compact = value;
+        header.gameObject.SetActive(!compact);
+        descriptionText.gameObject.SetActive(!compact);
+        cardRect.sizeDelta = compact
+            ? new Vector2(expandedSize.x, nameText.rectTransform.sizeDelta.y + 8f) : expandedSize;
+        nameText.rectTransform.anchoredPosition = compact ? Vector2.zero : expandedNamePosition;
     }
 
     private void SetData(LevelMechanicPresentationData presentation)
     {
         currentPresentation = presentation;
         header.text = LocalizationService.EnsureExists().Get("hud.anomaly");
-        nameText.text = GetCompactName(presentation.Title);
+        string title = GetCompactName(presentation.Title);
+        nameText.text = compact ? header.text + " · " + title : title;
         descriptionText.text = string.IsNullOrWhiteSpace(
                 presentation.PinnedDescription)
             ? presentation.Description
