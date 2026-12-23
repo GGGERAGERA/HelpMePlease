@@ -13,6 +13,44 @@ public sealed class FootballPresentationTests
 {
     private const string Output = "Artifacts/GeneratedQA/FootballPresentation";
 
+    [TestCase("BallGlow")]
+    [TestCase("KickRangeRing")]
+    public void SimpleFootballEffectsUseBoundedTexturesWithoutChangingWorldSize(string name)
+    {
+        var path = "Assets/_Project/art/Sprites/Football/" + name + ".png";
+        var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+        Assert.That(sprite, Is.Not.Null);
+        Assert.That(sprite.bounds.size.x, Is.EqualTo(2f).Within(.001f));
+        Assert.That(sprite.bounds.size.y, Is.EqualTo(2f).Within(.001f));
+        Assert.That(sprite.texture.filterMode, Is.EqualTo(FilterMode.Bilinear));
+        Assert.That(sprite.texture.mipmapCount, Is.EqualTo(1));
+        Assert.That(sprite.texture.width, Is.LessThanOrEqualTo(512), "A two-world-unit soft glow does not need a 1254-pixel texture.");
+        Assert.That(sprite.texture.height, Is.LessThanOrEqualTo(512));
+    }
+
+    [Test]
+    public void CaptureFootballEffectPreviewAtScreenScale()
+    {
+        Directory.CreateDirectory(Output);
+        foreach (var name in new[] { "BallGlow", "KickRangeRing" })
+        {
+            var sprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/art/Sprites/Football/" + name + ".png");
+            Assert.That(sprite, Is.Not.Null);
+            var active = RenderTexture.active;
+            var target = RenderTexture.GetTemporary(256, 256, 0, RenderTextureFormat.ARGB32);
+            var image = new Texture2D(256, 256, TextureFormat.RGBA32, false);
+            try
+            {
+                Graphics.Blit(sprite.texture, target);
+                RenderTexture.active = target;
+                image.ReadPixels(new Rect(0, 0, 256, 256), 0, 0);
+                image.Apply();
+                File.WriteAllBytes($"{Output}/{name}-{sprite.texture.width}.png", image.EncodeToPNG());
+            }
+            finally { RenderTexture.active = active; RenderTexture.ReleaseTemporary(target); Object.DestroyImmediate(image); }
+        }
+    }
+
     [Test]
     public void FootballHudUsesReusableAuthoredPanel()
     {
