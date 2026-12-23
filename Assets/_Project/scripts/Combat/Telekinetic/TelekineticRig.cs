@@ -98,9 +98,10 @@ namespace Subject42.Combat.Telekinetic
         public bool CancelSelection()
         {
             bool had = held != null || selected != null || merging;
-            held = selected = null;
+            held = selected = hovered = null;
             preview = null;
-            merging = false;
+            previewTitle = previewEffects = null;
+            moving = previewValid = canStowHeld = merging = false;
             return had;
         }
 
@@ -129,6 +130,8 @@ namespace Subject42.Combat.Telekinetic
             if (changed)
             {
                 // A scheduled echo owns the original world point, direction and attack profile.
+                preview = null;
+                previewValid = false;
                 SyncViews();
                 UpdateItemZones();
                 ValidatePairs(true);

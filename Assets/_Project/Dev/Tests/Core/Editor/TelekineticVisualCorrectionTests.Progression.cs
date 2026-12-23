@@ -166,6 +166,7 @@ public sealed partial class TelekineticVisualCorrectionTests
         CheckConstructorHoverHints(rig);
         build.Grant(Part.FR);
         build.Grant(Part.FR);
+        CheckConstructorPreviewLanguage(rig);
         var gun = build.Items.Single(item => item.IsWeapon);
         float baseRate = rig.RateFactor(gun);
         Assert.That(baseRate, Is.EqualTo(1f).Within(.001f));
@@ -196,6 +197,32 @@ public sealed partial class TelekineticVisualCorrectionTests
         Assert.That(rig.RateFactor(gun), Is.EqualTo(firstRate).Within(.001f));
         Subject42GoldenPathTests.AssertDirectedCacheEquivalent(rig);
         station.Interaction.CloseConstructor();
+    }
+
+    private static void CheckConstructorPreviewLanguage(TelekineticRig rig)
+    {
+        var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var language = LocalizationService.Instance;
+        language.SetLanguage(GameLanguage.English);
+        var part = rig.Build.Reserve.First(item => item.Kind == Part.FR);
+        var begin = typeof(TelekineticRig).GetMethod("BeginHold", flags);
+        var update = typeof(TelekineticRig).GetMethod("UpdatePreview", flags);
+        var title = typeof(TelekineticRig).GetField("previewTitle", flags);
+        var valid = typeof(TelekineticRig).GetField("previewValid", flags);
+        var moving = typeof(TelekineticRig).GetField("moving", flags);
+        var target = new Vector2Int(1, 1);
+        begin.Invoke(rig, new object[] { part, part.Position, true, Vector2.zero });
+        update.Invoke(rig, new object[] { target });
+        Assert.That(valid.GetValue(rig), Is.True);
+        Assert.That((string)title.GetValue(rig), Does.Contain("Connected weapons"));
+        language.SetLanguage(GameLanguage.Russian);
+        update.Invoke(rig, new object[] { target });
+        Assert.That((string)title.GetValue(rig), Does.Match(@"[\u0400-\u04FF]"), "Stationary preview must update with language.");
+        Assert.That(rig.CancelSelection(), Is.True);
+        Assert.That(moving.GetValue(rig), Is.False);
+        Assert.That(valid.GetValue(rig), Is.False);
+        Assert.That(rig.Build.Reserve.Contains(part), Is.True);
+        language.SetLanguage(GameLanguage.English);
     }
 
     private static void CheckConstructorHoverHints(TelekineticRig rig)

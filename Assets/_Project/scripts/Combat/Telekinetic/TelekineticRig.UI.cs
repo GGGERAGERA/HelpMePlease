@@ -30,6 +30,7 @@ namespace Subject42.Combat.Telekinetic
         private int heldTurns, heldAim;
         private TelekineticBuild preview;
         private Vector2Int previewAnchor;
+        private GameLanguage previewLanguage;
         private bool previewValid;
         private string previewTitle, previewEffects;
         private bool moving, canStowHeld;
@@ -78,7 +79,7 @@ namespace Subject42.Combat.Telekinetic
 
         private void OnApplicationFocus(bool focused)
         {
-            if (!focused) held = null;
+            if (!focused && Editing) CancelSelection();
         }
 
         private void ResetBoardFeedback()
@@ -438,8 +439,10 @@ namespace Subject42.Combat.Telekinetic
 
         private void UpdatePreview(Vector2Int anchor)
         {
-            if (preview != null && previewAnchor == anchor) return;
+            var language = LocalizationService.Instance.CurrentLanguage;
+            if (preview != null && previewAnchor == anchor && previewLanguage == language) return;
             previewAnchor = anchor;
+            previewLanguage = language;
             previewValid = Build.PreviewDrop(held, anchor, heldTurns, heldAim, out preview);
             if (!previewValid) return;
 
