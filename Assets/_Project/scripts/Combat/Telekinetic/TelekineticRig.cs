@@ -41,6 +41,21 @@ namespace Subject42.Combat.Telekinetic
         private readonly Dictionary<int,GameObject> views=new();
         private float nextContactAudio;
         private bool ready;
+        private CharacterMovement2D locomotion;
+        private float movementTempo;
+        private float MovementRateMultiplier => 1f + movementTempo * (Character?.movementFireRateBonus ?? 0f);
+
+        private void TickMovementTempo(float dt)
+        {
+            if (!Build.HasPermanentField || Character == null || Character.movementFireRateBonus <= 0f)
+            {
+                movementTempo = 0f;
+                return;
+            }
+            // Use completed physics movement rather than keys held against a wall.
+            bool moving = locomotion != null && locomotion.HasMovementInput && locomotion.MeasuredMovementSpeed > .1f;
+            movementTempo = Mathf.MoveTowards(movementTempo, moving ? 1f : 0f, dt * (moving ? .5f : 1f));
+        }
         private TelekineticItem selected, held;
         private bool heldFromReserve, merging;
 
@@ -50,6 +65,8 @@ namespace Subject42.Combat.Telekinetic
         {
             Character = character;
             station=owner; combat=(ProductionOrbitalCombatAdapter)owner.Combat;
+            locomotion = owner.Owner.Transform.GetComponent<CharacterMovement2D>();
+            movementTempo = 0f;
             Construction=new GameObject("Telekinetic rig / common phase").transform;
             Construction.SetParent(transform,false);
             audioSource=gameObject.AddComponent<AudioSource>(); audioSource.playOnAwake=false; audioSource.spatialBlend=0;
@@ -132,6 +149,7 @@ namespace Subject42.Combat.Telekinetic
             TickAnomaly(dt);
             if (directed)
             {
+                TickMovementTempo(dt);
                 if (cursor is Vector2 point)
                 {
                     Vector2 forward = point - (Vector2)station.Owner.Transform.position;

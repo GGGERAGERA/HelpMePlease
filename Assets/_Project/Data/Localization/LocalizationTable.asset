@@ -836,29 +836,29 @@ MonoBehaviour:
     ru: "Vika"
     en: "Vika"
   - key: character.gera.specialty
-    ru: "ПРЯМОЕ НАВЕДЕНИЕ"
-    en: "DIRECT AIM"
+    ru: "БОЕВОЙ ТЕМП"
+    en: "MOMENTUM"
   - key: character.gera.trait
-    ru: "Станция следует за курсором."
-    en: "The station follows the cursor."
+    ru: "Движение повышает скорострельность до +20%."
+    en: "Moving builds up to +20% fire rate."
   - key: character.gera.description
-    ru: "Направляй станцию мышью и перемещайся в бою."
-    en: "Aim the station with the mouse while moving in combat."
+    ru: "Двигайся 2 секунды, чтобы набрать темп. При остановке бонус исчезает за секунду."
+    en: "Keep moving for two seconds to build momentum. It fades in one second when you stop."
   - key: character.dimag.specialty
-    ru: "ПРЯМОЕ НАВЕДЕНИЕ"
-    en: "DIRECT AIM"
+    ru: "КОНТРОЛЬ ВРЕМЕНИ"
+    en: "TIME CONTROL"
   - key: character.dimag.trait
-    ru: "Наведение не зависит от замедления времени."
-    en: "Aiming does not slow down during bullet time."
+    ru: "Замедление времени длится 4,5 с вместо 3."
+    en: "Bullet Time lasts 4.5s instead of 3."
   - key: character.dimag.description
-    ru: "Используй Shift, чтобы замедлить происходящее, и направляй станцию мышью."
-    en: "Hold Shift to slow time and aim the station with the mouse."
+    ru: "Удерживай Shift, чтобы дольше замедлять мир. Скорость восстановления прежняя."
+    en: "Hold Shift to slow the world for longer. Recharge time is unchanged."
   - key: character.vika.specialty
     ru: "ДАЛЬНИЙ ВЫНОС"
     en: "EXTENDED REACH"
   - key: character.vika.trait
-    ru: "ПКМ выносит центр станции дальше."
-    en: "Hold RMB to move the station farther out."
+    ru: "ПКМ выносит станцию на 25% дальше."
+    en: "RMB extends the station 25% farther."
   - key: character.vika.description
     ru: "Ведите оружие к дальнему узлу, удерживая ПКМ. Отпустите кнопку, чтобы вернуть станцию."
     en: "Hold RMB to reach a distant node with a weapon. Release it to bring the station back."

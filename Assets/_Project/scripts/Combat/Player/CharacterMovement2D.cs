@@ -76,6 +76,7 @@ public class CharacterMovement2D : MonoBehaviour, IAnomalyExternalVelocity
     public Transform VisualRoot => visualRoot;
     public Vector2 LastMoveDirection => lastMoveDirection;
     public bool HasMovementInput => moveInput.sqrMagnitude > .01f;
+    public float MeasuredMovementSpeed => measuredMovementSpeed;
 
     // Optional input ownership; physics, animation and status effects remain here.
     public System.Func<Vector2> MovementIntent { get; set; }

@@ -252,6 +252,8 @@ namespace Subject42.Combat.OrbitalStation
                     Rig=Instantiate(config.TelekineticRigPrefab,transform,false);
                     Rig.Bind(this, character);
                 }
+                bulletTime.SetCapacityMultiplier(UsesTelekineticRig && State.Telekinetic?.HasPermanentField == true
+                    ? character?.bulletTimeCapacityMultiplier ?? 1f : 1f);
                 initialized = true;
                 if (UsesSegmentedOrbit) LevelAnomalyController.Instance?.UseSegmentedOrbitAnomalies();
                 authoredView.CenterShift.Bind(this);

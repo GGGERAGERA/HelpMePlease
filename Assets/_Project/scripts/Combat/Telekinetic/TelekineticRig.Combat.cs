@@ -29,7 +29,8 @@ namespace Subject42.Combat.Telekinetic
                     if (module.Kind == TelekineticPart.FR && TelekineticBuild.Adjacent(module, item))
                         ApplyModule(ref rate, module, Build);
                 }
-            return rate.RateMultiplier * FieldRate(item);
+            float tempo = UsesDirectedAim && item.Kind != TelekineticPart.Saw ? MovementRateMultiplier : 1f;
+            return rate.RateMultiplier * FieldRate(item) * tempo;
         }
         public int ExtraShots(TelekineticItem item) => ActiveModifiers(item).ExtraAttacks;
         public int Ricochets(TelekineticItem item) => ActiveModifiers(item).Ricochets;

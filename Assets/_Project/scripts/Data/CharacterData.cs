@@ -42,6 +42,10 @@ public class CharacterData : ScriptableObject
     public bool keepRotationDuringBulletTime;
     [Min(1f)] public float centerRangeMultiplier = 1f;
 
+    [Header("Directed station perks")]
+    [Min(0f)] public float movementFireRateBonus;
+    [Min(1f)] public float bulletTimeCapacityMultiplier = 1f;
+
     public Sprite portrait;
     [SerializeField] private Sprite gameplayIcon;
 

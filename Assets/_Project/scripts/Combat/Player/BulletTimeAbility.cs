@@ -12,6 +12,8 @@ public sealed class BulletTimeAbility
     [SerializeField, Min(.01f)] private float enterBlendDuration = .12f;
     [SerializeField, Min(.01f)] private float exitBlendDuration = .18f;
     private float energy = 1f;
+    private float capacityMultiplier = 1f;
+    public void SetCapacityMultiplier(float multiplier) => capacityMultiplier = Mathf.Max(1f, multiplier);
     public float Energy => energy;
     public float WorldTimeScale => Mathf.Clamp(worldTimeScale, .1f, 1f);
     public float PlayerEffectiveTimeScale => Mathf.Clamp(playerEffectiveTimeScale, WorldTimeScale, 1f);
@@ -26,7 +28,7 @@ public sealed class BulletTimeAbility
         if (IsActive)
         {
             HasBeenUsed = true;
-            energy = Mathf.Max(0f, energy - unscaledDeltaTime / capacitySeconds);
+            energy = Mathf.Max(0f, energy - unscaledDeltaTime / (capacitySeconds * capacityMultiplier));
             IsActive = energy > 0f;
         }
         else if (!held)

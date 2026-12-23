@@ -130,6 +130,102 @@ public sealed partial class TelekineticVisualCorrectionTests
         }
     }
 
+    [UnityTest, Timeout(150000)] public IEnumerator DirectedHeroStylesInMvp()
+    {
+        PlayerPrefs.BeginSandbox(true);
+        PlayerPrefs.SetInt(BunkerIntroController.ViewedPreferenceKey, 1);
+        PlayerPrefs.SetInt(TutorialController.CompletionKey, 1);
+        UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/_Project/Scenes/MainBuild/StartScreen.unity");
+        yield return new EnterPlayMode();
+        yield return ExerciseHeroStyles();
+    }
+
+    private static IEnumerator ExerciseHeroStyles()
+    {
+        Object.FindFirstObjectByType<StartScreenController>().Begin();
+        yield return CoreTestSupport.Await(() => Object.FindFirstObjectByType<BunkerPlayerLoadoutController>() is { IsReady: true } && !SceneTransitionOverlay.IsTransitioning);
+        foreach (var assetName in new[] { "01_Gera", "02_Di-mag", "03_Vika" })
+        {
+            var character = UnityEditor.AssetDatabase.LoadAssetAtPath<CharacterData>("Assets/_Project/Data/Characters/" + assetName + ".asset");
+            RunSelectionManager.Instance.SelectCharacter(character);
+            yield return null;
+            var starter = Object.FindFirstObjectByType<BunkerRunStarter>();
+            starter.StartRun(starter.transform);
+            yield return CoreTestSupport.Await(() => SceneManager.GetActiveScene().name == "MVP" &&
+                ProductionSceneComposition.Active is { IsReady: true } && !SceneTransitionOverlay.IsTransitioning);
+            yield return CoreTestSupport.SelectInitialRouteNode();
+            yield return null;
+            var player = Object.FindFirstObjectByType<CharacterSpawner>();
+            var station = player.Station;
+            var rig = station.Rig;
+            var gun = rig.Build.Items.Single();
+            var movement = player.SpawnedPlayer.GetComponent<CharacterMovement2D>();
+            Object.FindFirstObjectByType<EnemySpawner>().StopSpawning();
+            foreach (var enemy in EnemyHealth.ActiveInstances.ToArray())
+                if (enemy != null) Object.Destroy(enemy.gameObject);
+            WorldRuleController.Instance?.Clear();
+            player.SpawnedPlayer.GetComponent<PlayerHealth>().DebugInvulnerable = true;
+            float expectedRate = character.Id == CharacterId.Gera ? 1.2f : 1f;
+            float baseRate = rig.RateFactor(gun);
+            Assert.That(baseRate, Is.EqualTo(1f).Within(.001f));
+            var originalCapture = Time.captureFramerate;
+            Time.captureFramerate = 0;
+            try
+            {
+                MoveToNeutral(station);
+                var body = player.SpawnedPlayer.GetComponent<Rigidbody2D>();
+                var center = GameplayAreaService.Instance.PlayableArea.bounds.center;
+                body.position = center;
+                body.transform.position = center;
+                Physics2D.SyncTransforms();
+                float travelled = 0f;
+                movement.Travelled += distance => travelled += distance;
+                float started = Time.time;
+                movement.MovementIntent = () =>
+                {
+                    float angle = (Time.time - started) * 2f;
+                    return new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+                };
+                float end = Time.realtimeSinceStartup + 10f;
+                while (Time.time - started < 3f && Time.realtimeSinceStartup < end) yield return null;
+                Debug.Log($"[HeroPhysics] {character.Id}: pos={body.position}, simulated={body.simulated}, constraints={body.constraints}, bodyType={body.bodyType}, enabled={movement.enabled}, speed={movement.WalkingSpeed}, acceleration={movement.WalkingAcceleration}, fixed={Time.fixedDeltaTime}, scale={Time.timeScale}, mode={Physics2D.simulationMode}, dt={Time.time-started}");
+                Debug.Log($"[HeroStyleMovement] {character.Id}: travelled={travelled}, measured={movement.MeasuredMovementSpeed}, input={movement.HasMovementInput}");
+                Assert.That(travelled, Is.GreaterThan(4f), "Fixture must actually move in the arena, not push against a wall.");
+                Assert.That(rig.RateFactor(gun), Is.EqualTo(expectedRate).Within(.02f), character.Id + " movement must affect actual weapon rate only as designed.");
+                Assert.That(station.Interaction.OpenConstructor(), Is.True);
+                rig.Build.Grant(TelekineticPart.FR);
+                Assert.That(rig.Place(TelekineticPart.FR, gun.Position + Vector2Int.up), Is.True);
+                Assert.That(rig.RateFactor(gun), Is.EqualTo(expectedRate * rig.Modules.RapidMultiplier).Within(.03f));
+                float pauseUntil = Time.realtimeSinceStartup + .15f;
+                while (Time.realtimeSinceStartup < pauseUntil) yield return null;
+                Assert.That(rig.RateFactor(gun), Is.EqualTo(expectedRate * rig.Modules.RapidMultiplier).Within(.03f), "Pause must freeze the accumulated tempo.");
+                movement.MovementIntent = () => Vector2.zero;
+                station.Interaction.CloseConstructor();
+                float stopped = Time.time;
+                float stopDeadline = Time.realtimeSinceStartup + 5f;
+                while (Time.time - stopped < 1.3f && Time.realtimeSinceStartup < stopDeadline) yield return null;
+                Assert.That(rig.RateFactor(gun), Is.EqualTo(rig.Modules.RapidMultiplier).Within(.02f), "Stopping must remove tempo but keep FR.");
+                station.BulletTime.Reset();
+                station.BulletTime.Tick(true, 3f);
+                Assert.That(station.BulletTime.Energy, Is.EqualTo(character.Id == CharacterId.DiMag ? 1f / 3f : 0f).Within(.001f));
+                station.BulletTime.Tick(true, 1.5f);
+                Assert.That(station.BulletTime.Energy, Is.Zero.Within(.001f));
+                station.BulletTime.Reset();
+                Assert.That(station.BulletTime.Energy, Is.EqualTo(1f));
+                Debug.Log($"[HeroStyle] {character.Id}: rate={expectedRate}, Shift capacity verified, FR preserved");
+            }
+            finally
+            {
+                Time.captureFramerate = originalCapture;
+                movement.MovementIntent = null;
+                station.BulletTime.Reset();
+            }
+            RunEndService.Instance.ReturnToBunker();
+            yield return CoreTestSupport.Await(() => SceneManager.GetActiveScene().name == RunEndService.BunkerSceneName &&
+                Object.FindFirstObjectByType<BunkerPlayerLoadoutController>() is { IsReady: true } && !SceneTransitionOverlay.IsTransitioning);
+        }
+    }
+
     // Create the closure after EnterPlayMode: domain reload cannot retain
     // a compiler-generated display class allocated before EnterPlayMode.
     private static IEnumerator VerifyDirectedProjectile(OrbitalStationRuntime station, TelekineticItem gun, Vector2 diagonal)
