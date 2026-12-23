@@ -27,9 +27,27 @@ public sealed partial class TelekineticVisualCorrectionTests
     {
         OpenStartScreen();
         PlayerPrefs.SetInt("ORBITAL_SLOT_PENDING", 6); // Saved ring from a previous game version.
+        PlayerPrefs.SetInt("TOTAL_GOLD", 20);
+        PlayerPrefs.DeleteKey(PermanentGridProgression.SaveKey);
         yield return new EnterPlayMode();
         yield return SelectVika();
+        var wallet = CurrencyManager.Instance;
+        Assert.That(wallet.TotalGold, Is.EqualTo(20));
+        var panels = Object.FindFirstObjectByType<BunkerPanelManager>();
+        panels.OpenOrbitalSlot();
+        yield return null;
+        Assert.That(OrbitalSlotMachine.Pending, Is.EqualTo(OrbitalSlotSymbol.None), "Old expansion must be redeemed at the real slot window.");
+        Assert.That(wallet.TotalGold, Is.EqualTo(70));
+        Assert.That(OrbitalSlotMachine.CanSpin(wallet), Is.True);
+        panels.CloseAll(false);
+        panels.OpenOrbitalSlot();
+        yield return null;
+        Assert.That(wallet.TotalGold, Is.EqualTo(70), "Reopening must not pay twice.");
+        panels.CloseAll(false);
+        // A separate historic receipt must also redeem on run startup without opening the slot.
+        PlayerPrefs.SetInt("ORBITAL_SLOT_PENDING", 6);
         yield return StartExpedition();
+        Assert.That(wallet.TotalGold, Is.EqualTo(120));
         yield return CheckCasinoExpansion();
     }
 
@@ -39,7 +57,7 @@ public sealed partial class TelekineticVisualCorrectionTests
         {
             var run = RunStateManager.Instance;
             Assert.That(run.CurrentLevel, Is.EqualTo(sector));
-            Assert.That((int)OrbitalSlotMachine.Pending, Is.EqualTo(6), "Historic ring prize is retained until migration.");
+            Assert.That(OrbitalSlotMachine.Pending, Is.EqualTo(OrbitalSlotSymbol.None), "The compensated receipt cannot be granted again.");
             var build = run.OrbitalStationState.Telekinetic;
             Assert.That(build.PermanentField, Is.EqualTo(PermanentGridProgression.DefaultMask));
             var manager = UpgradeManager.Instance;

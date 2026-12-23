@@ -12,6 +12,7 @@ public enum OrbitalSlotSymbol
 public static class OrbitalSlotMachine
 {
     public const int Stake = 50;
+    public const int LegacyExpansionGold = 50;
     private const string PendingKey = "ORBITAL_SLOT_PENDING";
     private static bool resolving;
 
@@ -26,6 +27,18 @@ public static class OrbitalSlotMachine
     }
     public static bool CanSpin(CurrencyManager currency) => !resolving &&
         Pending == OrbitalSlotSymbol.None && currency != null && currency.TotalGold >= Stake;
+
+    // The old ring receipt and compensation share one wallet save, never two writes.
+    public static bool TryRedeemLegacyExpansion(CurrencyManager currency)
+    {
+        if (resolving || currency == null || Pending != OrbitalSlotSymbol.Expansion) return false;
+        resolving = true;
+        try
+        {
+            return currency.TryChangeGoldExact(LegacyExpansionGold, () => PlayerPrefs.DeleteKey(PendingKey));
+        }
+        finally { resolving = false; }
+    }
 
     public static bool TrySpin(CurrencyManager currency, out OrbitalSlotSymbol[] reels) =>
         Spin(currency, null, out reels);

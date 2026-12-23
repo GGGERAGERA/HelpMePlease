@@ -2692,5 +2692,8 @@ MonoBehaviour:
     ru: "Выигрыш сохранён. Откройте оружие в бункере."
     en: "Prize saved. Unlock the weapon in the bunker."
   - key: bunker.slot_legacy_grid
-    ru: "Старый выигрыш сохранён. Обмен пока не настроен."
-    en: "Legacy prize preserved. Redemption is not configured yet."
+    ru: "Старый выигрыш сохранён. Компенсация ожидает свободного места в кошельке."
+    en: "Legacy prize preserved. Compensation is waiting for wallet capacity."
+  - key: bunker.slot_legacy_paid
+    ru: "Старый выигрыш: +{0} золота"
+    en: "Legacy prize: +{0} gold"

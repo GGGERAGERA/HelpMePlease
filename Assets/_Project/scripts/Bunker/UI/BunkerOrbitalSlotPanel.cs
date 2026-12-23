@@ -37,6 +37,7 @@ public sealed class BunkerOrbitalSlotPanel : MonoBehaviour
     private Vector2 bodyPosition;
     private bool spinning;
     private bool hasSpun;
+    private bool legacyRedeemed;
     private CurrencyManager currency;
     public bool IsOpen => gameObject.activeInHierarchy;
 
@@ -58,11 +59,13 @@ public sealed class BunkerOrbitalSlotPanel : MonoBehaviour
     {
         LocalizationService.Instance.LanguageChanged += HandleLanguageChanged;
         currency = CurrencyManager.Instance;
+        legacyRedeemed = OrbitalSlotMachine.TryRedeemLegacyExpansion(currency);
         if (currency != null) currency.OnGoldUpdated += Refresh;
         ResetEffects();
         ShowReels(result);
         if (hasSpun) ShowResult();
         else ShowRules();
+        ShowLegacyRedemption();
         Refresh(0);
     }
 
@@ -93,8 +96,15 @@ public sealed class BunkerOrbitalSlotPanel : MonoBehaviour
         else if (hasSpun)
             ShowResult();
         else ShowRules();
-        if (!spinning) ShowReels(result);
+        if (!spinning) { ShowReels(result); ShowLegacyRedemption(); }
         Refresh(0);
+    }
+
+    private void ShowLegacyRedemption()
+    {
+        if (legacyRedeemed)
+            statusText.text = string.Format(LocalizationService.Instance.Get("bunker.slot_legacy_paid"),
+                OrbitalSlotMachine.LegacyExpansionGold);
     }
 
     public void Show() => gameObject.SetActive(true);
@@ -111,6 +121,7 @@ public sealed class BunkerOrbitalSlotPanel : MonoBehaviour
             return;
         }
         result = rolled;
+        legacyRedeemed = false;
         hasSpun = true;
         ResetEffects();
         statusText.text = LocalizationService.Instance.Get("bunker.slot_spinning");

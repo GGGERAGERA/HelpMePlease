@@ -401,10 +401,15 @@ public sealed class RunStateManager : MonoBehaviour
     {
         var bonus = OrbitalSlotMachine.Pending;
         if (bonus == OrbitalSlotSymbol.None) return;
-        // An old expansion jackpot has no approved conversion yet. Retain the earned
-        // bonus in storage; never mutate the fixed run field or consume its receipt.
-        if (OrbitalStationState.Telekinetic?.HasPermanentField == true &&
-            (bonus == OrbitalSlotSymbol.Expansion || OrbitalSlotMachine.IsWaitingForWeaponUnlock(bonus))) return;
+        if (OrbitalStationState.Telekinetic?.HasPermanentField == true)
+        {
+            if (bonus == OrbitalSlotSymbol.Expansion)
+            {
+                OrbitalSlotMachine.TryRedeemLegacyExpansion(CurrencyManager.Instance);
+                return;
+            }
+            if (OrbitalSlotMachine.IsWaitingForWeaponUnlock(bonus)) return;
+        }
         if (!UpgradeManager.TryGrantPendingCasinoBonus(OrbitalStationState, bonus, out var candidate))
         {
             Debug.LogError($"[OrbitalSlot] Cannot apply {bonus}; pending bonus retained.", this);
