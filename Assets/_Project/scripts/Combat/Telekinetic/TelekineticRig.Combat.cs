@@ -8,6 +8,31 @@ namespace Subject42.Combat.Telekinetic
     public sealed partial class TelekineticRig
     {
         private long volleyId;
+        // The layout is immutable between constructor edits in a directed run.
+        // Cache topology, never dynamic field/Glitch effects or the actual multipliers.
+        private TelekineticBuild cachedConnectionsLayout;
+        private readonly Dictionary<TelekineticItem, TelekineticItem[]> cachedWeaponLinks = new();
+        private readonly Dictionary<TelekineticItem, TelekineticItem[]> cachedRateLinks = new();
+        private readonly Dictionary<TelekineticItem, TelekineticItem[]> cachedEnergyLinks = new();
+
+        private void RebuildConnections()
+        {
+            cachedWeaponLinks.Clear();
+            cachedRateLinks.Clear();
+            cachedEnergyLinks.Clear();
+            cachedConnectionsLayout = Build.HasPermanentField ? Build : null;
+            if (cachedConnectionsLayout == null) return;
+            foreach (var item in Build.Items)
+            {
+                if (item.IsWeapon)
+                {
+                    cachedWeaponLinks[item] = LinkedModules(item, Build).ToArray();
+                    cachedRateLinks[item] = Build.Neighbours(item).Where(part => part.Kind == TelekineticPart.FR).ToArray();
+                }
+                else if (EnergyAffects(item))
+                    cachedEnergyLinks[item] = Build.Neighbours(item).Where(part => part.Kind == TelekineticPart.Energy).ToArray();
+            }
+        }
         public OrbitalWeaponSettings Settings(TelekineticItem item) => WeaponProfile(item.Kind);
         internal OrbitalWeaponSettings WeaponProfile(TelekineticPart kind) => kind switch
         {
@@ -22,13 +47,20 @@ namespace Subject42.Combat.Telekinetic
         public float RateFactor(TelekineticItem item)
         {
             var rate = new WeaponModifiers();
-            if (!Suppressed && Build.IsInstalled(item))
-                for (int i = 0; i < Build.Items.Count; i++)
+            if (!Suppressed)
+            {
+                if (cachedConnectionsLayout == Build && cachedRateLinks.TryGetValue(item, out var linked))
                 {
-                    var module = Build.Items[i];
-                    if (module.Kind == TelekineticPart.FR && TelekineticBuild.Adjacent(module, item))
-                        ApplyModule(ref rate, module, Build);
+                    foreach (var module in linked) ApplyModule(ref rate, module, Build);
                 }
+                else if (Build.IsInstalled(item))
+                    for (int i = 0; i < Build.Items.Count; i++)
+                    {
+                        var module = Build.Items[i];
+                        if (module.Kind == TelekineticPart.FR && TelekineticBuild.Adjacent(module, item))
+                            ApplyModule(ref rate, module, Build);
+                    }
+            }
             float tempo = UsesDirectedAim && item.Kind != TelekineticPart.Saw ? MovementRateMultiplier : 1f;
             return rate.RateMultiplier * FieldRate(item) * tempo;
         }
@@ -55,10 +87,19 @@ namespace Subject42.Combat.Telekinetic
         private static bool EnergyAffects(TelekineticItem module) => module.IsModule &&
             module.Kind is not (TelekineticPart.Double or TelekineticPart.Shred or TelekineticPart.Echo or TelekineticPart.Link);
 
-        private float ModuleEnergyBonus(TelekineticItem module, TelekineticBuild layout) =>
-            EnergyAffects(module) && layout.IsInstalled(module)
+        private float ModuleEnergyBonus(TelekineticItem module, TelekineticBuild layout)
+        {
+            if (!EnergyAffects(module)) return 0f;
+            if (layout == cachedConnectionsLayout && cachedEnergyLinks.TryGetValue(module, out var linked))
+            {
+                float bonus = 0f;
+                foreach (var item in linked) bonus += Modules.EnergyBonus * item.Level;
+                return bonus;
+            }
+            return layout.IsInstalled(module)
                 ? layout.Neighbours(module).Where(item => item.Kind == TelekineticPart.Energy).Sum(item => Modules.EnergyBonus * item.Level)
                 : 0f;
+        }
 
         private static IEnumerable<TelekineticItem> LinkedModules(TelekineticItem weapon, TelekineticBuild layout)
         {
@@ -86,8 +127,15 @@ namespace Subject42.Combat.Telekinetic
             layout ??= Build;
             var result = new WeaponModifiers();
             if (!Suppressed)
-                foreach (var module in LinkedModules(weapon, layout))
-                    ApplyModule(ref result, module, layout);
+            {
+                if (layout == cachedConnectionsLayout && cachedWeaponLinks.TryGetValue(weapon, out var linked))
+                {
+                    foreach (var module in linked) ApplyModule(ref result, module, layout);
+                }
+                else
+                    foreach (var module in LinkedModules(weapon, layout))
+                        ApplyModule(ref result, module, layout);
+            }
             return result;
         }
 

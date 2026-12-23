@@ -177,7 +177,20 @@ public sealed partial class TelekineticVisualCorrectionTests
         Assert.That(first.Level, Is.EqualTo(1));
         Assert.That(rig.Place(Part.FR, new Vector2Int(1, -1)), Is.True);
         Assert.That(firstRate, Is.GreaterThan(baseRate));
-        Assert.That(rig.RateFactor(gun) - firstRate, Is.EqualTo(firstRate - baseRate).Within(.001f));
+        float twoRate = rig.RateFactor(gun);
+        Assert.That(twoRate - firstRate, Is.EqualTo(firstRate - baseRate).Within(.001f));
+        Assert.That(rig.Move(first, new Vector2Int(-1, 0)), Is.True);
+        Assert.That(rig.RateFactor(gun), Is.EqualTo(firstRate).Within(.001f), "Moving FR away removes its link.");
+        Assert.That(rig.Move(first, new Vector2Int(1, 1)), Is.True);
+        Assert.That(rig.RateFactor(gun), Is.EqualTo(twoRate).Within(.001f));
+        build.Grant(Part.Energy);
+        Assert.That(rig.Place(Part.Energy, new Vector2Int(-1, 1), 1), Is.True);
+        var energy = build.At(new Vector2Int(-1, 1));
+        Assert.That(rig.RateFactor(gun), Is.GreaterThan(twoRate), "Adjacent Energy must still boost FR.");
+        Assert.That(rig.Remove(energy), Is.True);
+        Assert.That(rig.RateFactor(gun), Is.EqualTo(twoRate).Within(.001f));
+        Assert.That(rig.Remove(first), Is.True);
+        Assert.That(rig.RateFactor(gun), Is.EqualTo(firstRate).Within(.001f));
         station.Interaction.CloseConstructor();
     }
 

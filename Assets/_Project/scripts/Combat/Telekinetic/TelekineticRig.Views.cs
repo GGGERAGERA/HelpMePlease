@@ -78,6 +78,7 @@ namespace Subject42.Combat.Telekinetic { public sealed partial class Telekinetic
             // Rebuilding or relocating a blade isn't a swing through the intervening enemies.
             previousDiskPose = null;
             boardCacheValid = false;
+            RebuildConnections();
             PruneDisconnectedLinks();
             ConfigureRigSorting();
             int visualLayer=Construction.GetComponent<SortingGroup>().sortingLayerID;

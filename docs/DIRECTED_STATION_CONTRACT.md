@@ -102,3 +102,7 @@
 - Команда `build-directed-demo` в существующем редакторском Build helper создает `Builds/DirectedDemoQA-20261223/Subject42.exe`; build options None, отдельное имя продукта Subject42 Directed Demo QA для изолированных сохранений. Настройки проекта восстановлены, сборка не публикуется.
 - Результат: Succeeded, 0 ошибок, 7 предупреждений, 317 484 421 байт отчета сборки. Запуск отдельного Windows-плеера: окно отвечает, стартовый экран визуально проверен, START приводит в бункер и выбирает Gera, в player-smoke.log исключений не найдено. Закрыт только QA-процесс.
 - Полный боевой проход с пятью физическими выходами и убийством босса ранее проверен в Editor. В standalone пока только меню → бункер; не заявлять полный человеческий плейтест, финальную балансировку или готовность публикации.
+
+## 23.12.2026 - Runtime adjacency cache
+- Directed runs cache structural weapon, FR and Energy links on layout changes only; movement tempo, interference, field rate and tuning are evaluated live. Preview and legacy layouts keep uncached evaluation.
+- Verified four EditMode integration cases: reward/move/remove/Energy, hero tempo, weather and interference (4/4). No frame-time claim without profiling.
