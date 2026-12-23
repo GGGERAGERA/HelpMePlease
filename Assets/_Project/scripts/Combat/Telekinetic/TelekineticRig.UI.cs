@@ -140,6 +140,8 @@ namespace Subject42.Combat.Telekinetic
                         if (TelekineticBuild.Adjacent(item, focus) && ActiveConnection(item, focus))
                             inspectedLinks.Add(item);
                 DrawBoard(layout, focus);
+                if (Build.HasPermanentField && held == null && hovered == null && frontier.Contains(cell) && onBoard)
+                    Border(Inset(CellRect(cell), 3), Cyan, 2);
                 panelView.Inspect(layout, inspected, inspectedLinks);
                 PresentPanel(mouse);
             }
@@ -165,12 +167,25 @@ namespace Subject42.Combat.Telekinetic
                 panelView.Notice(rejection, error: true);
             else if (merging)
                 panelView.Notice(Text("constructor.pairHint"));
+            else if (Build.HasPermanentField && held == null && hovered == null && TryGetCellHint(mouse, out string hint))
+                panelView.Notice(hint);
             else if (TutorialController.Active?.Step == TutorialStep.OrbitalPlacement)
                 panelView.Notice(Text("tutorial.rigPlacement"));
             else if (Build.HasPermanentField && held == null && hovered == null && selected == null)
                 panelView.Notice(Text(Build.Reserve.Count > 0 ? "constructor.reserveMove" : "constructor.reserveEarn"));
             else
                 panelView.Notice(null);
+        }
+
+        private bool TryGetCellHint(Vector2 mouse, out string hint)
+        {
+            hint = null;
+            if (!AreaRect(Build.AvailableRadius, CellSize).Contains(mouse)) return false;
+            bool unlocked = PointerCell(mouse, out var cell);
+            hint = Text(cell == Vector2Int.zero ? "constructor.cellCore" :
+                !unlocked ? "constructor.cellLocked" :
+                frontier.Contains(cell) ? "constructor.cellAvailable" : "constructor.cellDisconnected");
+            return true;
         }
 
         private void RefreshBoard(TelekineticBuild layout)
@@ -323,6 +338,13 @@ namespace Subject42.Combat.Telekinetic
                 case EventType.MouseDown when e.button == 0 && hovered != null:
                     if (merging) FinishMerge(hovered);
                     else BeginHold(hovered, onBoard ? cell : hovered.Position, !onBoard, e.mousePosition);
+                    e.Use();
+                    break;
+
+                case EventType.MouseDown when e.button == 0 && held == null && Build.HasPermanentField &&
+                    (onBoard || AreaRect(Build.AvailableRadius, CellSize).Contains(e.mousePosition)):
+                    CancelSelection();
+                    rejectedAt = -10;
                     e.Use();
                     break;
 

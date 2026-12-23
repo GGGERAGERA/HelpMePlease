@@ -2080,6 +2080,18 @@ MonoBehaviour:
   - key: constructor.preview
     ru: "Урон {0:0.##}   ·   Частота {1:0.##}/с"
     en: "Damage {0:0.##}   ·   Attack rate {1:0.##}/s"
+  - key: constructor.cellCore
+    ru: "Ядро конструкции. Переместить нельзя."
+    en: "Fixed construction core."
+  - key: constructor.cellLocked
+    ru: "Открой эту клетку в улучшениях бункера."
+    en: "Unlock this cell in the bunker upgrades."
+  - key: constructor.cellAvailable
+    ru: "Перетащи деталь сюда."
+    en: "Drag a part here."
+  - key: constructor.cellDisconnected
+    ru: "Сначала соедини клетку с ядром или установленной деталью."
+    en: "Connect this cell to the core or an installed part first."
   - key: constructor.reserveMove
     ru: "Перетащи детали из запаса в открытые клетки."
     en: "Drag reserve parts into unlocked cells."

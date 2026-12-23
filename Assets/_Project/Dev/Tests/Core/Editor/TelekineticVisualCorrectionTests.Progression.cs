@@ -163,6 +163,7 @@ public sealed partial class TelekineticVisualCorrectionTests
         yield return null;
         yield return null;
         Assert.That(station.Interaction.OpenConstructor(), Is.True);
+        CheckConstructorHoverHints(rig);
         build.Grant(Part.FR);
         build.Grant(Part.FR);
         var gun = build.Items.Single(item => item.IsWeapon);
@@ -195,6 +196,33 @@ public sealed partial class TelekineticVisualCorrectionTests
         Assert.That(rig.RateFactor(gun), Is.EqualTo(firstRate).Within(.001f));
         Subject42GoldenPathTests.AssertDirectedCacheEquivalent(rig);
         station.Interaction.CloseConstructor();
+    }
+
+    private static void CheckConstructorHoverHints(TelekineticRig rig)
+    {
+        LocalizationService.Instance.SetLanguage(GameLanguage.English);
+        var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var selected = typeof(TelekineticRig).GetField("selected", flags);
+        var input = typeof(TelekineticRig).GetMethod("HandleConstructorInput", flags);
+        var present = typeof(TelekineticRig).GetMethod("PresentPanel", flags);
+        var refresh = typeof(TelekineticRig).GetMethod("RefreshBoard", flags);
+        var toUi = typeof(TelekineticRig).GetMethod("ToUi", flags);
+        Assert.That(selected, Is.Not.Null);
+        var panel = (TelekineticConstructorPanel)typeof(TelekineticRig).GetField("panelView", flags).GetValue(rig);
+        Assert.That(panel, Is.Not.Null);
+        var status = (TextMeshProUGUI)typeof(TelekineticConstructorPanel).GetField("status", flags).GetValue(panel);
+        var gun = rig.Build.Items.Single(item => item.IsWeapon);
+        selected.SetValue(rig, gun);
+        var empty = TelekineticBuild.Sides.First(p => rig.Build.At(p) == null);
+        input.Invoke(rig, new object[] { new Event { type = EventType.MouseDown, button = 0 }, empty, true });
+        Assert.That(selected.GetValue(rig), Is.Null, "Clicking an empty cell must dismiss selection.");
+        refresh.Invoke(rig, new object[] { rig.Build });
+        var locked = new Vector2Int(4, 4);
+        Assert.That(rig.Build.IsUnlockedCell(locked), Is.False);
+        present.Invoke(rig, new object[] { toUi.Invoke(rig, new object[] { (Vector2)locked }) });
+        Assert.That(status.text, Does.Contain("bunker"), "Locked cells should explain where to unlock them.");
+        present.Invoke(rig, new object[] { toUi.Invoke(rig, new object[] { (Vector2)empty }) });
+        Assert.That(status.text, Does.Contain("Drag"), "Available cells should explain the placement action.");
     }
 
     [Category("Core"), UnityTest, Timeout(120000)]
