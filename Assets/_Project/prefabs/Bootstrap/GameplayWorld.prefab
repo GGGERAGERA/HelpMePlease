@@ -173,4 +173,4 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 42a1000000000000000000000000000d, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::ProductionExplorationSectorController
-  propScatterProfile: {fileID: 0}
+  territoryArtwork: {fileID: 2100000, guid: c5fa97ef7a3cadc47b55e87117c41b76, type: 2}

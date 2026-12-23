@@ -23,7 +23,6 @@ public class CharacterSpawner : MonoBehaviour
     [SerializeField] private MetaUpgradeApplier metaUpgradeApplier;
     [SerializeField] private UpgradeApplier upgradeApplier;
 
-    [SerializeField] private ControlOnboarding onboardingPrefab;
     private void Start()
     {
         if (!SceneTransitionOverlay.IsTransitioning) Time.timeScale = 1f;
@@ -55,9 +54,8 @@ public class CharacterSpawner : MonoBehaviour
         var orbital = OrbitalStationRuntime.Ensure(player, SpawnedCharacterData, segmentedOrbit: true, telekineticRig: true);
         Station = orbital;
         rewards?.BindOrbitalStation(orbital);
-        if (onboardingPrefab != null && orbital != null && orbital.IsInitialized)
-            Instantiate(onboardingPrefab, player.transform.position, Quaternion.identity)
-                .Bind(player.GetComponent<CharacterMovement2D>(), orbital.GetComponent<OrbitalCenterShift>(), SpawnedCharacterData);
+        if (hud != null && orbital != null && orbital.IsInitialized)
+            hud.OrbitalControls.Bind(player.GetComponent<CharacterMovement2D>(), orbital.GetComponent<OrbitalCenterShift>(), SpawnedCharacterData);
 
         SpawnedPlayer = player;
         CharacterSpawned?.Invoke(player);

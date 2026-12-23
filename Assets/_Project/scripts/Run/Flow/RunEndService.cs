@@ -85,7 +85,7 @@ public sealed class RunEndService : MonoBehaviour
     public void RestartRun(RunEndReason reason)
     {
         var runState = RunStateManager.Instance;
-        string scene = SceneTransitionOverlay.SceneName(SceneManager.GetActiveScene());
+        string scene = SceneManager.GetActiveScene().name;
         if (isEndingRun || runState == null || !runState.IsActiveRun(runId) ||
             !SceneTransitionOverlay.CanLoad(scene)) return;
         SceneTransitionOverlay.Load(scene, () =>

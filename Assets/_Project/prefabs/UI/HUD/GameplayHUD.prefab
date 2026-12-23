@@ -8532,6 +8532,7 @@ MonoBehaviour:
   threatPanel: {fileID: 6568096329061970283}
   pressureMeter: {fileID: 4402526127933231111}
   bulletTimeView: {fileID: 552604247614610488}
+  orbitalControls: {fileID: 4760646377415423202}
   constructorHint: {fileID: 3299340724598241958}
   dashCooldownView: {fileID: 3607174036766902278}
   routeProgressView: {fileID: 5013461790387783361}
@@ -8716,6 +8717,7 @@ RectTransform:
   - {fileID: 6309052772425242600}
   - {fileID: 5339742327605386153}
   - {fileID: 5541910392321602314}
+  - {fileID: 4760646377415423201}
   m_Father: {fileID: 8215403154050667640}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
@@ -12308,3 +12310,32 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 103399609007129281, guid: 701b92250cb19a84081d4e0ada484789, type: 3}
   m_PrefabInstance: {fileID: 6505952870381253546}
   m_PrefabAsset: {fileID: 0}
+--- !u!1001 &4760646377415423200
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 5956682426473616458}
+    m_Modifications: []
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: c1168de5d55f4349798e3b73ed23789c, type: 3}
+--- !u!224 &4760646377415423201 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 1001, guid: c1168de5d55f4349798e3b73ed23789c, type: 3}
+  m_PrefabInstance: {fileID: 4760646377415423200}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &4760646377415423202 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1002, guid: c1168de5d55f4349798e3b73ed23789c, type: 3}
+  m_PrefabInstance: {fileID: 4760646377415423200}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a48d11585f4c36f582632d04ebb4ef2b, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ControlOnboarding

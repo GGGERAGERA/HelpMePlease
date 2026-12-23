@@ -7,7 +7,7 @@ using UnityEngine.SceneManagement;
 
 /// <summary>One persistent presentation owner for all single-scene transitions.</summary>
 [DefaultExecutionOrder(-32000)]
-public sealed partial class SceneTransitionOverlay : MonoBehaviour
+public sealed class SceneTransitionOverlay : MonoBehaviour
 {
     public static SceneTransitionOverlay Instance { get; private set; }
     public static bool IsTransitioning => Instance != null && Instance.busy;
@@ -28,48 +28,8 @@ public sealed partial class SceneTransitionOverlay : MonoBehaviour
 
     public static bool CanLoad(string scene) => !IsTransitioning && IsAvailable(scene);
 
-    // Lab scenes can use the normal launch, sector changes, restart and recovery
-    // without adding development assets to the player's build settings.
-    internal static string SceneName(Scene scene)
-    {
-        string name = scene.name;
-#if UNITY_EDITOR
-        ResolvePlayModeName(scene, ref name);
-#endif
-        return name;
-    }
-
-#if UNITY_EDITOR
-    static partial void ResolvePlayModeName(Scene scene, ref string name);
-    static partial void ResolvePlayModePath(Scene source, string scene, ref string path);
-
-    private static string PlayModePath(string scene)
-    {
-        string path = null;
-        ResolvePlayModePath(SceneManager.GetActiveScene(), scene, ref path);
-        return path;
-    }
-#endif
-
-    private static bool IsAvailable(string scene)
-    {
-        if (string.IsNullOrEmpty(scene)) return false;
-#if UNITY_EDITOR
-        if (PlayModePath(scene) is string path)
-            return UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEditor.SceneAsset>(path) != null;
-#endif
-        return Application.CanStreamedLevelBeLoaded(scene);
-    }
-
-    private static AsyncOperation LoadAsync(string scene)
-    {
-#if UNITY_EDITOR
-        if (PlayModePath(scene) is string path)
-            return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
-                path, new LoadSceneParameters(LoadSceneMode.Single));
-#endif
-        return SceneManager.LoadSceneAsync(scene, LoadSceneMode.Single);
-    }
+    private static bool IsAvailable(string scene) =>
+        !string.IsNullOrEmpty(scene) && Application.CanStreamedLevelBeLoaded(scene);
 
     // Preparation runs exactly once, after the lock is acquired and before unloading.
     public static bool Load(string scene, Action prepare = null, Action<float> closing = null,
@@ -170,7 +130,7 @@ public sealed partial class SceneTransitionOverlay : MonoBehaviour
             presentingBlack = false;
             view.SetCinematic(false);
             AsyncOperation operation = null;
-            try { operation = LoadAsync(scene); }
+            try { operation = SceneManager.LoadSceneAsync(scene, LoadSceneMode.Single); }
             catch (Exception error) { Debug.LogException(error); }
             if (operation == null) { ShowFailure(); yield break; }
             while (!operation.isDone) yield return null;
@@ -202,7 +162,7 @@ public sealed partial class SceneTransitionOverlay : MonoBehaviour
     {
         var composition = ProductionSceneComposition.Active;
         return composition != null && composition.gameObject.scene == SceneManager.GetActiveScene() &&
-            SceneName(composition.gameObject.scene) == scene && composition.IsReady;
+            composition.gameObject.scene.name == scene && composition.IsReady;
     }
 
     private void ShowFailure()

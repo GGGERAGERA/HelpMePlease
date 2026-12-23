@@ -54,16 +54,17 @@ public sealed class RunPressureTests
     [TestCase(100f, "100%", 1f)]
     public void MeterDoesNotRoundUpToTheNextStage(float pressure, string text, float fill)
     {
-        var root = new GameObject("pressure meter test", typeof(RectTransform));
+        var route = AssetDatabase.LoadAssetAtPath<GameObject>(
+            "Assets/_Project/prefabs/UI/SurfaceMap/PF_RouteControls.prefab");
+        var meter = Object.Instantiate(route.GetComponentInChildren<RunPressureMeter>(true));
         try
         {
-            var meter = RunPressureMeter.Create((RectTransform)root.transform, null, new Vector2(176f, 30f), "percent");
             meter.SetValue(pressure);
             Assert.That(meter.GetComponentInChildren<TMP_Text>().text, Is.EqualTo(text));
             Assert.That(((RectTransform)meter.transform.Find("Pressure track/Pressure fill")).anchorMax.x,
                 Is.EqualTo(fill).Within(.00001f));
         }
-        finally { Object.DestroyImmediate(root); }
+        finally { Object.DestroyImmediate(meter.gameObject); }
     }
 }
 #endif

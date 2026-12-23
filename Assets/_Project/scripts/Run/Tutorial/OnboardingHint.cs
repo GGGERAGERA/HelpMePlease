@@ -1,50 +1,47 @@
 using UnityEngine;
 using TMPro;
 
-[RequireComponent(typeof(SpriteRenderer))]
 public sealed class OnboardingHint : MonoBehaviour
 {
     [SerializeField] private OnboardingStepDefinition definition;
     [SerializeField, Min(0f)] private float fadeSeconds = .45f;
     [SerializeField] private TMP_Text label;
-    private SpriteRenderer sprite;
-    private Color authoredColor;
+    [SerializeField] private SpriteRenderer sprite;
+    private float fullAlpha;
+    private float alpha;
     private bool complete;
     public OnboardingStepDefinition Definition => definition;
     private void Awake()
     {
-        sprite = GetComponent<SpriteRenderer>();
-        authoredColor = sprite.color;
-        // A text label can replace an outdated baked instruction while sharing its completion/fade.
-        sprite.forceRenderingOff = label != null;
+        fullAlpha = label != null ? label.alpha : sprite.color.a;
     }
 
     public void Present(bool completed)
     {
         complete = completed;
-        var color = authoredColor;
-        if (completed) color.a = 0f;
-        sprite.color = color;
-        sprite.enabled = !completed;
+        alpha = completed ? 0f : fullAlpha;
     }
     public void Complete() => complete = true;
-    private void Update()
+    public bool SetVisible(bool visible)
     {
-        if (!complete || sprite == null) return;
-        var color = sprite.color;
-        color.a = fadeSeconds <= 0f ? 0f : Mathf.MoveTowards(color.a, 0f,
-            authoredColor.a * Time.unscaledDeltaTime / fadeSeconds);
-        sprite.color = color;
-        if (color.a <= 0f) sprite.enabled = false;
-    }
-    public void SetVisible(bool visible)
-    {
-        if (sprite != null) sprite.enabled = visible && sprite.color.a > 0f;
-    }
-    private void LateUpdate()
-    {
-        if (label == null || sprite == null) return;
-        label.color = sprite.color;
-        label.enabled = sprite.enabled;
+        if (complete && alpha > 0f)
+            alpha = fadeSeconds <= 0f ? 0f : Mathf.MoveTowards(alpha, 0f, fullAlpha * Time.unscaledDeltaTime / fadeSeconds);
+        bool show = visible && alpha > 0f;
+        if (label != null)
+        {
+            if (show) label.alpha = alpha;
+            label.enabled = show;
+        }
+        else
+        {
+            if (show && sprite.color.a != alpha)
+            {
+                var color = sprite.color;
+                color.a = alpha;
+                sprite.color = color;
+            }
+            sprite.enabled = show;
+        }
+        return show;
     }
 }

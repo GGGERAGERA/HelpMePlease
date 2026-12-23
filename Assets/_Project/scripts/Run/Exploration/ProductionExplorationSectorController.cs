@@ -55,7 +55,6 @@ public sealed class ProductionExplorationSectorController : MonoBehaviour
         }
     }
 
-    [SerializeField] private PropScatterProfile propScatterProfile;
     [Tooltip("Optional scene artwork for the existing territory mesh, including special sites.")]
     [SerializeField] private Material territoryArtwork;
     private ProductionSectorProps propScatter;
@@ -312,8 +311,7 @@ public sealed class ProductionExplorationSectorController : MonoBehaviour
         SpawnResourceNodes();
         // Place decoration after gameplay objects so its profile/seed never drives their placement.
         propScatter = new ProductionSectorProps(transform, gameplayArea, normalPositions,
-            specialPosition, exitPosition, config.ExitRadius, propScatterProfile != null
-                ? propScatterProfile : config.PropScatterProfile);
+            specialPosition, exitPosition, config.ExitRadius, config.PropScatterProfile);
         propScatter.Regenerate();
 
         SpawnPortalPair();

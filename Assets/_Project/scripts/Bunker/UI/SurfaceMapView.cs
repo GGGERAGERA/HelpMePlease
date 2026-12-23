@@ -10,10 +10,7 @@ public sealed class SurfaceMapView : MonoBehaviour
     [SerializeField] private Button nodeTemplate;
     [SerializeField] private Image lineTemplate;
     [SerializeField] private TMP_Text details;
-    [SerializeField] private TMP_FontAsset routeCardFont;
-    [SerializeField] private Material routeCardTextMaterial;
     [SerializeField] private Sprite routeContour;
-    [SerializeField] private Sprite routeSlip;
     [SerializeField] private SurfaceRoutePresentation routePrefab;
     [SerializeField] private Button startButton;
     [SerializeField] private Button closeButton;
@@ -141,11 +138,8 @@ public sealed class SurfaceMapView : MonoBehaviour
             card.gameObject.SetActive(false);
             closeButton.gameObject.SetActive(false);
             var root = (RectTransform)transform;
-            routePresentation = routePrefab != null
-                ? Instantiate(routePrefab, root, false)
-                : SurfaceRoutePresentation.CreateDefault(root, details, routeCardFont, routeCardTextMaterial,
-                    routeSlip, Art("BUNKER")?.Sprite, locationIcons);
-            routePresentation.Initialize(root, graph, world, navigation, fog, routeContour, routePrefab != null);
+            routePresentation = Instantiate(routePrefab, root, false);
+            routePresentation.Initialize(root, graph, world, navigation, fog, routeContour);
         }
         var character = run?.SelectedCharacter ?? characterSelection?.SelectedCharacter ?? defaultCharacter;
         routePresentation.Show(route, path, available, confirm, close, alternate, alternateKey, character);

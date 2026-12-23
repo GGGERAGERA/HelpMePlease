@@ -40,7 +40,7 @@ public sealed partial class MetaProgressionManager : MonoBehaviour
     }
     private void HandleSceneLoaded(UnityEngine.SceneManagement.Scene scene,UnityEngine.SceneManagement.LoadSceneMode mode)
     {
-        if (SceneTransitionOverlay.SceneName(scene) == RunEndService.BunkerSceneName &&
+        if (scene.name == RunEndService.BunkerSceneName &&
             (RunStateManager.Instance == null || RunStateManager.Instance.IsRunEnded))
             Missions?.ArriveAtBunker();
     }

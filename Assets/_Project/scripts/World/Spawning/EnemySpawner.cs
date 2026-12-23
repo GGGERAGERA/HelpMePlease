@@ -650,8 +650,6 @@ public partial class EnemySpawner : MonoBehaviour
     [Header("Enemy Feedback Pools")]
     [SerializeField, Min(0)] private int feedbackPrewarmPerPrefab = 16;
     [SerializeField, Min(1)] private int feedbackPoolMaximum = 256;
-    [SerializeField] private ParticleSystem hitEffectOverride;
-    [SerializeField] private ParticleSystem deathEffectOverride;
 
     [Header("Legacy Difficulty Scaling")]
     [SerializeField] private float difficultyIncreaseInterval = 30f;
@@ -1782,20 +1780,11 @@ public partial class EnemySpawner : MonoBehaviour
         PrepareFeedback(presentation, prewarmOnly: false);
     }
 
-    // Warm up the same artwork that spawned instances will use. Preserve authored
-    // omissions and boss-specific effects when a scene overrides common enemy FX.
     private void PrepareFeedback(EnemyHealthPresentation presentation, bool prewarmOnly)
     {
-        var hit = presentation.BloodHitPrefab;
-        var death = presentation.DeathFxPrefab;
-        if ((hitEffectOverride || deathEffectOverride) && !presentation.IsBoss)
-        {
-            if (hit && hitEffectOverride) hit = hitEffectOverride.gameObject;
-            if (death && deathEffectOverride) death = deathEffectOverride.gameObject;
-        }
         var popupPool = GetEnemyFeedbackPool(presentation.DamagePopupPrefab);
-        var hitPool = GetEnemyFeedbackPool(hit);
-        var deathPool = GetEnemyFeedbackPool(death);
+        var hitPool = GetEnemyFeedbackPool(presentation.BloodHitPrefab);
+        var deathPool = GetEnemyFeedbackPool(presentation.DeathFxPrefab);
         if (!prewarmOnly) presentation.SetFeedbackPools(popupPool, hitPool, deathPool);
     }
 

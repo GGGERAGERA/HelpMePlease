@@ -160,7 +160,8 @@ public static class TelekineticProductionAuthoring
             if (production != null) rig.SawVisual.transform.localScale = production.SawVisual.transform.localScale;
             var rigData=new SerializedObject(rig);
             rigData.FindProperty("constructorPanelPrefab").objectReferenceValue=
-                AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/prefabs/UI/OrbitalWeaponPanel.prefab");
+                AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/prefabs/UI/OrbitalWeaponPanel.prefab")
+                    .GetComponent<TelekineticConstructorPanel>();
             rigData.ApplyModifiedPropertiesWithoutUndo();
             rig.StructureView=go.AddComponent<TelekineticStructureView>();
             // Reuse the authored palette with clean production connections.

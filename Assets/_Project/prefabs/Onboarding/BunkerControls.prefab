@@ -47,7 +47,6 @@ MonoBehaviour:
   hints:
   - {fileID: 2003}
   - {fileID: 2013}
-  followPlayer: 0
 --- !u!1 &2000
 GameObject:
   m_ObjectHideFlags: 0
@@ -114,6 +113,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   definition: {fileID: 11400000, guid: e3a3b82ec026cd33df4ca8cb3024f0b6, type: 2}
   fadeSeconds: 0.45
+  sprite: {fileID: 2002}
 --- !u!1 &2010
 GameObject:
   m_ObjectHideFlags: 0
@@ -180,3 +180,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   definition: {fileID: 11400000, guid: 056fe06ce86402052603467774a8bc10, type: 2}
   fadeSeconds: 0.45
+  sprite: {fileID: 2012}

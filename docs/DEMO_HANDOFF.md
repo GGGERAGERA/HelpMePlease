@@ -24,15 +24,15 @@
 
 - **Этап 8 в работе.** В [сравнении раскладок и проверках вылазок](demo-stage-8-acceptance.md) оборона в обеих парах закрыла фланг, батарея убила четырёх из пяти впереди. Поворота стволов без переноса деталей хватило, чтобы повторить распределение убийств батареи. При обходе Ярости оборона не потеряла HP. В Play Mode проверены три исхода, кошелёк, чистый повторный старт и обязательное реле F1. В Windows пройдены обучение, смерть, повторная вылазка и возврат из паузы через программный ввод в окно. Решения живого игрока ещё не измерены.
 
-## Тестовый цикл «Цех №42»
+## Основные сцены «Цеха №42»
 
-В Unity открой [Workshop42Start.unity](../Assets/_Project/Dev/Labs/Workshop42Full/Workshop42Start.unity) и нажми Play. Из главного меню перейди в [бункер](../Assets/_Project/Dev/Labs/Workshop42Full/Workshop42Bunker.unity), у лифта выбери маршрут и выйди на [поверхность](../Assets/_Project/Dev/Labs/Workshop42Full/Workshop42Surface.unity). Из вылазки можно вернуться в тот же бункер через паузу. В Editor можно запускать любую из трёх сцен напрямую. Цикл работает на временной копии профиля. Для проверки обычной демки запускай StartScreen.
+Точка входа игры — [StartScreen](../Assets/_Project/Scenes/MainBuild/StartScreen.unity). Из меню перейди в [MainMenu](../Assets/_Project/Scenes/MainBuild/MainMenu.unity), у лифта выбери маршрут и выйди на [MVP](../Assets/_Project/Scenes/MainBuild/MVP.unity). Пауза и завершение вылазки возвращают в тот же бункер. Обычный запуск использует профиль игрока, включая интро и обучение. Для изолированной проверки бункера в Editor выбери `Tools → Subject42 → Dev → Bunker → Play isolated MainMenu`.
 
-Сохраняем планировку и графику бункера из MainMenu, исходных персонажей и врагов. У синей капсулы слева открывается стабилизатор аномалий, у зелёного терминала справа — улучшения. Обе точки используют `PF_StationInteraction`. У оператора можно прочитать статус недоступного задания.
+В бункере сохранены исходные комнаты, персонажи и враги. У синей капсулы слева открывается стабилизатор аномалий, у зелёного терминала справа — улучшения. Обе точки используют `PF_StationInteraction`. У оператора можно прочитать статус недоступного задания. Роль станций описана в [§9.1 GDD](../Assets/_Project/Documentation/Subject42_Game_Design_Bible.md#91-роль).
 
-Главное меню, окна станций, карта, конструктор, награды, боевой интерфейс и пауза используют оформление «Цеха №42». Общие настройки трёх сцен находятся в `PF_WorkshopSettings`. В бою спавнер берёт врагов напрямую из профиля. Цель вспышки задана в `EnemyWhiteFlash`, эффекты попадания и гибели — в `Yard/BloodDrop` и `Yard/BloodBurst`.
+Общие настройки трёх сцен находятся в `prefabs/UI/SettingsPanel/SettingsPanel.prefab`. Путь к префабам карты — `prefabs/UI/SurfaceMap`, конструктора — `prefabs/UI/OrbitalWeaponPanel.prefab`, наград — `prefabs/UI/Rewards`, HUD — `prefabs/UI/HUD/PF_CombatHUD.prefab`. Эффекты находятся в `art/Sprites/Environment/Workshop42`. Ссылки на попадание и гибель хранят сами префабы врагов. Профиль декора задаётся в конфигурациях секторов.
 
-Для проверки используй [Workshop42BunkerTests](../Assets/_Project/Dev/Tests/Core/Editor/Workshop42BunkerTests.cs). `LaunchAndReturn` проходит путь от меню до возврата через паузу, `WalkAndUseStations` открывает окна бункера, `CombatInterface` проверяет HUD и поражение. `SubjectAndEnemyAnimations` и `AttackAndFall` проверяют персонажей, врагов и боевые эффекты.
+[Workshop42BunkerTests](../Assets/_Project/Dev/Tests/Core/Editor/Workshop42BunkerTests.cs) запускает эти же сцены на изолированном профиле. `LaunchAndReturn` проходит путь от меню до возврата через паузу, `WalkAndUseStations` открывает окна бункера, `CombatInterface` проверяет HUD и поражение. Проверку первого выхода с обучением выполняет `Subject42TutorialTests`.
 
 ## Следующая работа · завершить этап 8
 

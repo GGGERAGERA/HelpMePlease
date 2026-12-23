@@ -10,7 +10,6 @@ public sealed class EnemyHealthPresentation : MonoBehaviour
     [SerializeField] private ParticleSystem bloodHitPrefab;
     [SerializeField] private ParticleSystem deathFXPrefab;
     public Vector3 PopupOffset => popupOffset;
-    internal bool IsBoss => health.IsBoss;
     private SimplePrefabPool damagePopupPool;
     private SimplePrefabPool bloodHitPool;
     private SimplePrefabPool deathFxPool;

@@ -61,14 +61,25 @@ public sealed class ControlOnboardingTests
             foreach (var hint in prefab.GetComponentsInChildren<OnboardingHint>())
             {
                 Assert.That(hint.Definition, Is.Not.Null);
-                Assert.That(hint.GetComponent<SpriteRenderer>().sprite, Is.Not.Null);
+                if (name == "BunkerControls")
+                {
+                    var sprite = new SerializedObject(hint).FindProperty("sprite").objectReferenceValue as SpriteRenderer;
+                    Assert.That(sprite, Is.Not.Null);
+                    Assert.That(sprite.sprite, Is.Not.Null);
+                }
             }
         }
 
         var orbital = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/prefabs/Onboarding/OrbitalControls.prefab");
         var shift = orbital.GetComponentInChildren<OnboardingHint>();
-        var label = new SerializedObject(shift).FindProperty("label").objectReferenceValue as TMPro.TMP_Text;
+        var label = new SerializedObject(shift).FindProperty("label").objectReferenceValue as TMPro.TextMeshProUGUI;
         Assert.That(label, Is.Not.Null);
+        Assert.That(label.raycastTarget, Is.False);
+        var hud = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/prefabs/UI/HUD/PF_CombatHUD.prefab")
+            .GetComponentInChildren<HUDManager>(true);
+        var controls = hud.GetComponentInChildren<ControlOnboarding>(true);
+        Assert.That(controls, Is.Not.Null);
+        Assert.That(new SerializedObject(hud).FindProperty("orbitalControls").objectReferenceValue, Is.EqualTo(controls));
         var localized = label.GetComponent<LocalizedText>();
         Assert.That(localized, Is.Not.Null);
         var key = new SerializedObject(localized).FindProperty("localizationKey").stringValue;

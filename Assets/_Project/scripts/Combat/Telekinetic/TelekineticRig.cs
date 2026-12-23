@@ -13,8 +13,7 @@ namespace Subject42.Combat.Telekinetic
         public Sprite[] ItemIcons;
         public AudioClip ShotClip, SawClip;
         public TelekineticStructureView StructureView;
-        [SerializeField] private GameObject constructorPanelPrefab;
-        private GameObject constructorPanel;
+        [SerializeField] private TelekineticConstructorPanel constructorPanelPrefab;
         private TelekineticConstructorPanel panelView;
         [Min(.4f)] public float CellSpacing=1.05f;
         [Min(1)] public float RotationSpeed=90, RotationCapacity=100;
@@ -52,8 +51,6 @@ namespace Subject42.Combat.Telekinetic
             Construction.SetParent(transform,false);
             audioSource=gameObject.AddComponent<AudioSource>(); audioSource.playOnAwake=false; audioSource.spatialBlend=0;
             StructureView.Bind(this,Construction); BindEffectCallbacks();
-            drawnAreaRadius = previousAreaRadius = Build.AvailableRadius;
-            areaRevealedAt = Time.unscaledTime - AreaRevealSeconds;
             ready=true; SyncViews(); ApplyPose();
         }
         public void SetEditing(bool value)
@@ -65,22 +62,15 @@ namespace Subject42.Combat.Telekinetic
             CancelSelection();
             if (visible)
             {
-                if (constructorPanel == null)
-                {
-                    constructorPanel = Instantiate(constructorPanelPrefab);
-                    constructorPanel.TryGetComponent(out panelView);
-                }
-                constructorPanel.SetActive(true);
-                if (panelView != null)
-                {
-                    var flow = station.RewardFlow;
-                    var awarded = flow.IsAwaitingConstructor && flow.PendingReward is { } kind
-                        ? OrbitalRewardProvider.GetRigPart(kind) : null;
-                    panelView.Open(this, awarded);
-                }
+                if (panelView == null) panelView = Instantiate(constructorPanelPrefab);
+                panelView.gameObject.SetActive(true);
+                var flow = station.RewardFlow;
+                var awarded = flow.IsAwaitingConstructor && flow.PendingReward is { } kind
+                    ? OrbitalRewardProvider.GetRigPart(kind) : null;
+                panelView.Open(this, awarded);
                 ResetBoardFeedback();
             }
-            else if (constructorPanel != null) constructorPanel.SetActive(false);
+            else if (panelView != null) panelView.gameObject.SetActive(false);
             StructureView.SetCombatVisible(!visible);
         }
         public bool CancelSelection()
@@ -207,7 +197,7 @@ namespace Subject42.Combat.Telekinetic
             EnemyHealth.Despawned -= ForgetTarget;
             combat.ProjectileSpawned-=CaptureProjectile;
             combat.ProjectileContact-=ProjectileContact; combat.ProjectileEnded-=ProjectileEnded;
-            if (constructorPanel != null) Destroy(constructorPanel);
+            if (panelView != null) Destroy(panelView.gameObject);
             ready=false;
         }
         private void OnDestroy() => Release();

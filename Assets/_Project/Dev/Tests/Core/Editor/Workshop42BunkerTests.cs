@@ -17,11 +17,11 @@ using Object = UnityEngine.Object;
 
 public sealed class Workshop42BunkerTests
 {
-    private const string Lab = "Assets/_Project/Dev/Labs/Workshop42Full/";
-    private const string ScenePath = Lab + "Workshop42Bunker.unity";
-    private const string Surface = Lab + "Workshop42Surface.unity";
+    private const string Scenes = "Assets/_Project/Scenes/MainBuild/";
+    private const string ScenePath = Scenes + "MainMenu.unity";
+    private const string Surface = Scenes + "MVP.unity";
     private const string Previous = "Workshop42BunkerTests.Previous";
-    private const string Output = "Artifacts/GeneratedQA/Workshop42Full/Walk/";
+    private const string Output = "Artifacts/GeneratedQA/Workshop42Production/Walk/";
     private CharacterMovement2D player;
     private BunkerCursorInteractor cursor;
     private BunkerPanelManager panels;
@@ -48,6 +48,14 @@ public sealed class Workshop42BunkerTests
 
     private static void StartIn(string path)
     {
+        // Seed the isolated profile before entering Play Mode so all three normal entry points
+        // read it through the same production composition as a player.
+        Assert.That(PlayerPrefs.IsSandboxActive, Is.False);
+        PlayerPrefs.BeginSandbox(true);
+        PlayerPrefs.SetInt(BunkerIntroController.ViewedPreferenceKey, 1);
+        PlayerPrefs.SetInt(TutorialController.CompletionKey, 1);
+        PlayerPrefs.SetInt("TOTAL_GOLD", 1500);
+        PlayerPrefs.SetInt(CurrencyManager.CoresKey, 25);
         SessionState.SetString(Previous, AssetDatabase.GetAssetPath(EditorSceneManager.playModeStartScene));
         EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(path);
         Directory.CreateDirectory(Output);
@@ -57,7 +65,7 @@ public sealed class Workshop42BunkerTests
     [UnityTest, Timeout(150000)]
     public IEnumerator LaunchAndReturn()
     {
-        const string title = Lab + "Workshop42Start.unity";
+        const string title = Scenes + "StartScreen.unity";
         StartIn(title);
         yield return new EnterPlayMode();
         yield return CoreTestSupport.Await(() => Ready(title));
@@ -1165,7 +1173,7 @@ public sealed class Workshop42BunkerTests
             if (RaycastButton(first, out _) == first) break;
         } while (Time.realtimeSinceStartup < deadline);
         Assert.That(AssetDatabase.GetAssetPath(Reference<SurfaceRoutePresentation>(map, "routePrefab")),
-            Is.EqualTo(Lab + "Dispatch/PF_RouteControls.prefab"));
+            Is.EqualTo("Assets/_Project/prefabs/UI/SurfaceMap/PF_RouteControls.prefab"));
         Assert.That(map.GetComponentsInChildren<SurfaceRouteCard>(true).Length, Is.EqualTo(1));
         var hidden = map.GetComponentsInChildren<SurfaceMapPlate>().Single(p => p.name == "Route location 5-1");
         Assert.That(hidden.raycastTarget, Is.False);

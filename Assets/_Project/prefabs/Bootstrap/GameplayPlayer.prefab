@@ -50,7 +50,6 @@ MonoBehaviour:
   weaponPointName: WeaponPoint
   metaUpgradeApplier: {fileID: 4707503929542016827}
   upgradeApplier: {fileID: 0}
-  onboardingPrefab: {fileID: 1002, guid: c1168de5d55f4349798e3b73ed23789c, type: 3}
 --- !u!114 &4707503929542016827
 MonoBehaviour:
   m_ObjectHideFlags: 0

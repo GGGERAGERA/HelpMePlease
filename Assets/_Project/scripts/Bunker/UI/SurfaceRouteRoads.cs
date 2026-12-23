@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
-using static Subject42UITheme;
 
 /// <summary>Survey lines and tentative branches in the same coordinates as the fog.</summary>
 [RequireComponent(typeof(CanvasRenderer))]
@@ -12,7 +11,6 @@ internal sealed class SurfaceRouteRoads : MaskableGraphic
     private readonly List<(Vector2[] points, State state)> tracks = new();
     private readonly HashSet<int> plannedTracks = new();
     private int selectedTrack = -1;
-    internal bool Metro { get; set; }
 
     internal void Clear()
     {
@@ -52,53 +50,14 @@ internal sealed class SurfaceRouteRoads : MaskableGraphic
         {
             if (i == selectedTrack) continue;
             var (points, state) = tracks[i];
-            bool planned = plannedTracks.Contains(i);
-            if (Metro && planned) continue;
-            Paint(mesh, points, planned ? State.Planned : state);
+            if (!plannedTracks.Contains(i)) Paint(mesh, points, state);
         }
         // Keep the selected route and its next choices continuous through crossings.
-        if (Metro)
-            foreach (int i in plannedTracks) PaintMetro(mesh, tracks[i].points, State.Planned);
+        foreach (int i in plannedTracks) Paint(mesh, tracks[i].points, State.Planned);
         if (selectedTrack >= 0) Paint(mesh, tracks[selectedTrack].points, State.Selected);
     }
 
-    private void Paint(VertexHelper mesh, Vector2[] points, State state)
-    {
-        if (Metro)
-        {
-            PaintMetro(mesh, points, state);
-            return;
-        }
-        bool highlighted = state == State.Selected;
-        Color soil = state switch
-        {
-            State.Selected => SurfaceRoutePresentation.Signal,
-            State.Open => SecondaryText,
-            State.Travelled => Color.Lerp(Border, Green, .55f),
-            State.Ahead => Border,
-            State.Uncharted => Color.Lerp(Surface, Border, .6f),
-            State.Planned => Color.Lerp(Border, Amber, .5f),
-            _ => Color.Lerp(Surface, Border, .35f)
-        };
-        bool dashed = state is State.Ahead or State.Missed or State.Planned or State.Uncharted;
-        for (int i = 1; i < points.Length; i++) Segment(mesh, points[i - 1], points[i], highlighted ? 21f : 15f, Background);
-        for (int i = 1; i < points.Length; i++)
-        {
-            var a = points[i - 1];
-            var b = points[i];
-            if (!dashed)
-            {
-                Segment(mesh, a, b, highlighted ? 11f : 8f, soil);
-                continue;
-            }
-            Vector2 tangent = (b - a).normalized;
-            float distance = Vector2.Distance(a, b);
-            for (int step = 0; step < distance; step += 23)
-                Segment(mesh, a + tangent * step, a + tangent * Mathf.Min(step + 13, distance), 7f, soil);
-        }
-    }
-
-    private static void PaintMetro(VertexHelper mesh, Vector2[] points, State state)
+    private static void Paint(VertexHelper mesh, Vector2[] points, State state)
     {
         Color32 signal = state switch
         {

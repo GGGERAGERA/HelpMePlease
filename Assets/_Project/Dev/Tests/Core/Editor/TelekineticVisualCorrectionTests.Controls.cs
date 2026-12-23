@@ -124,6 +124,11 @@ public sealed partial class TelekineticVisualCorrectionTests
             Assert.That(hint.text, Is.EqualTo(LocalizationService.Instance.Get(character.controlsHintKey)));
             Assert.That(hint.enabled, Is.True);
             yield return Capture($"controls-{character.Id}-{language}");
+            var corners = new Vector3[4];
+            hint.rectTransform.GetWorldCorners(corners);
+            Assert.That(corners[0].x, Is.GreaterThan(Screen.width * .65f));
+            Assert.That(corners[2].y, Is.LessThan(Screen.height * .25f));
+            Assert.That(hint.isTextOverflowing, Is.False, hint.text);
         }
 
         Assert.That(rig.Build.Items.Single().Kind, Is.EqualTo(Part.Pistol));
@@ -158,6 +163,8 @@ public sealed partial class TelekineticVisualCorrectionTests
         Steer(center, Vector2.right * 10, .25f);
         Assert.That(center.Offset.x, Is.EqualTo(1.5f).Within(.001));
         Steer(center, Vector2.right * 10, 1);
+        yield return new WaitForSecondsRealtime(.5f);
+        Assert.That(hint.enabled, Is.False, "The hint must fade out after the first shift.");
         if (character.Id == CharacterId.Vika) yield return CheckMarkerCorners(center.RangeCenter);
         yield return Capture("range-" + character.Id);
         Assert.That(center.Offset.magnitude, Is.EqualTo(limit).Within(.001));

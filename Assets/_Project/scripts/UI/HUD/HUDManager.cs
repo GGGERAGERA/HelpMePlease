@@ -77,6 +77,8 @@ public class HUDManager : MonoBehaviour
     [SerializeField] private RunPressureMeter pressureMeter;
     [SerializeField] private BulletTimeHudView bulletTimeView;
     [SerializeField] private ConstructorHudHint constructorHint;
+    [SerializeField] private ControlOnboarding orbitalControls;
+    internal ControlOnboarding OrbitalControls => orbitalControls;
 
     [Header("Dash")]
     [SerializeField] private DashCooldownView dashCooldownView;
@@ -218,7 +220,7 @@ public class HUDManager : MonoBehaviour
             bossHpPanel.SetActive(false);
 
         if (tacticalMap == null || targetTracker == null || lootReel == null || runFlow == null || pauseMenu == null ||
-            informationGroup == null || interactionPrompt == null || runMessages == null ||
+            informationGroup == null || orbitalControls == null || interactionPrompt == null || runMessages == null ||
             threatPanel == null || pressureMeter == null || bulletTimeView == null)
         {
             Debug.LogError("[HUDManager] Authored HUD or scene references are missing.", this);
@@ -521,6 +523,7 @@ public class HUDManager : MonoBehaviour
         if (bottom)
         {
             Avoid(targetTracker.LayoutRoot);
+            if (orbitalControls.IsShowing) Avoid((RectTransform)orbitalControls.transform);
             Avoid((RectTransform)dashCooldownView.transform);
             Avoid(bulletTimeView.rectTransform);
             return y;

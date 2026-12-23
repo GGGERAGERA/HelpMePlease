@@ -7,7 +7,7 @@ public sealed class ControlOnboarding : MonoBehaviour
     [SerializeField] private OnboardingStepDefinition movementStep, dashStep, orbitalShiftStep;
     [SerializeField] private OnboardingHint[] hints;
     [SerializeField] private LocalizedText orbitalControls;
-    [SerializeField] private bool followPlayer;
+    public bool IsShowing { get; private set; }
     private CharacterMovement2D movement;
     private OrbitalCenterShift orbital;
     private MetaProgressionManager progress;
@@ -59,10 +59,9 @@ public sealed class ControlOnboarding : MonoBehaviour
     }
     private void LateUpdate()
     {
-        if (movement == null) { Destroy(gameObject); return; }
-        if (followPlayer) transform.position = movement.transform.position;
-        bool visible = movement.isActiveAndEnabled && !SceneTransitionOverlay.IsTransitioning && Time.timeScale > 0f &&
+        bool visible = movement != null && movement.isActiveAndEnabled && !SceneTransitionOverlay.IsTransitioning && Time.timeScale > 0f &&
             (orbital == null || orbital.CanControl);
-        foreach (var hint in hints) hint.SetVisible(visible);
+        IsShowing = false;
+        foreach (var hint in hints) IsShowing |= hint.SetVisible(visible);
     }
 }

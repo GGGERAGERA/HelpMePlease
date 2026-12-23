@@ -54,7 +54,6 @@ MonoBehaviour:
   SawVisual: {fileID: 2303951487682486692}
   SniperVisual: {fileID: 4626493155821959791}
   SpriteMaterial: {fileID: 2100000, guid: 1800b25f5e1f7754b8d5b7d7595c0afd, type: 2}
-  workshopHeading: {fileID: 12800000, guid: 039188f49fa45104ab97e91c106f72ae, type: 3}
   ItemIcons:
   - {fileID: 21300000, guid: e9880e118f148e7409e39c6c1516324a, type: 3}
   - {fileID: 21300000, guid: e94d3c5b9aaf83533bb6061a03be4ad9, type: 3}
@@ -78,7 +77,7 @@ MonoBehaviour:
   ShotClip: {fileID: 8300000, guid: 907d3442b4fc4244ea4e9c020e3966d6, type: 3}
   SawClip: {fileID: 8300000, guid: a93ea7b78df801c4aa5a9aa966352e9a, type: 3}
   StructureView: {fileID: 5773851977180331271}
-  constructorPanelPrefab: {fileID: 100000, guid: dcf2a82c9e364e9aa06a248046227a3c, type: 3}
+  constructorPanelPrefab: {fileID: 8906132652009644771, guid: dcf2a82c9e364e9aa06a248046227a3c, type: 3}
   CellSpacing: 1.05
   RotationSpeed: 90
   RotationCapacity: 100

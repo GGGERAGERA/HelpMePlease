@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 42a10000000000000000000000000009, type: 3}
   m_Name: ExplorationSectorConfig
   m_EditorClassIdentifier: Assembly-CSharp::ExplorationSectorConfig
-  propScatterProfile: {fileID: 11400000, guid: 685e6efc13ad0b846aca6d1845cbb50b, type: 2}
+  propScatterProfile: {fileID: 11400000, guid: e34c12325834c0b449e614e326e61df7, type: 2}
   worldLootChestPrefab: {fileID: 11400000, guid: 19011e8a6bc84ae9b793e02c923af109, type: 3}
   portalVisualPrefab: {fileID: 114100, guid: eb839647e3ff45e8bda0b617e874bedd, type: 3}
   sectorExitGlow: {fileID: 2100000, guid: d4eb90785f4c45a7a64d0a60bb8b93a1, type: 2}

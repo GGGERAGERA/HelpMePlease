@@ -2,6 +2,14 @@
 
 ## Основная игра
 
+В `Assets/_Project/prefabs/UI/Rewards/` окно `PF_RewardChoices` содержит
+три экземпляра `PF_RewardCard`. Цвет обводки задаёт обычный Button. При повышении
+ранга отдельная строка показывает изменение уровня, под названием указано место детали.
+Вариант `PF_LootReel` содержит девять ячеек `PF_LootTile` для прокрутки сундука.
+Сценарий `Workshop42BunkerTests.RewardChoicesAndSectorExit` проходит оба окна.
+
+## Карточки лабораторий
+
 Карточка `Assets/_Project/prefabs/UI/_UpdateUI/PF_UpgradeCard.prefab` использует
 `compactPreset` для наград конструктора. Для остальных наград в `RewardVisuals/`
 заданы три профиля.
@@ -19,17 +27,9 @@ Mapping хранится в поле `rewardKinds` каждого preset. Спи
 В Inspector доступны Normal / Highlighted / Pressed / Selected / Disabled,
 множитель и длительность перехода, ссылки Target Graphic (рамка) и Header Accent.
 Статичные спрайты Chassis, Ticket, Rim и Socket лежат в `Assets/_Project/art/UI/Workshop42/`.
-За наполнение отвечает `UpgradeCardView`, за оформление основной карточки — `RewardCardButton`.
+За наполнение отвечает `UpgradeCardView`, за оформление карточки лаборатории — `RewardCardButton`.
 
-## Workshop42Surface
-
-В `Assets/_Project/Dev/Labs/Workshop42Full/Rewards/` окно `PF_RewardChoices` содержит
-три экземпляра `PF_RewardCard`. Цвет обводки задаёт обычный Button. При повышении
-ранга отдельная строка показывает изменение уровня, под названием указано место детали.
-Вариант `PF_LootReel` содержит девять ячеек `PF_LootTile` для прокрутки сундука.
-Сценарий `Workshop42BunkerTests.RewardChoicesAndSectorExit` проходит оба окна.
-
-## Проверки основной карточки
+## Проверки карточки лабораторий
 
 Повторная проверка: `Tools > Subject42 > Verify Reward Colors`.
 Тест `FourRewardTypesAndStates` размещает четыре экземпляра общего prefab вместе

@@ -29,7 +29,6 @@ public sealed partial class ProductionSceneComposition : MonoBehaviour
     [SerializeField] private BunkerStationProgressionService bunkerProgression;
     [SerializeField] private SceneTransitionOverlay transition;
     [SerializeField] private OrbitalPresentationConfig orbital;
-    [SerializeField] private Subject42.Combat.Telekinetic.TelekineticRig rigOverride;
     [SerializeField] private VisualTuningPreset visualPreset;
     [SerializeField] private AnomalyItemData[] anomalyItems;
     [SerializeField] private CurrencyManager currency;
@@ -64,7 +63,6 @@ public sealed partial class ProductionSceneComposition : MonoBehaviour
             meta.ConfigureSurfaceMap(surfaceMap); meta.ConfigureMissions(missions);
         }
         OrbitalPresentationConfig.Configure(orbital);
-        if (rigOverride != null) OrbitalPresentationConfig.Active.TelekineticRigPrefab = rigOverride;
         VisualTuningPresetStorage.Configure(visualPreset);
         Subject42.Visuals.LiveVisualRuntime.Attach(this, visualPreset);
         AnomalyItemCatalog.Configure(anomalyItems);

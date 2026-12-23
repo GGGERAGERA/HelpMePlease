@@ -294,8 +294,8 @@ MonoBehaviour:
   whiteFlash: {fileID: 6986819420519733013}
   damagePopupPrefab: {fileID: 9169945786982687630, guid: 93f186151a59ce24fa30dac2ce325309, type: 3}
   popupOffset: {x: 0, y: 1, z: 0}
-  bloodHitPrefab: {fileID: 125031105077979307, guid: eb16fb47744e2184f9a71bc456707725, type: 3}
-  deathFXPrefab: {fileID: 8928692237468947480, guid: dce35554bd0bf694e8c080fae452ca84, type: 3}
+  bloodHitPrefab: {fileID: 7136128620196658289, guid: 718f8180be357e54f8b42d89c7c34090, type: 3}
+  deathFXPrefab: {fileID: 1298346673544372133, guid: 309832e3af4aece4fa2615b358504c43, type: 3}
 --- !u!1 &1663103727434925515
 GameObject:
   m_ObjectHideFlags: 0
