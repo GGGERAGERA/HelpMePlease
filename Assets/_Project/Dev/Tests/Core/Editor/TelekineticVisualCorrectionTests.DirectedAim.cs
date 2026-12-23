@@ -394,6 +394,18 @@ public sealed partial class TelekineticVisualCorrectionTests
         VerifyDirectedRewardsAndHud();
         Assert.That(player.Station.Interaction.OpenConstructor(), Is.True);
         yield return Capture("run-permanent-grid");
+        var constructor = Object.FindFirstObjectByType<TelekineticConstructorPanel>();
+        var label = (TMPro.TMP_Text)typeof(TelekineticConstructorPanel).GetField("size", Hidden).GetValue(constructor);
+        var loc = LocalizationService.Instance;
+        var originalLanguage = loc.CurrentLanguage;
+        foreach (var language in new[] { GameLanguage.English, GameLanguage.Russian })
+        {
+            loc.SetLanguage(language);
+            yield return Capture("run-grid-" + language);
+            Assert.That(label.text, Is.EqualTo(string.Format(loc.Get("bunker.grid.count"), 9, 80)),
+                "Open constructor must update the cell counter without closing/reopening.");
+        }
+        loc.SetLanguage(originalLanguage);
     }
 
     [Category("Core"), UnityTest, Timeout(120000)]

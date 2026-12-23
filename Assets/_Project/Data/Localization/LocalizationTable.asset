@@ -2074,6 +2074,12 @@ MonoBehaviour:
   - key: constructor.preview
     ru: "Урон {0:0.##}   ·   Частота {1:0.##}/с"
     en: "Damage {0:0.##}   ·   Attack rate {1:0.##}/s"
+  - key: constructor.reserveMove
+    ru: "Перетащи детали из запаса в открытые клетки."
+    en: "Drag reserve parts into unlocked cells."
+  - key: constructor.reserveEarn
+    ru: "Новые детали получаешь за опыт и события."
+    en: "Earn new parts from XP and events."
   - key: constructor.same
     ru: "Характеристики оружия не меняются"
     en: "Weapon stats unchanged"

@@ -45,10 +45,16 @@ namespace Subject42.Combat.Telekinetic
         private TelekineticItem inspected;
         private TelekineticBuild inspectedLayout;
         private int radius, inspectedAim;
+        private Image[] boardTiles;
+        private string displayedMask;
+        private float displayedStep;
+        private bool gridDirty = true;
         private bool autoRotate, pairing;
 
         private void Awake()
         {
+            boardTiles = new Image[cells.Length];
+            for (int i = 0; i < cells.Length; i++) boardTiles[i] = cells[i].root.GetComponent<Image>();
             close.onClick.AddListener(() => rig.SetEditing(false));
             rotate.onClick.AddListener(() => rig.AutoRotate = !rig.AutoRotate);
             stow.onClick.AddListener(() => rig.StowSelected());
@@ -83,6 +89,7 @@ namespace Subject42.Combat.Telekinetic
             weapons.Refresh(rig, true);
             modules.Refresh(rig, false);
             inspectedLayout = null;
+            gridDirty = true;
             autoRotate = !rig.AutoRotate;
             pairing = false;
             mergeLabel.text = "M   " + Text("constructor.merge");
@@ -105,13 +112,13 @@ namespace Subject42.Combat.Telekinetic
         internal void ShowGrid(int activeRadius, float step, HashSet<Vector2Int> frontier)
         {
             int side = activeRadius * 2 + 1;
-            if (radius != activeRadius)
+            string mask = rig.Build.PermanentField;
+            bool layoutChanged = radius != activeRadius || !Mathf.Approximately(displayedStep, step);
+            bool staticChanged = gridDirty || layoutChanged || displayedMask != mask;
+            if (layoutChanged)
             {
                 radius = activeRadius;
-                size.text = $"{side} × {side}";
-                if (rig.Build.HasPermanentField)
-                    size.text = string.Format(LocalizationService.Instance.Get("bunker.grid.count"),
-                        PermanentGridProgression.UnlockedCount(rig.Build.PermanentField), 80);
+                displayedStep = step;
                 grid.constraintCount = side;
                 grid.cellSize = Vector2.one * step - grid.spacing;
                 ((RectTransform)grid.transform).sizeDelta = Vector2.one * (step * side);
@@ -119,14 +126,27 @@ namespace Subject42.Combat.Telekinetic
                 for (int i = 0; i < cells.Length; i++)
                     cells[i].root.SetActive(i < side * side);
             }
+            if (staticChanged)
+            {
+                displayedMask = mask;
+                gridDirty = false;
+                size.text = rig.Build.HasPermanentField
+                    ? string.Format(Text("bunker.grid.count"), PermanentGridProgression.UnlockedCount(mask), 80)
+                    : $"{side} × {side}";
+                if (rig.Build.HasPermanentField)
+                    for (int i = 0; i < side * side; i++)
+                    {
+                        var cell = new Vector2Int(i % side - radius, radius - i / side);
+                        if (boardTiles[i] != null)
+                            boardTiles[i].color = cell != Vector2Int.zero && !rig.Build.IsUnlockedCell(cell)
+                                ? new Color(.035f, .045f, .05f, .45f) : new Color(.10f, .18f, .20f, 1f);
+                    }
+            }
             for (int i = 0; i < side * side; i++)
             {
                 var cell = new Vector2Int(i % side - radius, radius - i / side);
                 var socket = cells[i].available;
                 bool free = frontier.Contains(cell);
-                if (rig.Build.HasPermanentField && cells[i].root.TryGetComponent<Image>(out var tile))
-                    tile.color = cell != Vector2Int.zero && !rig.Build.IsUnlockedCell(cell)
-                        ? new Color(.035f, .045f, .05f, .45f) : new Color(.10f, .18f, .20f, 1f);
                 if (socket.activeSelf != free) socket.SetActive(free);
             }
         }
@@ -183,9 +203,12 @@ namespace Subject42.Combat.Telekinetic
 
         internal void Notice(string title, string delta = null, bool error = false)
         {
-            status.color = error ? errorColor : hintColor;
-            status.text = title ?? string.Empty;
-            changes.text = delta ?? string.Empty;
+            Color color = error ? errorColor : hintColor;
+            if (status.color != color) status.color = color;
+            title ??= string.Empty;
+            delta ??= string.Empty;
+            if (status.text != title) status.text = title;
+            if (changes.text != delta) changes.text = delta;
         }
     }
 }

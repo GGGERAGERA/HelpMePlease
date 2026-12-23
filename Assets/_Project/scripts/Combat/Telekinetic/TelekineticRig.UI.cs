@@ -22,6 +22,7 @@ namespace Subject42.Combat.Telekinetic
 
         private readonly Dictionary<Vector2Int, TelekineticItem> occupiedCells = new();
         private readonly HashSet<Vector2Int> frontier = new();
+        private bool boardCacheValid;
         private readonly List<TelekineticItem> inspectedLinks = new(8);
         private GUIStyle smallStyle, actionStyle, levelStyle;
         private Vector2 pickupPoint, heldPointer;
@@ -126,8 +127,12 @@ namespace Subject42.Combat.Telekinetic
             if (e.type == EventType.Repaint)
             {
                 RefreshBoard(layout);
-                if (focus == null && !merging) focus = layout.Items.FirstOrDefault(item => item.IsWeapon);
                 var inspected = focus;
+                if (focus == null && !merging)
+                {
+                    inspected = layout.Items.FirstOrDefault(item => item.IsWeapon);
+                    if (!Build.HasPermanentField) focus = inspected;
+                }
                 if (!layout.IsInstalled(focus)) focus = null;
                 inspectedLinks.Clear();
                 if (focus != null)
@@ -162,12 +167,17 @@ namespace Subject42.Combat.Telekinetic
                 panelView.Notice(Text("constructor.pairHint"));
             else if (TutorialController.Active?.Step == TutorialStep.OrbitalPlacement)
                 panelView.Notice(Text("tutorial.rigPlacement"));
+            else if (Build.HasPermanentField && held == null && hovered == null && selected == null)
+                panelView.Notice(Text(Build.Reserve.Count > 0 ? "constructor.reserveMove" : "constructor.reserveEarn"));
             else
                 panelView.Notice(null);
         }
 
         private void RefreshBoard(TelekineticBuild layout)
         {
+            bool cache = Build.HasPermanentField && layout == Build;
+            if (cache && boardCacheValid) return;
+            boardCacheValid = cache;
             occupiedCells.Clear();
             frontier.Clear();
             occupiedCells.Add(Vector2Int.zero, null);
@@ -208,7 +218,9 @@ namespace Subject42.Combat.Telekinetic
                 float flash = item == flashed ? 1 - Mathf.Clamp01((now - flashAt) * 3) : 0;
                 bool candidate = merging && TelekineticBuild.IsMergePair(selected, item);
                 bool inspecting = item == focus || inspectedLinks.Contains(item);
-                Color outline = projected || candidate ? Good : inspecting ? Amber : item == selected ? Cyan : FrameTint(item.Kind);
+                Color outline = projected || candidate ? Good :
+                    Build.HasPermanentField ? (item == selected ? Amber : inspecting ? Cyan : FrameTint(item.Kind)) :
+                    inspecting ? Amber : item == selected ? Cyan : FrameTint(item.Kind);
                 Color fill = Color.Lerp(inspecting ? Brass : PlateTint(item.Kind), Good, flash * .52f);
                 outline = Color.Lerp(outline, Good, flash);
                 if (merging && item == selected) outline = Cyan;

@@ -125,11 +125,31 @@ public sealed partial class TelekineticVisualCorrectionTests
         var station = Object.FindFirstObjectByType<OrbitalStationRuntime>();
         Assert.That(station.InputOwner.IsConstructing, Is.False);
         var rig = station.Rig;
+        // Test independent FR stacks outside local fields. A weapon crossing into Berserk during
+        // a placement changes its field multiplier, which is intentionally a separate test.
+        var bounds = GameplayAreaService.Instance.PlayableArea.bounds;
+        Vector2? neutral = null;
+        for (int y = 2; y < 18 && !neutral.HasValue; y++)
+            for (int x = 2; x < 18 && !neutral.HasValue; x++)
+            {
+                var point = new Vector2(Mathf.Lerp(bounds.min.x, bounds.max.x, x / 20f), Mathf.Lerp(bounds.min.y, bounds.max.y, y / 20f));
+                if (Enumerable.Range(0, 9).All(i => LevelAnomalyController.Instance.FindOrbitZone(point +
+                    new Vector2(i % 3 - 1, i / 3 - 1) * 3f) == null)) neutral = point;
+            }
+        Assert.That(neutral.HasValue, Is.True, "Fixture needs a neutral area for all weapon/module positions.");
+        var body = station.Owner.Transform.GetComponent<Rigidbody2D>();
+        body.position = neutral.Value;
+        body.transform.position = neutral.Value;
+        body.linearVelocity = Vector2.zero;
+        Physics2D.SyncTransforms();
+        yield return null;
+        yield return null;
         Assert.That(station.Interaction.OpenConstructor(), Is.True);
         build.Grant(Part.FR);
         build.Grant(Part.FR);
         var gun = build.Items.Single(item => item.IsWeapon);
         float baseRate = rig.RateFactor(gun);
+        Assert.That(baseRate, Is.EqualTo(1f).Within(.001f));
         Assert.That(rig.Place(Part.FR, new Vector2Int(1, 1)), Is.True);
         var first = build.At(new Vector2Int(1, 1));
         var second = build.Reserve.First(item => item.Kind == Part.FR);
