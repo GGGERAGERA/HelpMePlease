@@ -2659,8 +2659,8 @@ MonoBehaviour:
     ru: "УРОН ×{0:0.0}"
     en: "DAMAGE ×{0:0.0}"
   - key: bunker.grid.title
-    ru: "ПОЛЕ КОНСТРУКТОРА"
-    en: "CONSTRUCTOR GRID"
+    ru: "КОНСТРУКТОР"
+    en: "CONSTRUCTOR"
   - key: bunker.grid.card
     ru: "Конструктор {0}/80"
     en: "Grid {0}/80"
@@ -2668,17 +2668,20 @@ MonoBehaviour:
     ru: "Открыто: {0} / {1}"
     en: "Unlocked: {0} / {1}"
   - key: bunker.grid.legend
-    ru: "Голубые — открыты\n+ — можно купить\n42 — герой\nТёмные — закрыты"
-    en: "Blue - unlocked\n+ - available\n42 - subject\nDark - locked"
+    ru: "Голубые — открыты\n+ — смежные клетки\nТёмные — закрыты"
+    en: "Blue — unlocked\n+ — adjacent cells\nDark — locked"
   - key: bunker.grid.choose
-    ru: "Выбери соседнюю клетку. Покупки остаются между забегами."
-    en: "Select an adjacent cell. Purchases persist between runs."
+    ru: "Выбери + для покупки.\nКлетки сохраняются между забегами."
+    en: "Select + to unlock.\nCells persist between runs."
   - key: bunker.grid.selected
-    ru: "Клетка ({0}, {1})\nЗолото: {2}"
-    en: "Cell ({0}, {1})\nGold: {2}"
+    ru: "После покупки: {0}/80\nЗолото: {1} → {2}"
+    en: "After purchase: {0}/80\nGold: {1} → {2}"
+  - key: bunker.grid.unaffordable
+    ru: "Не хватает {0} золота\nОткрыто: {1}/80"
+    en: "Need {0} more gold\nUnlocked: {1}/80"
   - key: bunker.grid.buy
-    ru: "ОТКРЫТЬ · {0} ЗОЛОТА"
-    en: "UNLOCK · {0} GOLD"
+    ru: "ОТКРЫТЬ ЗА {0} ЗОЛОТА"
+    en: "UNLOCK FOR {0} GOLD"
   - key: bunker.slot_wait_unlock
     ru: "Выигрыш сохранён. Откройте оружие в бункере."
     en: "Prize saved. Unlock the weapon in the bunker."

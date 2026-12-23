@@ -61,9 +61,13 @@ namespace Subject42.Combat.Telekinetic
             string saved = PlayerPrefs.GetString(SaveKey, DefaultMask);
             return IsValid(saved) ? saved : DefaultMask;
         }
-        public static bool CanUnlock(string mask, Vector2Int cell)
+        public static bool CanUnlock(string mask, Vector2Int cell) =>
+            IsValid(mask) && CanUnlockValidatedMask(mask, cell);
+
+        // Call only with a snapshot already checked by ReadMask/IsValid.
+        internal static bool CanUnlockValidatedMask(string mask, Vector2Int cell)
         {
-            if (!IsValid(mask) || !InEnvelope(cell) || HasCell(mask, cell)) return false;
+            if (!InEnvelope(cell) || HasCell(mask, cell)) return false;
             foreach (var side in TelekineticBuild.Sides)
                 if (HasCell(mask, cell + side)) return true;
             return false;
