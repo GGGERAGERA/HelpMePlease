@@ -31,6 +31,7 @@ public static class CombatReadabilityVerification
             else if (command == "build-enemy") Build(false, false, true);
             else if (command == "build-buffer") Build(false, false, false, true);
             else if (command == "build-directed-demo") Build(directedDemo: true);
+            else if (command == "build-directed-demo-r2") Build(directedDemo: true, revision: "-r2");
             File.WriteAllText(Output + "/editor-result.txt", command + " SUCCESS " + DateTime.UtcNow.ToString("O"));
         }
         catch (Exception exception)
@@ -50,9 +51,9 @@ public static class CombatReadabilityVerification
         File.Copy(scene.path, Output + "/open-scene-preserved.unity", true);
     }
 
-    private static void Build(bool hierarchy = false, bool environment = false, bool enemy = false, bool buffer = false, bool directedDemo = false)
+    private static void Build(bool hierarchy = false, bool environment = false, bool enemy = false, bool buffer = false, bool directedDemo = false, string revision = "")
     {
-        string results = directedDemo ? "Artifacts/GeneratedQA/DirectedDemo" : buffer ? "Artifacts/GeneratedQA/ComputeBuffer" : enemy ? "Artifacts/GeneratedQA/EnemyFeedback" : environment ? "Artifacts/GeneratedQA/EnvironmentPace"
+        string results = directedDemo ? "Artifacts/GeneratedQA/DirectedDemo" + revision : buffer ? "Artifacts/GeneratedQA/ComputeBuffer" : enemy ? "Artifacts/GeneratedQA/EnemyFeedback" : environment ? "Artifacts/GeneratedQA/EnvironmentPace"
             : hierarchy ? "Artifacts/GeneratedQA/OrbitalHierarchy" : Output;
         Directory.CreateDirectory(results);
         const string settingsPath = "ProjectSettings/ProjectSettings.asset";
@@ -62,11 +63,11 @@ public static class CombatReadabilityVerification
         var mode = PlayerSettings.fullScreenMode;
         try
         {
-            PlayerSettings.productName = directedDemo ? "Subject42 Directed Demo QA" : "Subject42 Combat Readability QA";
+            PlayerSettings.productName = directedDemo ? "Subject42 Directed Demo QA" + revision : "Subject42 Combat Readability QA";
             PlayerSettings.defaultScreenWidth = 1600;
             PlayerSettings.defaultScreenHeight = 900;
             PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
-            string executable = Path.GetFullPath(directedDemo ? "Builds/DirectedDemoQA-20261223/Subject42.exe" : buffer ? "Builds/ComputeBufferRelease/Subject42.exe" : enemy ? "Builds/EnemyFeedbackRelease/Subject42.exe" : environment
+            string executable = Path.GetFullPath(directedDemo ? "Builds/DirectedDemoQA-20261223" + revision + "/Subject42.exe" : buffer ? "Builds/ComputeBufferRelease/Subject42.exe" : enemy ? "Builds/EnemyFeedbackRelease/Subject42.exe" : environment
                 ? "Builds/EnvironmentPaceRelease/Subject42.exe" : hierarchy
                 ? "Builds/OrbitalHierarchyRelease/Subject42.exe"
                 : "Builds/CombatReadabilityRelease/Subject42.exe");
