@@ -22,6 +22,7 @@ public sealed class Subject42TutorialTests
     }
     [UnityTearDown] public IEnumerator Cleanup()
     {
+        Time.captureFramerate = 0;
         Subject42OnboardingTests.EndPlacementDiagnostics();
         var cleanup = CoreTestSupport.CleanupPlayMode();
         while (cleanup.MoveNext()) yield return cleanup.Current;
@@ -62,6 +63,18 @@ public sealed class Subject42TutorialTests
             Debug.Log("[TutorialTest] Step=" + step);
         };
         yield return Capture("01-movement");
+        var loc = LocalizationService.Instance;
+        var originalLanguage = loc.CurrentLanguage;
+        var aimCaption = Object.FindFirstObjectByType<TutorialOverlayPresenter>().GetComponentInChildren<TMPro.TextMeshProUGUI>();
+        foreach (var lang in new[] { GameLanguage.English, GameLanguage.Russian })
+        {
+            loc.SetLanguage(lang);
+            yield return null;
+            yield return null;
+            Assert.That(aimCaption.text.ToLowerInvariant(), Does.Contain(lang == GameLanguage.English ? "mouse" : "\u043c\u044b\u0448"), "The first movement prompt must explicitly teach mouse aiming.");
+            Assert.That(aimCaption.isActiveAndEnabled, Is.True);
+        }
+        loc.SetLanguage(originalLanguage);
         // Standing still and merely gaining XP must not complete movement.
         yield return new WaitForSeconds(0.3f);
         Assert.That(controller.Step, Is.EqualTo(TutorialStep.Movement));
@@ -83,10 +96,19 @@ public sealed class Subject42TutorialTests
         movement.MovementIntent = () => Vector2.right;
         yield return CoreTestSupport.Await(() => controller.Step == TutorialStep.FirstEnemies);
         movement.MovementIntent = () => Vector2.zero;
+        Time.captureFramerate = 0;
         Assert.That(EnemyHealth.ActiveInstances.Count, Is.InRange(2, 3));
         yield return Capture("02-enemies");
         // Existing automatic weapon fire owns the kill. No direct health mutation.
-        yield return CoreTestSupport.Await(() => levelAtExperience >= 0);
+        float aimDeadline = Time.realtimeSinceStartup + 20f;
+        while (levelAtExperience < 0 && Time.realtimeSinceStartup < aimDeadline)
+        {
+            var target = EnemyHealth.ActiveInstances.Where(e => e != null)
+                .OrderBy(e => (e.transform.position - player.transform.position).sqrMagnitude).FirstOrDefault();
+            if (target != null) controller.Station.TestRigAimWorld = target.transform.position;
+            yield return null;
+        }
+        Assert.That(levelAtExperience, Is.GreaterThanOrEqualTo(0), "Aimed automatic fire must defeat a real tutorial enemy.");
         Assert.That(levelAtExperience, Is.EqualTo(1));
         yield return CoreTestSupport.Await(() => controller.Step != TutorialStep.Experience || controller.FocusTarget != null);
         if (controller.Step == TutorialStep.Experience) yield return Capture("03-xp");
@@ -97,6 +119,7 @@ public sealed class Subject42TutorialTests
         }
         yield return CoreTestSupport.Await(() => controller.Step == TutorialStep.FirstReward && UpgradeManager.Instance.IsChoosingUpgrade);
         movement.MovementIntent = () => Vector2.zero;
+        Time.captureFramerate = 0;
         Assert.That(ExperienceManager.Instance.CurrentLevel, Is.EqualTo(2));
         var firstCard = controller.RewardPanel.GetComponentInChildren<UpgradeCardView>().GetComponent<Button>();
         yield return CoreTestSupport.Await(firstCard.IsInteractable);
@@ -148,17 +171,30 @@ public sealed class Subject42TutorialTests
         var phases = new HashSet<OrbitalRelayPhase>();
         relay.PhaseChanged += phase => phases.Add(phase);
         player.GetComponent<Rigidbody2D>().position = relay.transform.position;
-        movement.MovementIntent = () => relay != null
-            ? OrbitalRelayBotSteering.GetDesiredMovement(relay, controller.Station, player.transform.position) : Vector2.zero;
+        Time.captureFramerate = 30;
+        movement.MovementIntent = () => relay != null && !relay.IsCompleted
+            ? OrbitalRelayBotSteering.GetDesiredMovement(relay, controller.Station, player.GetComponent<Rigidbody2D>().position) : Vector2.zero;
         yield return CoreTestSupport.Await(() => controller.Step == TutorialStep.FirstEvent);
         yield return Capture("07-event");
-        float deadline = Time.realtimeSinceStartup + 50f;
-        yield return CoreTestSupport.Await(() => UpgradeManager.Instance.IsChoosingUpgrade);
+        float deadline = Time.realtimeSinceStartup + 75f;
+        while (!UpgradeManager.Instance.IsChoosingUpgrade && Time.realtimeSinceStartup < deadline)
+        {
+            if (relay != null && relay.ActiveNode != null)
+                controller.Station.TestRigAimWorld = relay.ActiveNode.transform.position;
+            yield return null;
+        }
+        Assert.That(UpgradeManager.Instance.IsChoosingUpgrade, Is.True,
+            $"Relay must open a reward. Phase={relay?.Snapshot.Phase}, nodes={relay?.Snapshot.StabilizationActivations}, tutorial={controller.Step}");
+        deadline = Time.realtimeSinceStartup + 20f;
         Assert.That(controller.GoalCompleted, Is.False, "Exit waits for the relay Upgrade queue.");
+        int reserveBeforeRelay = rig.Build.Reserve.Count;
         yield return ClickCard();
-        yield return RewardScenarioAssertions.FinishReward();
+        Assert.That(rig.Editing, Is.False, "Normal Relay reward must not force the constructor.");
+        yield return CoreTestSupport.Await(() => UpgradeManager.Instance.IsRewardQueueIdle);
+        Assert.That(rig.Build.Reserve.Count, Is.EqualTo(reserveBeforeRelay + 1));
         while (controller.Step != TutorialStep.Exit && Time.realtimeSinceStartup < deadline) yield return null;
         movement.MovementIntent = () => Vector2.zero;
+        Time.captureFramerate = 0;
         Assert.That(phases, Does.Contain(OrbitalRelayPhase.Stabilization));
         Assert.That(phases, Does.Contain(OrbitalRelayPhase.Transition));
         Assert.That(phases, Does.Contain(OrbitalRelayPhase.Bonus));

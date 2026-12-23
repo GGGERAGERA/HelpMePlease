@@ -1940,14 +1940,14 @@ MonoBehaviour:
     ru: "Нужны установленное орбитальное оружие и готовая система наград."
     en: "Mounted orbital weapons and ready reward services are required."
   - key: event.relay.retry
-    ru: "Попробуйте снова: ведите орбитальное оружие к активному ядру удержанием ПКМ. Shift — замедление времени."
-    en: "Try again: hold RMB to guide orbital weapons to the active core. Shift activates Bullet Time."
+    ru: "Попробуй снова: наведи станцию мышью и коснись оружием активного узла. ПКМ — вынос станции."
+    en: "Try again: aim with the mouse and touch the active node with a weapon. RMB extends the station."
   - key: tutorial.movement
-    ru: "Двигайся на WASD. Оружие стреляет автоматически."
-    en: "Move with WASD. Weapons fire automatically."
+    ru: "WASD — движение. Целься мышью; оружие стреляет само."
+    en: "WASD to move. Aim with the mouse; weapons fire automatically."
   - key: tutorial.firstEnemies
-    ru: "Держи дистанцию. Подставь врага под выстрел."
-    en: "Keep your distance. Line up an enemy with your gun."
+    ru: "Держи дистанцию. Наведи мышь на врага — оружие стреляет само."
+    en: "Keep your distance. Aim the mouse at an enemy; weapons fire automatically."
   - key: tutorial.experience
     ru: "Подбери осколок опыта, чтобы получить улучшение."
     en: "Collect an XP shard to earn an upgrade."
@@ -1967,8 +1967,8 @@ MonoBehaviour:
     ru: "Перетащи оружие слева на подсвеченные клетки. Tab — продолжить."
     en: "Drag the weapon on the left onto the highlighted cells. Tab to continue."
   - key: tutorial.relay
-    ru: "Коснитесь активного ядра орбитальным оружием. Стабилизируйте три ядра, затем набирайте золото. ПКМ — вести станцию; Shift — замедление времени."
-    en: "Touch the active core with orbital weapons. Stabilize three cores, then earn gold. RMB steers the station; Shift activates Bullet Time."
+    ru: "Наведи станцию мышью и подведи оружие к активному узлу. Стабилизируй три узла. ПКМ — вынос станции, Shift — замедление времени."
+    en: "Aim with the mouse and move a weapon onto the active node. Stabilize three nodes. RMB extends the station; Shift slows time."
   - key: event.corridor.gates
     ru: "ШЛЮЗЫ"
     en: "GATES"

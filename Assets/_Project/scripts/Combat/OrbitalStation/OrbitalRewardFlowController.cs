@@ -55,7 +55,7 @@ namespace Subject42.Combat.OrbitalStation
         internal bool GrantsPartToReserveImmediately(OrbitalRewardData selected) =>
             selected != null && station?.State.Telekinetic?.HasPermanentField == true &&
             OrbitalRewardProvider.GetRigPart(selected.RewardKind).HasValue &&
-            RunStateManager.Instance?.CurrentSector?.SectorNumber != RunRoute.TutorialSector;
+            TutorialController.Active?.NeedsFirstWeapon != true;
 
         public bool Begin(OrbitalRewardData selected,
             Action onCompleted, Action onCancelled)
