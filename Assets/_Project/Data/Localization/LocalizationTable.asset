@@ -967,6 +967,9 @@ MonoBehaviour:
   - key: route.difficulty
     ru: "Сложность"
     en: "Difficulty"
+  - key: route.expedition_name
+    ru: "Маршрут {0}"
+    en: "Route {0}"
   - key: route.node.name
     ru: "Сектор {0}"
     en: "Sector {0}"

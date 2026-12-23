@@ -148,6 +148,13 @@ public sealed class BunkerRunSummaryPresenter : MonoBehaviour
         rect.localScale = Vector3.one;
     }
 
+    private void LateUpdate()
+    {
+        // Returning loot is informational. Once the player opens a station or route,
+        // the summary must not obstruct the next interaction.
+        if (notification.gameObject.activeSelf && BunkerContext.Instance?.Panels?.IsAnyPanelOpen == true) Hide();
+    }
+
     private void Hide() => notification.gameObject.SetActive(false);
 
     private void OnDisable()

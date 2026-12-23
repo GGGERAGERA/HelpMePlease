@@ -546,7 +546,7 @@ public sealed class Subject42GoldenPathTests
         AssertWallet(gold, cores);
         yield return Capture("bunker-" + reason);
 
-        yield return Launch();
+        yield return Launch(expectedRoutes.FirstOrDefault());
         Assert.That(run.RunId, Is.Not.EqualTo(id));
         Assert.That(run.EndRun(reason, id), Is.Null, "A stale callback ended the next run.");
         Assert.That(run.IsActiveRun(run.RunId), Is.True);
@@ -580,21 +580,53 @@ public sealed class Subject42GoldenPathTests
         SceneManager.GetActiveScene().name == RunEndService.BunkerSceneName &&
         !SceneTransitionOverlay.IsTransitioning && Object.FindFirstObjectByType<BunkerPlayerLoadoutController>() is { IsReady: true });
 
-    private static IEnumerator Launch()
+    private static IEnumerator Launch(string preferredRoute = null)
     {
         RunSelectionManager.Instance.SelectCharacter(AssetDatabase.LoadAssetAtPath<CharacterData>(
             "Assets/_Project/Data/Characters/01_Gera.asset"));
         var starter = Object.FindFirstObjectByType<BunkerRunStarter>();
         Object.FindFirstObjectByType<BunkerPanelManager>().OpenDepthSelect(starter.transform);
         yield return null;
+        var summaryPresenter = Object.FindFirstObjectByType<BunkerRunSummaryPresenter>();
+        Assert.That(Field<RectTransform>(summaryPresenter, "notification").gameObject.activeSelf, Is.False,
+            "Opening the route must dismiss the return notification rather than cover the new choices.");
         var graph = Field<RunRouteGraph>(starter, "surfaceGraph");
-        yield return EnterSector(graph.Entries.OrderBy(node => node.DurationSeconds).First());
+        var entry = preferredRoute == null ? graph.Entries.OrderBy(node => node.DurationSeconds).First()
+            : graph.Entries.Single(node => ((SurfaceSectorDefinition)typeof(RouteNode).GetProperty("Expedition", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(node)).Id == preferredRoute);
+        yield return EnterSector(entry);
     }
 
     private static IEnumerator EnterSector(RouteNode node)
     {
-        Click(GameObject.Find($"Route location {node.SectorNumber}-{node.Row + 1}").GetComponent<Button>());
+        var routeButton = GameObject.Find($"Route location {node.SectorNumber}-{node.Row + 1}").GetComponent<Button>();
+        Click(routeButton);
         yield return null;
+        if (node.SectorNumber == 1)
+        {
+            var entry = (SurfaceSectorDefinition)typeof(RouteNode).GetProperty("Expedition", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(node);
+            Assert.That(entry, Is.Not.Null);
+            var card = Object.FindFirstObjectByType<SurfaceRouteCard>();
+            var title = Field<TMP_Text>(card, "title");
+            var nodeLabel = Field<TMP_Text>(routeButton.GetComponentInParent<SurfaceRouteNode>(), "duration");
+            var language = LocalizationService.Instance;
+            var original = language.CurrentLanguage;
+            try
+            {
+                foreach (var locale in new[] { GameLanguage.Russian, GameLanguage.English })
+                {
+                    language.SetLanguage(locale);
+                    yield return null;
+                    Assert.That(title.text, Does.Contain(entry.Id), "Selected route must match its actual unlocked expedition ID.");
+                    Assert.That(nodeLabel.text, Does.Contain(entry.Id), "Entry badge must identify the route before launch.");
+                    title.ForceMeshUpdate(); nodeLabel.ForceMeshUpdate();
+                    Assert.That(title.isTextOverflowing, Is.False, locale + " route title");
+                    Assert.That(nodeLabel.isTextOverflowing, Is.False, locale + " route badge");
+                    Assert.That(nodeLabel.textInfo.lineCount, Is.EqualTo(1), locale + " route ID and time belong on one line");
+                    yield return Capture("route-entry-" + locale);
+                }
+            }
+            finally { language.SetLanguage(original); }
+        }
         Click(GameObject.Find("Route confirm").GetComponent<Button>());
         yield return null;
         if (node.SectorNumber == 1)

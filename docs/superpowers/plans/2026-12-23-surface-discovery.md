@@ -30,3 +30,11 @@
 4. Demo ends with one real revelation and a future destination. Full release adds artist-created biomes, encounters and story chapters incrementally; don't pad with recolors sold as new biomes.
 
 Verification: expected missing-line failure at 16:19; 8/8 targeted tests at 16:23 (five map tests and three production transition outcomes). Victory capture shows NEW ROUTE OPEN: D2 alongside actual core and gold receipts.
+
+## Follow-up: find the discovered route at the gate
+- [x] Add failing real-entry assertion that the node badge and selected card identify the expedition, with RU/EN no overflow.
+- [x] Show actual entry ID on the existing duration badge and route card; preserve internal sector numbering, durations, risk and reward.
+- [x] Verify first and second runs; inspect real RU/EN captures.
+- [x] Commit scoped presentation change.
+
+Follow-up verified: first red exposed generic sector title; second red exposed a two-line badge. Final 3/3 production transition outcomes, both languages, actual D2 successor selected and launched; summary dismisses on opening route UI.

@@ -20,7 +20,16 @@ public sealed class SurfaceRouteNode : MonoBehaviour
         badge.color = selected ? SurfaceRoutePresentation.Signal : idleBadge;
         difficulty.color = SurfaceRouteCard.SignalFor(node.Difficulty);
         duration.color = PrimaryText;
-        duration.text = SurfaceRouteCard.Duration(node);
+        if (node.Expedition != null)
+        {
+            // Keep the new sector ID and travel time together on the existing badge.
+            duration.enableAutoSizing = true;
+            duration.fontSizeMin = 18f;
+            duration.fontSizeMax = 23f;
+            duration.textWrappingMode = TextWrappingModes.NoWrap;
+            duration.text = node.Expedition.Id + "  " + SurfaceRouteCard.Duration(node);
+        }
+        else duration.text = SurfaceRouteCard.Duration(node);
         difficulty.text = SurfaceRouteCard.Difficulty(node).ToUpperInvariant();
     }
 

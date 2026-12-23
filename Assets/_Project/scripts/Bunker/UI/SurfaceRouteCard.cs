@@ -20,8 +20,8 @@ public sealed class SurfaceRouteCard : MonoBehaviour
         panel.raycastTarget = canLaunch;
         launch.gameObject.SetActive(canLaunch);
         action.text = L("route.confirm");
-        // SectorNumber is the route column. The local sector slot is the node's row.
-        title.text = F("route.node.name", node.Row + 1);
+        // The entry is a permanent expedition; later nodes are local sector slots.
+        title.text = node.Expedition != null ? F("route.expedition_name", node.Expedition.Id) : F("route.node.name", node.Row + 1);
 
         modifierLabel.text = L("route.weather");
         durationLabel.text = L("route.duration");
