@@ -46,7 +46,7 @@ public sealed class AudioSceneDirector : MonoBehaviour
 
         // sceneLoaded may precede this component's first Start; select once per entry.
         if (audioScene.IsValid() && audioScene == scene) return;
-        bool leavingStartScreen = audioScene.IsValid() && audioScene.name == "StartScreen";
+        bool leavingStartScreen = audioScene.IsValid() && SceneTransitionOverlay.SceneName(audioScene) == "StartScreen";
         audioScene = scene;
 
         switch (SceneTransitionOverlay.SceneName(scene))

@@ -47,7 +47,7 @@ public class EnemyChaseMovement : EnemyMovement
     private Quaternion flankingAuthoredRotation;
     private bool flankingPoseApplied;
     public bool IsFlankingExperiment => flankingExperiment;
-    internal enum RamPhase { Chasing, Preparing, Charging, Recovering }
+    private enum RamPhase { Chasing, Preparing, Charging, Recovering }
     private bool committedRamExperiment;
     private RamPhase ramPhase;
     private float ramRemaining;
@@ -113,12 +113,6 @@ public class EnemyChaseMovement : EnemyMovement
     }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-    internal RamPhase CurrentRamPhase => committedRamExperiment && !HasAssaultDestination
-        ? ramPhase : RamPhase.Chasing;
-    internal float RamPreparation => Mathf.Clamp01(1f - ramRemaining / ramPrepareSeconds);
-    internal bool RestingAfterContact => stopTimer > 0f;
-    internal float LocomotionSpeed { get; private set; }
-
     private bool woundedRetreatExperiment;
     private bool woundedRetreatUsed;
     private float woundedRetreatRemaining;
@@ -647,9 +641,6 @@ public class EnemyChaseMovement : EnemyMovement
     }
     private void SetMovementSpeed(float speed)
     {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-        LocomotionSpeed = speed;
-#endif
         if (animator != null && hasMovementSpeed) animator.SetFloat(movementSpeedHash, speed);
     }
     private static bool HasBoolParameter(

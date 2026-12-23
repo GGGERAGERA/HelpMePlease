@@ -42,7 +42,6 @@ public class EnemyBomberMovement : EnemyMovement
     private BomberExplosionSequence activeExplosionSequence;
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-    internal bool PreparingExplosion => isExploding;
     private bool interceptingExperiment;
     private Quaternion interceptingAuthoredRotation;
     private bool interceptingPoseCaptured;

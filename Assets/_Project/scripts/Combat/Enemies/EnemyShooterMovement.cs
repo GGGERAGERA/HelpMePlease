@@ -216,12 +216,6 @@ public class EnemyShooterMovement : EnemyMovement
 
     public GameObject ProjectilePrefab => projectilePrefab;
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-    internal event System.Action<Vector2> ShotFired;
-    internal Vector2 AimDirection => player != null && firePoint != null
-        ? (Vector2)(player.position - firePoint.position) : Vector2.zero;
-#endif
-
     public void SetProjectilePool(SimplePrefabPool pool)
     {
         projectilePool = pool;
@@ -378,9 +372,6 @@ public class EnemyShooterMovement : EnemyMovement
         if (enemyProjectile != null)
         {
             enemyProjectile.Initialize(direction);
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            ShotFired?.Invoke(direction);
-#endif
             return true;
         }
         else if (pooled == null || !pooled.Release())

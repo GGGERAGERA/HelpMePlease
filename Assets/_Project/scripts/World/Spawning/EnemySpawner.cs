@@ -629,16 +629,6 @@ public partial class EnemySpawner : MonoBehaviour
     [SerializeField] private GameObject debugBasicPrefab;
     [SerializeField] private GameObject debugElitePrefab;
     [SerializeField] private GameObject debugShooterPrefab;
-
-    [System.Serializable]
-    private struct VisualVariant
-    {
-        public GameObject source;
-        public GameObject variant;
-    }
-
-    [Header("Scene visual variants")]
-    [SerializeField] private VisualVariant[] visualVariants = System.Array.Empty<VisualVariant>();
 #endif
     [Header("Legacy Spawn Settings")]
     [Tooltip("Used when the selected level has no EnemySpawnProfile.")]
@@ -1688,19 +1678,8 @@ public partial class EnemySpawner : MonoBehaviour
         bool ordinaryShieldSpawn,
         bool allowOrdinaryExperiments = true)
     {
-        // Only the instantiated art changes. Spawn limits, weights and visual tuning
-        // still refer to the profile's original prefab.
-        var instancePrefab = selectedPrefab;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-        foreach (var visual in visualVariants)
-        {
-            if (visual.source != selectedPrefab) continue;
-            instancePrefab = visual.variant;
-            break;
-        }
-#endif
         GameObject enemy = Instantiate(
-            instancePrefab,
+            selectedPrefab,
             spawnPosition,
             Quaternion.identity
         );

@@ -4,7 +4,7 @@ using UnityEngine.SceneManagement;
 
 namespace Subject42.DebugLabs
 {
-    // Both lab entry points start the same sandbox before ProductionSceneComposition
+    // All lab entry points start the same sandbox before ProductionSceneComposition
     // reads the profile. BunkerDebugLifecycle discards it only after Play Mode ends.
     [DefaultExecutionOrder(-32750)]
     public sealed class Workshop42Bunker : MonoBehaviour
@@ -27,18 +27,20 @@ namespace Subject42.DebugLabs
 public sealed partial class SceneTransitionOverlay
 {
     private const string WorkshopFolder = "Assets/_Project/Dev/Labs/Workshop42Full/";
+    private const string WorkshopStart = WorkshopFolder + "Workshop42Start.unity";
     private const string WorkshopBunker = WorkshopFolder + "Workshop42Bunker.unity";
     private const string WorkshopSurface = WorkshopFolder + "Workshop42Surface.unity";
 
     static partial void ResolvePlayModeName(Scene scene, ref string name)
     {
-        if (scene.path == WorkshopBunker) name = RunEndService.BunkerSceneName;
+        if (scene.path == WorkshopStart) name = "StartScreen";
+        else if (scene.path == WorkshopBunker) name = RunEndService.BunkerSceneName;
         else if (scene.path == WorkshopSurface) name = "MVP";
     }
 
     static partial void ResolvePlayModePath(Scene source, string scene, ref string path)
     {
-        if (source.path != WorkshopBunker && source.path != WorkshopSurface) return;
+        if (source.path != WorkshopStart && source.path != WorkshopBunker && source.path != WorkshopSurface) return;
         if (scene == RunEndService.BunkerSceneName) path = WorkshopBunker;
         else if (scene == "MVP") path = WorkshopSurface;
     }

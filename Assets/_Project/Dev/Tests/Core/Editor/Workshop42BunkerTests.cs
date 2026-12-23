@@ -6,14 +6,12 @@ using System.Linq;
 using NUnit.Framework;
 using Subject42.Combat.OrbitalStation;
 using Subject42.Combat.Telekinetic;
-using Subject42.DebugLabs;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
-using UnityEngine.Tilemaps;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
@@ -27,7 +25,6 @@ public sealed class Workshop42BunkerTests
     private CharacterMovement2D player;
     private BunkerCursorInteractor cursor;
     private BunkerPanelManager panels;
-    private BunkerInteractionArrow[] stations;
     private Vector2 direction;
 
     [UnityTearDown]
@@ -44,9 +41,6 @@ public sealed class Workshop42BunkerTests
     [UnityTest, Timeout(150000)]
     public IEnumerator WalkAndUseStations()
     {
-        var palette = AssetDatabase.LoadAssetAtPath<GameObject>(Lab + "Palette/Workshop42.prefab");
-        var tiles = palette.GetComponentInChildren<Tilemap>();
-        Assert.That(tiles.GetUsedTilesCount(), Is.EqualTo(96));
         StartIn(ScenePath);
         yield return new EnterPlayMode();
         yield return Tour();
@@ -56,14 +50,24 @@ public sealed class Workshop42BunkerTests
     {
         SessionState.SetString(Previous, AssetDatabase.GetAssetPath(EditorSceneManager.playModeStartScene));
         EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(path);
+        Directory.CreateDirectory(Output);
         BunkerDebugTools.SetGameView1600();
     }
 
     [UnityTest, Timeout(150000)]
     public IEnumerator LaunchAndReturn()
     {
-        StartIn(ScenePath);
+        const string title = Lab + "Workshop42Start.unity";
+        StartIn(title);
         yield return new EnterPlayMode();
+        yield return CoreTestSupport.Await(() => Ready(title));
+        Assert.That(PlayerPrefs.IsSandboxActive, Is.True);
+        var menu = Object.FindFirstObjectByType<StartScreenController>();
+        yield return Capture("Title");
+        Click(Reference<Button>(menu, "settingsButton"));
+        yield return CheckSettings(Reference<AudioSettingsPanel>(menu, "settings"), "TitleSettings");
+        Assert.That(EventSystem.current.currentSelectedGameObject, Is.SameAs(Reference<Button>(menu, "settingsButton").gameObject));
+        Click(Reference<Button>(menu, "beginButton"));
         yield return Depart();
         yield return ReturnThroughPause();
         yield return UnloadHoveredStation();
@@ -73,8 +77,7 @@ public sealed class Workshop42BunkerTests
     {
         // Force the teardown order where the lift disappears before the cursor.
         var pointer = Object.FindFirstObjectByType<BunkerCursorInteractor>();
-        var arrow = Object.FindObjectsByType<BunkerInteractionArrow>(FindObjectsSortMode.None)
-            .Single(a => a.Source.name == "Launch");
+        var arrow = LaunchStation();
         pointer.UpdateHoverAt(arrow.ClickPosition);
         Assert.That(arrow.IsHovered, Is.True);
         Object.Destroy(arrow.gameObject);
@@ -190,6 +193,20 @@ public sealed class Workshop42BunkerTests
         Assert.That(marker.Rect.gameObject.activeInHierarchy, Is.True);
         Assert.That(flow.IsLevelCompleted, Is.False);
         Assert.That(ProductionSectorExit.ActiveExits.Single().IsAvailable, Is.True);
+        health.DebugInvulnerable = false;
+        Assert.That(health.TakeDamage(health.MaxHealth * 10, Vector2.zero), Is.True);
+        yield return CoreTestSupport.Await(() => health.IsDead && Time.timeScale == 0f);
+        var death = Object.FindFirstObjectByType<DeathResultPresentation>();
+        Assert.That(death, Is.Not.Null);
+        var resultGroup = death.GetComponent<CanvasGroup>();
+        yield return CoreTestSupport.Await(() => resultGroup.alpha >= 1f);
+        yield return Capture("Defeat");
+        PointAt(Reference<Button>(death, "restartButton"));
+        Click(Reference<Button>(death, "bunkerButton"));
+        yield return CoreTestSupport.Await(() => Ready(ScenePath));
+        Assert.That(PlayerPrefs.IsSandboxActive && RunStateManager.Instance.IsRunEnded, Is.True);
+        yield return new WaitForSecondsRealtime(.65f);
+        yield return Capture("DefeatReturn");
     }
 
     private static IEnumerator CheckMarkerClearance(HUDManager hud, Vector3 origin,
@@ -569,27 +586,37 @@ public sealed class Workshop42BunkerTests
         yield return Capture("VictoryReturn");
     }
 
-    private IEnumerator Depart()
+    private static BunkerStationType StationKind(BunkerStation station)
     {
-        Directory.CreateDirectory(Output);
-        yield return CoreTestSupport.Await(() => Ready(ScenePath));
+        using var data = new SerializedObject(station);
+        return (BunkerStationType)data.FindProperty("stationType").intValue;
+    }
+
+    private static BunkerInteractionArrow LaunchStation() =>
+        Object.FindObjectsByType<BunkerInteractionArrow>(FindObjectsSortMode.None)
+            .Single(a => a.Source is BunkerStation station && StationKind(station) == BunkerStationType.StartRun);
+
+    private static IEnumerator CheckSettings(AudioSettingsPanel settings, string capture)
+    {
+        Assert.That(settings.IsOpen, Is.True);
+        yield return Capture(capture);
+        Click(Reference<Button>(settings, "backButton"));
+        Assert.That(settings.IsOpen, Is.False);
+        yield return Frames(2);
+    }
+
+    private static IEnumerator Depart()
+    {
+        yield return CoreTestSupport.Await(() => Ready(ScenePath) &&
+            Object.FindFirstObjectByType<BunkerPlayerLoadoutController>().IsReady);
         Assert.That(PlayerPrefs.IsSandboxActive, Is.True);
-        player = PlayerRuntimeReference.CachedPlayer.GetComponent<CharacterMovement2D>();
-        player.MovementIntent = () => direction;
-        cursor = Object.FindFirstObjectByType<BunkerCursorInteractor>();
-        cursor.enabled = false;
-        var lift = Object.FindObjectsByType<BunkerInteractionArrow>(FindObjectsInactive.Include, FindObjectsSortMode.None)
-            .Single(a => a.Source.name == "Launch");
-        var pos = lift.Source.transform.position;
-        var dt = Time.captureDeltaTime;
-        try
-        {
-            Time.captureFramerate = 30;
-            yield return Walk(pos.x, -1.5f);
-            yield return Walk(pos.x, pos.y - 1.8f);
-        }
-        finally { Time.captureDeltaTime = dt; }
-        Assert.That(cursor.TryInteractAt(lift.ClickPosition), Is.True);
+        var pointer = Object.FindFirstObjectByType<BunkerCursorInteractor>();
+        pointer.enabled = false;
+        var lift = LaunchStation();
+        yield return Approach(lift.Source.transform.position);
+        yield return Capture("Lift");
+        Assert.That(lift.IsVisible && lift.Visual.isVisible, Is.True);
+        Assert.That(pointer.TryInteractAt(lift.ClickPosition), Is.True);
         var map = Object.FindFirstObjectByType<SurfaceMapView>();
         yield return SelectFirstLocation(map);
         yield return Capture("Departure");
@@ -613,7 +640,10 @@ public sealed class Workshop42BunkerTests
         var pause = Object.FindFirstObjectByType<PauseMenuUI>();
         pause.Pause();
         Assert.That(pause.IsPaused, Is.True);
-        yield return Frames(3);
+        yield return Capture("CombatPause");
+        pause.OpenSettings();
+        yield return CheckSettings(pause.GetComponentInChildren<AudioSettingsPanel>(), "CombatSettings");
+        Assert.That(pause.IsPaused && Time.timeScale == 0f, Is.True);
         var overview = Object.FindFirstObjectByType<PauseBuildOverview>();
         var home = Object.FindObjectsByType<Button>(FindObjectsSortMode.None).Single(b =>
             Enumerable.Range(0, b.onClick.GetPersistentEventCount()).Any(i =>
@@ -672,15 +702,13 @@ public sealed class Workshop42BunkerTests
 
         yield return Depart();
         var spawn = Object.FindFirstObjectByType<EnemySpawner>();
-        AssertVisualVariants(spawn);
         var hero = Object.FindFirstObjectByType<CharacterSpawner>();
         Assert.That(hero.SpawnedCharacterData.Id, Is.EqualTo(CharacterId.Vika));
+        AssertOriginalRig(hero.SpawnedPlayer, hero.SpawnedCharacterData.ProductionPrefab);
         hero.SpawnedPlayer.GetComponent<PlayerHealth>().DebugInvulnerable = true;
         var types = new[] { "classic", "Flanker", "Breacher", "Shooter", "Bomber",
             "SpiderBlue", "SpiderBigGait", "SpiderDark", "default", "Tank" };
-        var enemies = new List<GameObject>();
-        var silhouettes = new[] { "Walker", "Flank", "Breach", "Barrel", "Charge",
-            null, null, null, "Elite", "Heavy" };
+        var enemies = new List<(GameObject Actor, GameObject Source)>();
         for (int i = 0; i < types.Length; i++)
         {
             float angle = 2f * Mathf.PI * i / types.Length;
@@ -688,27 +716,21 @@ public sealed class Workshop42BunkerTests
             var source = AssetDatabase.LoadAssetAtPath<GameObject>(
                 "Assets/_Project/prefabs/Enemies/p_Enemy_" + types[i] + ".prefab");
             var enemy = spawn.SpawnDebugEnemyAt(source, hero.SpawnedPlayer.transform.position + offset);
-            if (silhouettes[i] == null) AssertOriginalRig(enemy, source);
-            enemies.Add(enemy);
+            enemies.Add((enemy, source));
         }
         yield return Frames(3);
-        for (int i = 0; i < enemies.Count; i++)
-        {
-            if (silhouettes[i] == null) AssertSpiderShell(enemies[i], types[i] == "SpiderBlue");
-            else AssertSilhouette(enemies[i], silhouettes[i]);
-        }
+        foreach (var (actorObject, source) in enemies) AssertOriginalEnemy(actorObject, source);
         yield return Capture("Crowd");
         yield return new WaitForSeconds(.26f);
         yield return Capture("CrowdLater");
 
-        foreach (var (prefab, visual, x) in new[] {
-            ("p_Enemy_classic_start", "Walker", -4f), ("BreakableShieldBearer", "Walker", 0f),
-            ("BreakableShieldShooter", "Barrel", 4f) })
+        foreach (var (prefab, x) in new[] {
+            ("p_Enemy_classic_start", -4f), ("BreakableShieldBearer", 0f), ("BreakableShieldShooter", 4f) })
         {
             var source = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/prefabs/Enemies/" + prefab + ".prefab");
             var enemy = spawn.SpawnDebugEnemyAt(source, hero.SpawnedPlayer.transform.position + new Vector3(x, -2f));
             yield return Frames(2);
-            AssertSilhouette(enemy, visual);
+            AssertOriginalEnemy(enemy, source);
         }
         yield return Capture("Reinforcements");
 
@@ -755,128 +777,85 @@ public sealed class Workshop42BunkerTests
             Time.captureFramerate = 30;
             var initial = hero.CurrentHealth;
             var walker = Spawn("classic", -1.65f, 0);
-            var hand = walker.GetComponent<EnemyWhiteFlash>().TargetRenderer;
             yield return Capture("Approach");
-            yield return CoreTestSupport.Await(() => hand.sprite.name == "WalkerStrike");
-            Assert.That(hero.CurrentHealth, Is.LessThan(initial));
+            yield return CoreTestSupport.Await(() => hero.CurrentHealth < initial);
             hero.DebugInvulnerable = true;
             yield return Capture("Contact");
-            yield return Frames(6);
-            Assert.That(hand.sprite.name, Does.StartWith("Walker_"));
             Object.Destroy(walker);
 
             var gunner = Spawn("Shooter", -5f, 1.8f);
-            var barrel = Reference<Transform>(gunner.GetComponent<Workshop42EnemyMotion>(), "prop");
             var ram = Spawn("Breacher", 8f, 2f);
+            var chase = ram.GetComponent<EnemyChaseMovement>();
+            var warning = Reference<LineRenderer>(chase, "ramTelegraph");
             var bomber = Spawn("Bomber", 1f, 0f);
-            var bomb = Reference<Transform>(bomber.GetComponent<Workshop42EnemyMotion>(), "prop");
             yield return Frames(2);
-            var shot = barrel.localPosition;
+            Assert.That(Object.FindObjectsByType<EnemyProjectile>(FindObjectsSortMode.None)
+                .Any(p => p.DebugTravelVelocity.sqrMagnitude > 0f &&
+                    Vector2.Distance(p.transform.position, gunner.transform.position) < 3f), Is.True);
             yield return Capture("Fire");
-            yield return Frames(7);
-            Assert.That(Vector3.Distance(shot, barrel.localPosition), Is.GreaterThan(.04f));
-            Assert.That(bomb.localPosition.y, Is.GreaterThan(.08f));
+            yield return CoreTestSupport.Await(() => warning.enabled);
+            Assert.That(chase.CanDealContactDamage, Is.False);
             yield return Capture("Armed");
-            yield return CoreTestSupport.Await(() => ram.GetComponent<EnemyWhiteFlash>().TargetRenderer.sprite.name == "BreachStrike");
+            yield return CoreTestSupport.Await(() => !warning.enabled && chase.CanDealContactDamage);
             yield return Capture("Ram");
             yield return CoreTestSupport.Await(() => bomber == null);
             Object.Destroy(ram);
             Object.Destroy(gunner);
             yield return Frames(12);
 
-            var group = new[] { Spawn("classic", -5, 2), Spawn("SpiderDark", -2, 2),
-                Spawn("Flanker", 2, 2), Spawn("Tank", 5, 2) };
+            var group = new[] { Spawn("classic", -6, 2), Spawn("SpiderDark", -3, 2),
+                Spawn("Flanker", 0, 3), Spawn("default", 3, 2), Spawn("Tank", 6, 2) };
             yield return Frames(3);
-            var spider = group[1].GetComponentInChildren<Animator>();
-            Assert.That(spider.speed, Is.Positive);
-            var tank = group[3].GetComponent<EnemyWhiteFlash>().TargetRenderer;
-            Assert.That(tank.isVisible && tank.sprite.name.StartsWith("Heavy_"), Is.True);
-            var torso = group[0].GetComponent<EnemyWhiteFlash>().TargetRenderer.transform;
-            var anchor = torso.localPosition;
             yield return Capture("BeforeHit");
             foreach (var unit in group)
-                unit.GetComponent<EnemyHealth>().TakeDamage(1, unit.transform.position + Vector3.left * .3f);
-            yield return Frames(1);
+            {
+                var flash = unit.GetComponent<EnemyWhiteFlash>();
+                var body = flash.TargetRenderer;
+                Assert.That(body.enabled && body.gameObject.activeInHierarchy && body.isVisible, Is.True, unit.name);
+                var hp = unit.GetComponent<EnemyHealth>();
+                float before = hp.CurrentHealth;
+                hp.TakeDamage(1, unit.transform.position + Vector3.left * .3f);
+                Assert.That(hp.CurrentHealth, Is.LessThan(before), unit.name);
+                Assert.That(body.sharedMaterial, Is.SameAs(Reference<Material>(flash, "flashMaterial")), unit.name);
+            }
+            yield return Frames(2);
+            AssertVisibleBurst("BloodDrop");
             yield return Capture("Impact");
-            Assert.That(torso.localPosition.x, Is.GreaterThan(anchor.x));
             yield return Frames(4);
-            Assert.That(torso.localPosition, Is.EqualTo(anchor));
             yield return Capture("Recovered");
             foreach (var unit in group)
                 unit.GetComponent<EnemyHealth>().TakeDamage(500, unit.transform.position);
-            yield return Frames(1);
-            yield return Capture("Fall");
+            yield return Frames(2);
             Assert.That(group.All(unit => unit == null), Is.True);
-            var falls = Object.FindObjectsByType<SpriteRenderer>(FindObjectsSortMode.None)
-                .Where(r => r.name == "Collapse" && r.isVisible && r.sprite != null).ToArray();
-            var frames = falls.Select(r => r.sprite.name).ToArray();
-            foreach (var role in new[] { "Walker", "Spider", "Flank", "Heavy" })
-                Assert.That(frames.Any(n => n.StartsWith(role + "Fall_")), Is.True, role);
-            yield return Capture("Folded");
-            yield return Frames(6);
-            Assert.That(falls.All(r => !r.gameObject.activeInHierarchy || r.sprite == null), Is.True);
+            AssertVisibleBurst("BloodBurst");
+            yield return Capture("Fall");
+            yield return Frames(8);
             yield return Capture("AfterFall");
 
             var biter = Spawn("SpiderBlue", -1.6f, 0);
-            var legs = biter.GetComponentInChildren<Animator>();
-            var chase = biter.GetComponent<EnemyChaseMovement>();
-            // Carriers temporarily hand movement off to CarrierEscapeBehaviour.
-            chase.enabled = false;
-            yield return Frames(2);
-            Assert.That(legs.speed, Is.Positive);
-            chase.enabled = true;
+            var spider = biter.GetComponent<EnemyWhiteFlash>().TargetRenderer;
             initial = hero.CurrentHealth;
             hero.DebugInvulnerable = false;
             yield return Capture("SpiderApproach");
-            yield return CoreTestSupport.Await(() => hero.CurrentHealth < initial && legs.speed == 0f);
+            yield return CoreTestSupport.Await(() => hero.CurrentHealth < initial);
             hero.DebugInvulnerable = true;
+            var frame = spider.sprite;
             yield return Capture("Bite");
-            yield return CoreTestSupport.Await(() => legs.speed > 0f);
+            yield return CoreTestSupport.Await(() => spider.sprite != null && spider.sprite != frame);
             yield return Capture("SpiderResume");
         }
         finally { Time.captureDeltaTime = dt; }
     }
 
-    private static void AssertVisualVariants(EnemySpawner spawn)
+    private static void AssertOriginalEnemy(GameObject actor, GameObject prefab)
     {
-        using var config = new SerializedObject(spawn);
-        var variants = config.FindProperty("visualVariants");
-        var sources = new HashSet<GameObject>();
-        for (int i = 0; i < variants.arraySize; i++)
-        {
-            var pair = variants.GetArrayElementAtIndex(i);
-            var source = (GameObject)pair.FindPropertyRelative("source").objectReferenceValue;
-            var variant = (GameObject)pair.FindPropertyRelative("variant").objectReferenceValue;
-            Assert.That(source && variant, Is.True, $"Missing visual variant or source at {i}");
-            Assert.That(sources.Add(source), Is.True, source.name);
-            Assert.That(PrefabUtility.GetCorrespondingObjectFromSource(variant), Is.EqualTo(source), variant.name);
-            Assert.That(source.GetComponent<Workshop42EnemyMotion>(), Is.Null, source.name);
-            var motion = variant.GetComponent<Workshop42EnemyMotion>();
-            Assert.That(motion, Is.Not.Null, variant.name);
-            Assert.That(Reference<AnimationClip>(motion, "fall"), Is.Not.Null, variant.name);
-            var target = variant.GetComponent<EnemyWhiteFlash>().TargetRenderer;
-            Assert.That(target && target.gameObject.activeSelf, Is.True, variant.name);
-        }
-    }
-
-    private static void AssertSilhouette(GameObject enemy, string role)
-    {
-        Assert.That(enemy.GetComponent<Workshop42EnemyMotion>().isActiveAndEnabled, Is.True, enemy.name);
-        Assert.That(enemy.GetComponentsInChildren<SpriteRenderer>().Any(r => r.isVisible && r.sprite != null &&
-            r.sprite.name.StartsWith(role + "_") && AssetDatabase.GetAssetPath(r.sprite) == Lab + "Mobs/Silhouettes.png"),
-            Is.True, enemy.name + " missing visible " + role);
-    }
-
-    private static void AssertSpiderShell(GameObject enemy, bool blue = false)
-    {
-        Assert.That(enemy.GetComponent<Workshop42EnemyMotion>().isActiveAndEnabled, Is.True, enemy.name);
-        var body = enemy.GetComponent<EnemyWhiteFlash>().TargetRenderer;
-        Assert.That(body.isVisible, Is.True, enemy.name);
-        var shell = blue ? "BlueSpiderCarapace" : "SpiderCarapace";
-        Assert.That(AssetDatabase.GetAssetPath(body.sharedMaterial), Is.EqualTo(Lab + "Mobs/" + shell + ".mat"));
-        Assert.That(body.sharedMaterial.shader.name, Is.EqualTo("Universal Render Pipeline/2D/Sprite-Lit-Default"));
-        Assert.That(body.sprite, Is.Not.Null, enemy.name);
-        Assert.That(body.color.a, Is.EqualTo(1f), enemy.name);
+        AssertOriginalRig(actor, prefab);
+        var body = actor.GetComponent<EnemyWhiteFlash>().TargetRenderer;
+        var source = prefab.GetComponent<EnemyWhiteFlash>().TargetRenderer;
+        Assert.That(body.enabled && body.gameObject.activeInHierarchy && body.isVisible, Is.True, prefab.name);
+        Assert.That(body.sprite, Is.Not.Null, prefab.name);
+        // Animation advances the sprite frame but should retain the production atlas.
+        Assert.That(AssetDatabase.GetAssetPath(body.sprite), Is.EqualTo(AssetDatabase.GetAssetPath(source.sprite)), prefab.name);
     }
 
     private static void AssertOriginalRig(GameObject actor, GameObject prefab)
@@ -944,7 +923,7 @@ public sealed class Workshop42BunkerTests
             var bot = spawner.SpawnDebugEnemyAt(prefab, player.transform.position + new Vector3(3, 2));
             var health = bot.GetComponent<EnemyHealth>();
             yield return Frames(2);
-            AssertSilhouette(bot, "Walker");
+            AssertOriginalEnemy(bot, prefab);
             health.TakeDamage(1, bot.transform.position);
             yield return Frames(2);
             AssertVisibleBurst("BloodDrop");
@@ -970,7 +949,9 @@ public sealed class Workshop42BunkerTests
                     var flash = spider.GetComponent<EnemyWhiteFlash>();
                     spider.GetComponent<EnemyHealth>().TakeDamage(1, spider.transform.position);
                     yield return new WaitForSecondsRealtime(flash.FlashDuration + .05f);
-                    AssertSpiderShell(spider);
+                    AssertOriginalEnemy(spider, source);
+                    Assert.That(flash.TargetRenderer.sharedMaterial,
+                        Is.SameAs(source.GetComponent<EnemyWhiteFlash>().TargetRenderer.sharedMaterial));
                 }
                 if (id == WorldRuleType.Darkness)
                 {
@@ -985,7 +966,7 @@ public sealed class Workshop42BunkerTests
                         Assert.That(eyes.activeInHierarchy, Is.True, kind);
                         var original = Reference<GameObject>(spider.GetComponent<DarknessEnemyMarker>(), "fallbackEyes");
                         Assert.That(eyes.transform.localPosition, Is.EqualTo(original.transform.localPosition), kind);
-                        AssertSpiderShell(actor, kind == "Blue");
+                        AssertOriginalEnemy(actor, spider);
                     }
                 }
                 yield return Capture("Weather" + id);
@@ -1013,84 +994,80 @@ public sealed class Workshop42BunkerTests
         ProductionSceneComposition.Active != null && ProductionSceneComposition.Active.IsReady &&
         !SceneTransitionOverlay.IsTransitioning;
 
+    // Keep the production camera and station input. Skip traversal between unrelated rooms.
+    private static IEnumerator Approach(Vector2 station)
+    {
+        var body = PlayerRuntimeReference.CachedPlayer.GetComponent<Rigidbody2D>();
+        body.linearVelocity = Vector2.zero;
+        body.position = station + Vector2.down * 1.5f;
+        body.transform.position = new Vector3(body.position.x, body.position.y, body.transform.position.z);
+        Physics2D.SyncTransforms();
+        yield return Frames(26);
+    }
+
     private IEnumerator Tour()
     {
-        Assert.That(ProductionSceneComposition.Active.gameObject.scene.path, Is.EqualTo(ScenePath));
+        yield return CoreTestSupport.Await(() => Ready(ScenePath) &&
+            Object.FindFirstObjectByType<BunkerPlayerLoadoutController>().IsReady);
         Assert.That(PlayerPrefs.IsSandboxActive, Is.True);
-        yield return CoreTestSupport.Await(() => ProductionSceneComposition.Active.IsReady &&
-            Object.FindFirstObjectByType<BunkerPlayerLoadoutController>().IsReady && !SceneTransitionOverlay.IsTransitioning);
-        Directory.CreateDirectory(Output);
         player = PlayerRuntimeReference.CachedPlayer.GetComponent<CharacterMovement2D>();
         panels = BunkerContext.Instance.Panels;
         cursor = Object.FindFirstObjectByType<BunkerCursorInteractor>();
-        stations = Object.FindObjectsByType<BunkerInteractionArrow>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-        Assert.That(stations.Select(a => a.Source).Distinct().Count(), Is.EqualTo(10));
-        Assert.That(stations.Length, Is.EqualTo(10));
         var dt = Time.captureDeltaTime;
         try
         {
             Time.captureFramerate = 30;
-            player.MovementIntent = () => direction;
-            cursor.enabled = false; // Drive the normal cursor router without the desktop mouse competing.
+            cursor.enabled = false;
             yield return Frames(32);
             yield return Capture("Hub");
+            var origin = player.transform.position;
+            player.MovementIntent = () => Vector2.up;
+            yield return Frames(9);
+            yield return Capture("HubWalk");
+            player.MovementIntent = null;
+            Assert.That(Vector2.Distance(origin, player.transform.position), Is.GreaterThan(.1f));
+
             var cat = Object.FindFirstObjectByType<CatPetInteractable>();
-            yield return Walk(cat.transform.position.x + 1, cat.transform.position.y);
-            Assert.That(player.GetComponent<PlayerInteractor>().GetCurrentInteractable(), Is.SameAs(cat));
+            yield return Approach(cat.transform.position);
             cat.Interact();
             yield return Frames(12);
             Assert.That(cat.GetComponent<CatWanderController>().State, Is.EqualTo(CatWanderController.CatState.Interacting));
             yield return Capture("Pet");
-            yield return Visit("Launch");
-            yield return Visit("Escape");
-            yield return Visit("Operator");
-            yield return Walk(26, -1.5f);
-            yield return Capture("Cryo");
-            yield return Frames(23);
-            yield return Capture("CryoLater");
-            yield return Visit("Anomalies");
-            yield return Visit("Subjects");
-            yield return Walk(-27, -1.5f);
-            yield return Capture("Workshop");
-            yield return Visit("Armory");
-            yield return Visit("Improvements");
-            yield return Walk(-23, -1.5f);
-            yield return Walk(-23, -18);
-            yield return Walk(-27, -18);
-            yield return Capture("Arcade");
-            yield return Visit("Pinball", -18);
-            yield return Visit("Orbital Slot", -18);
-            yield return Visit("Roulette", -18);
-            yield return Walk(0, -18);
-            yield return Capture("Lounge");
-            yield return Walk(0, -1.5f);
-            yield return Capture("Return");
-            BunkerNotificationManager.Instance.ShowInfo("interaction.escape");
-            yield return Frames(12);
-            yield return Capture("Notification");
-            yield return Walk(0, -19);
-            yield return Walk(25, -19);
-            yield return Frames(180);
-            yield return Capture("Gallery");
-            var target = Object.FindFirstObjectByType<Subject42.Bunker.Gallery.EnemyGalleryController>();
+
+            var available = Object.FindObjectsByType<BunkerInteractionArrow>(FindObjectsSortMode.None)
+                .Where(a => a.CanInteractNow).ToArray();
+            Assert.That(available.Select(a => a.Source).Distinct().Count(), Is.EqualTo(available.Length));
+            var windows = new HashSet<string>();
+            foreach (var arrow in available)
+            {
+                string name = StationWindow(arrow.Source);
+                if (name == null) continue;
+                Assert.That(windows.Add(name), Is.True, name);
+                yield return Visit(arrow, name);
+            }
+            Assert.That(windows, Is.EquivalentTo(new[] { "Launch", "Escape", "Operator", "Anomalies",
+                "Subjects", "Armory", "Improvements", "Pinball", "Orbital Slot", "Roulette" }));
+
+            var gallery = Object.FindFirstObjectByType<Subject42.Bunker.Gallery.EnemyGalleryController>();
             var ball = Object.FindObjectsByType<BallRollVisual>(FindObjectsSortMode.None)
-                .OrderBy(b => Mathf.Abs(b.transform.position.x - target.transform.position.x)).First();
-            int page = target.CurrentIndex;
-            ball.Kick(target.transform.position - ball.transform.position, ball.maxPower);
-            yield return Frames(35);
-            Assert.That(target.CurrentIndex, Is.Not.EqualTo(page));
+                .Where(b => b.name == "EnemyGalleryBall")
+                .OrderBy(b => Mathf.Abs(b.transform.position.x - gallery.transform.position.x)).First();
+            // Stand beside the lane. Standing at the target blocks the shot in the original room.
+            Vector2 lane = Vector2.Lerp(ball.transform.position, gallery.transform.position, .65f);
+            yield return Approach(lane + Vector2.left * 3f);
+            yield return Capture("Gallery");
+            int page = gallery.CurrentIndex;
+            ball.Kick(gallery.transform.position - ball.transform.position, ball.maxPower);
+            yield return CoreTestSupport.Await(() => gallery.CurrentIndex != page);
             yield return Capture("GalleryNext");
             var pause = Object.FindFirstObjectByType<PauseMenuUI>();
             pause.Pause();
             Assert.That(pause.IsPaused, Is.True);
             yield return Capture("Pause");
             pause.OpenSettings();
-            var settings = pause.GetComponentInChildren<AudioSettingsPanel>();
-            Assert.That(settings.IsOpen, Is.True);
-            yield return Capture("Settings");
-            settings.Close();
+            yield return CheckSettings(pause.GetComponentInChildren<AudioSettingsPanel>(), "Settings");
             pause.Resume();
-            Assert.That(pause.IsPaused || settings.IsOpen, Is.False);
+            Assert.That(pause.IsPaused, Is.False);
         }
         finally
         {
@@ -1100,21 +1077,47 @@ public sealed class Workshop42BunkerTests
         }
     }
 
-    private IEnumerator Visit(string name, float aisle = -1.5f)
+    private static string StationWindow(MonoBehaviour source) => source switch
     {
-        var arrow = stations.Single(a => a.Source.name == name);
-        var source = (IBunkerInteractable)arrow.Source;
-        Vector2 pos = arrow.Source.transform.position;
-        yield return Walk(pos.x, aisle);
-        yield return Walk(pos.x, pos.y - 1.8f);
+        MissionProvider => "Operator",
+        ArcadeGameStation cabinet => Reference<ArcadeMinigame>(cabinet, "game") switch
+        {
+            AnomalyPinball => "Pinball",
+            EuropeanRoulette => "Roulette",
+            _ => null
+        },
+        BunkerStation station => StationKind(station) switch
+        {
+            BunkerStationType.StartRun => "Launch",
+            BunkerStationType.EscapeProtocol => "Escape",
+            BunkerStationType.AnomalyStabilizer => "Anomalies",
+            BunkerStationType.CharacterSelection => "Subjects",
+            BunkerStationType.WeaponSelection => "Armory",
+            BunkerStationType.Upgrade => "Improvements",
+            BunkerStationType.OrbitalSlot => "Orbital Slot",
+            _ => null
+        },
+        _ => null
+    };
+
+    private IEnumerator Visit(BunkerInteractionArrow arrow, string name)
+    {
+        yield return Approach(arrow.Source.transform.position);
+        if (name == "Improvements" || name == "Anomalies")
+        {
+            Assert.That(player.GetComponent<PlayerInteractor>().GetCurrentInteractable(), Is.SameAs(arrow.Source), name);
+            yield return Capture(name + "Approach");
+        }
         Assert.That(arrow.IsVisible && arrow.Visual.isVisible, Is.True, name);
-        Assert.That(player.GetComponent<PlayerInteractor>().GetCurrentInteractable(), Is.SameAs(source), name);
+        var hit = arrow.Source.GetComponentsInChildren<BunkerInteractableCollider>()
+            .First(c => !c.TryGetComponent<BunkerInteractionArrow>(out _) && c.GetComponent<Collider2D>().enabled);
+        Vector2 cabinet = hit.GetComponent<Collider2D>().bounds.center;
         cursor.UpdateHoverAt(arrow.ClickPosition);
         Assert.That(arrow.IsHovered, Is.True, name);
         Assert.That(cursor.TryInteractAt(arrow.ClickPosition), Is.True, name);
         yield return Frames(16);
         Assert.That(panels.IsAnyPanelOpen, Is.True, name);
-        Assert.That(cursor.TryInteractAt(pos + Vector2.up), Is.False, name);
+        Assert.That(cursor.TryInteractAt(cabinet), Is.False, name);
         if (arrow.Source is MissionProvider desk && !desk.GetMission().AvailableInProduction)
         {
             Assert.That(desk.HasActionableMission, Is.False);
@@ -1137,12 +1140,11 @@ public sealed class Workshop42BunkerTests
         panels.CloseAll(false);
         yield return Frames(6);
         Assert.That(arrow.IsVisible, Is.True, name);
-        Assert.That(cursor.TryInteractAt(pos + Vector2.up), Is.True, name + " body");
+        Assert.That(cursor.TryInteractAt(cabinet), Is.True, name + " body");
         yield return Frames(4);
         Assert.That(panels.IsAnyPanelOpen, Is.True, name);
         panels.CloseAll(false);
         yield return Frames(5);
-        yield return Walk(pos.x, aisle);
     }
 
     private static T Reference<T>(Component owner, string field) where T : Object
@@ -1327,23 +1329,6 @@ public sealed class Workshop42BunkerTests
                 yield return Capture("RouletteResult");
                 break;
         }
-    }
-
-    private IEnumerator Walk(float x, float y)
-    {
-        var body = player.GetComponent<Rigidbody2D>();
-        var goal = new Vector2(x, y);
-        for (int step = 0; step < 300; step++)
-        {
-            Vector2 remaining = goal - body.position;
-            if (remaining.magnitude < .18f) break;
-            direction = Vector2.ClampMagnitude(remaining * .58f, 1f);
-            yield return null;
-        }
-        direction = Vector2.zero;
-        yield return Frames(12);
-        if (Vector2.Distance(goal, body.position) > .5f) yield return Capture("Blocked");
-        Assert.That(Vector2.Distance(goal, body.position), Is.LessThan(.5f), $"Stuck at {body.position}, goal {goal}");
     }
 
     private static IEnumerator Frames(int count)

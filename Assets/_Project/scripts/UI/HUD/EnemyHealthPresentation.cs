@@ -11,9 +11,6 @@ public sealed class EnemyHealthPresentation : MonoBehaviour
     [SerializeField] private ParticleSystem deathFXPrefab;
     public Vector3 PopupOffset => popupOffset;
     internal bool IsBoss => health.IsBoss;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-    internal event System.Action<ParticleSystem> DeathEffectStarted;
-#endif
     private SimplePrefabPool damagePopupPool;
     private SimplePrefabPool bloodHitPool;
     private SimplePrefabPool deathFxPool;
@@ -146,9 +143,6 @@ public sealed class EnemyHealthPresentation : MonoBehaviour
             Subject42.Visuals.LiveVisualRuntime.ApplyHierarchy(effect.gameObject);
         }
         float lifetime = effect.main.duration;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-        DeathEffectStarted?.Invoke(effect);
-#endif
         effect.Play();
         if (pooled != null)
             pooled.ReleaseAfter(lifetime);
