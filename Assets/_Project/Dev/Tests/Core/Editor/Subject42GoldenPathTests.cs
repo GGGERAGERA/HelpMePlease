@@ -530,6 +530,10 @@ public sealed class Subject42GoldenPathTests
         var notification = Field<CanvasGroup>(presenter, "notificationGroup");
         Assert.That(notification.alpha, Is.Positive);
         Assert.That(notification.GetComponentsInChildren<TMP_Text>().Select(text => text.text), Does.Contain(displayedGold));
+        if (victory && MetaProgressionManager.Instance.HasEscapeProtocol)
+            Assert.That(Field<TextMeshProUGUI>(presenter, "displayedTitle").text,
+                Is.EqualTo(LocalizationService.Instance.Get("bunker.summary_completed")),
+                "An ordinary Guardian win does not fund the core project; do not announce legacy access as project progress.");
         var discovery = notification.GetComponentsInChildren<TMP_Text>().SingleOrDefault(text => text.name == "RouteDiscovery");
         if (expectedRoutes.Length > 0)
         {

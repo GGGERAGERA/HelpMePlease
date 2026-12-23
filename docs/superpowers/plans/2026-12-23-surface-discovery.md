@@ -38,3 +38,10 @@ Verification: expected missing-line failure at 16:19; 8/8 targeted tests at 16:2
 - [x] Commit scoped presentation change.
 
 Follow-up verified: first red exposed generic sector title; second red exposed a two-line badge. Final 3/3 production transition outcomes, both languages, actual D2 successor selected and launched; summary dismisses on opening route UI.
+
+## Follow-up: narrative prototype at the existing terminal
+- [x] Verify missing story briefing on first and intermediate stages, RU/EN and no overflow; verify ordinary Guardian victory doesn't pretend to fund the protocol.
+- [x] Draft three short localized clues as optional authored briefings on each stage: lost outside connection, signal from sealed F1, signal repeats number 42. This is a working story hook, not final lore. No new gate, award, dialogue system, biome or mission requirement. Preserve funded/completed messages and all core costs.
+- [x] Re-run the actual terminal/Relay/F1 integration and ordinary victory; capture the terminal. Commit.
+
+Verified 16:42: both expected red failures, then 7/7 tests (terminal/F1, ordinary win and five state checks), both languages, actual terminal briefings and clean return receipt.

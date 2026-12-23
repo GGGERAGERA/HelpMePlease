@@ -137,12 +137,14 @@ public sealed class EscapeProtocolFlowTests
         yield return null;
         var view = Object.FindFirstObjectByType<EscapeProtocolView>();
         Assert.That(Read<GameObject>(view, "projectWindow").activeInHierarchy, Is.True);
+        AssertStoryBriefing(view, "restore_access");
         var invest = Read<Button>(view, "investButton");
         Click(invest);
         Assert.That(meta.GetEscapeInvestment(0), Is.EqualTo(3));
         Assert.That(CurrencyManager.Instance.TotalCores, Is.Zero);
         meta.ReloadFromStorage();
         Assert.That(meta.GetEscapeInvestment(0), Is.EqualTo(3));
+        AssertStoryBriefing(view, "restore_access");
         yield return Capture("escape-protocol-terminal");
         foreach (string field in new[] { "projectTitle", "projectStages", "projectProgress", "projectNext", "projectBalance", "investLabel" })
         {
@@ -166,6 +168,11 @@ public sealed class EscapeProtocolFlowTests
             yield return null;
             Assert.That(meta.CurrentEscapeStage, Is.EqualTo(stage + 1));
             Assert.That(meta.GetEscapeInvestment(stage), Is.EqualTo(costs[stage]));
+            if (stage < costs.Length - 1)
+            {
+                AssertStoryBriefing(view, stage == 0 ? "prepare_protocol" : "final_clearance");
+                yield return Capture("escape-briefing-" + (stage + 1));
+            }
         }
         Assert.That(meta.EscapeProtocolFunded, Is.True);
         Assert.That(invest.IsInteractable(), Is.False);
@@ -175,6 +182,25 @@ public sealed class EscapeProtocolFlowTests
         Assert.That(map.GetStatus("A1"), Is.Not.EqualTo(SurfaceSectorStatus.Locked));
         panels.CloseAll(false);
         yield return null;
+    }
+
+    static void AssertStoryBriefing(EscapeProtocolView view, string stage)
+    {
+        var text = Read<TMP_Text>(view, "projectNext");
+        var language = LocalizationService.Instance;
+        var original = language.CurrentLanguage;
+        try
+        {
+            foreach (var locale in new[] { GameLanguage.Russian, GameLanguage.English })
+            {
+                language.SetLanguage(locale);
+                Assert.That(text.isActiveAndEnabled, Is.True, "Intermediate core projects must show a story briefing.");
+                Assert.That(text.text, Is.EqualTo(language.Get("escape.briefing." + stage)));
+                text.ForceMeshUpdate();
+                Assert.That(text.isTextOverflowing, Is.False, locale + " stage " + stage);
+            }
+        }
+        finally { language.SetLanguage(original); }
     }
 
     static IEnumerator LaunchRoute(bool escape)

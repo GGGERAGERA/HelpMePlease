@@ -86,6 +86,9 @@ public sealed class EscapeProtocolView : MonoBehaviour
         else
         {
             var stage = definition.Stages[current];
+            bool hasBriefing = !string.IsNullOrWhiteSpace(stage.briefing);
+            projectNext.gameObject.SetActive(hasBriefing);
+            if (hasBriefing) projectNext.text = SurfaceMapBriefing.Text(stage.briefing);
             int amount = projectCurrency != null ? Mathf.Min(stage.cost - projectOwner.GetEscapeInvestment(current), projectCurrency.TotalCores) : 0;
             investLabel.text = amount > 0 ? SurfaceMapBriefing.Format("escape.invest", amount) : SurfaceMapBriefing.Text("escape.need_cores");
         }

@@ -9,6 +9,8 @@ public sealed class EscapeProtocolDefinition : ScriptableObject
         public string id;
         public string title;
         public string objective;
+        [Tooltip("Optional localized story briefing for this stage; presentation only.")]
+        public string briefing;
         [Min(1)] public int cost = 5;
         [Tooltip("Future real unlock IDs. Empty stages promise no intermediate reward.")]
         public string[] unlockIds = Array.Empty<string>();

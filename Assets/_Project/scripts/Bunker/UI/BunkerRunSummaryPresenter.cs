@@ -44,12 +44,19 @@ public sealed class BunkerRunSummaryPresenter : MonoBehaviour
         yield return new WaitForSecondsRealtime(showDelay);
 
         MetaProgressionManager meta = MetaProgressionManager.EnsureExists();
-        bool escapeUpdated = meta.HasEscapeUpdate;
+        bool legacyAccessUpdated = meta.HasEscapeUpdate;
+        // A defeated ordinary Guardian may update old access keys, but cannot fund
+        // the current core project. Never present that legacy flag as paid progress.
+        bool escapeUpdated = legacyAccessUpdated && !meta.HasEscapeProtocol;
         bool protocolCompleted = meta.HasEscapeProtocolCompletionUpdate;
         RunSummary summary = null;
         if (RunStateManager.Instance != null)
             RunStateManager.Instance.TryConsumeLastRunSummary(out summary);
-        if (summary == null && !escapeUpdated && !protocolCompleted) yield break;
+        if (summary == null && !escapeUpdated && !protocolCompleted)
+        {
+            if (legacyAccessUpdated) meta.AcknowledgeEscapeUpdate();
+            yield break;
+        }
 
         notification.gameObject.SetActive(true);
         notificationGroup.alpha = 1f;
@@ -79,8 +86,8 @@ public sealed class BunkerRunSummaryPresenter : MonoBehaviour
                 earned.gameObject.SetActive(true);
                 SetLine(earned, string.Format(LocalizationService.Instance.Get("bunker.summary_gold"), summary.GoldEarned), 0.2f);
             }
-            meta.AcknowledgeEscapeUpdate();
         }
+        if (legacyAccessUpdated) meta.AcknowledgeEscapeUpdate();
 
         if (summary?.Cores != null)
         {

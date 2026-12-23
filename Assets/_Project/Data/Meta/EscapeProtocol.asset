@@ -16,16 +16,19 @@ MonoBehaviour:
   - id: restore_access
     title: escape.stage.access
     objective: escape.goal.access
+    briefing: escape.briefing.restore_access
     cost: 5
     unlockIds: []
   - id: prepare_protocol
     title: escape.stage.prepare
     objective: escape.goal.prepare
+    briefing: escape.briefing.prepare_protocol
     cost: 10
     unlockIds: []
   - id: final_clearance
     title: escape.stage.final
     objective: escape.goal.final
+    briefing: escape.briefing.final_clearance
     cost: 15
     unlockIds: []
   finalSector: {fileID: 11400000, guid: 373c1f02636a3694a8d3928aa1aa25b5, type: 2}

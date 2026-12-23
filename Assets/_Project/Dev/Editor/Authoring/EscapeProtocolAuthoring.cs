@@ -77,9 +77,9 @@ public static class EscapeProtocolAuthoring
             definition=ScriptableObject.CreateInstance<EscapeProtocolDefinition>();AssetDatabase.CreateAsset(definition,DefinitionPath);
             Set(definition,"stages",new[]
             {
-                new EscapeProtocolDefinition.Stage{id="restore_access",title="escape.stage.access",objective="escape.goal.access",cost=5},
-                new EscapeProtocolDefinition.Stage{id="prepare_protocol",title="escape.stage.prepare",objective="escape.goal.prepare",cost=10},
-                new EscapeProtocolDefinition.Stage{id="final_clearance",title="escape.stage.final",objective="escape.goal.final",cost=15}
+                new EscapeProtocolDefinition.Stage{id="restore_access",title="escape.stage.access",objective="escape.goal.access",briefing="escape.briefing.restore_access",cost=5},
+                new EscapeProtocolDefinition.Stage{id="prepare_protocol",title="escape.stage.prepare",objective="escape.goal.prepare",briefing="escape.briefing.prepare_protocol",cost=10},
+                new EscapeProtocolDefinition.Stage{id="final_clearance",title="escape.stage.final",objective="escape.goal.final",briefing="escape.briefing.final_clearance",cost=15}
             });
             Set(definition,"finalSector",final);
         }

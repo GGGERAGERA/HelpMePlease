@@ -32,3 +32,6 @@ Verified on 2026-10-17:
 - Production asset dependency/missing-reference check passed. `git diff --check` passed.
 - Registry comparison against the pre-task backup found **zero changes** to the user's cores, gold, Escape progress, core receipts, last expedition reward record, and surface-map preferences after test cleanup. All files from the pre-task workspace snapshot remain present.
 - Terminal and completion screenshots were visually inspected. No manual standalone-build walkthrough was performed.
+
+## 23.12.2026 — current directed demo
+The terminal now displays optional localized stage briefings as a provisional story hook: restore the surface link, a response from sealed F1, and the signal repeating subject number 42. Funding, saved stage identities, costs and mandatory Relay/final victory gates are unchanged. An ordinary Guardian win no longer presents the legacy access flag as core-funded protocol progress. F1 is the existing five-sector route, not a finished new biome. Verified 6/6 before this change and 7/7 after (real terminal, Relay contacts, F1 completion/reload, ordinary victory, five state tests; accelerated integration fixture, not manual standalone run).
