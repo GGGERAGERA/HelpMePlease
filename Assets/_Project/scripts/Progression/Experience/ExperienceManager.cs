@@ -53,7 +53,7 @@ public class ExperienceManager : MonoBehaviour
     }
 
     private RarePickup SpawnRarePickup(RarePickup prefab, Vector3 position) =>
-        prefab != null ? Instantiate(prefab, position, Quaternion.identity) : null;
+        prefab != null ? Instantiate(prefab, position, Quaternion.identity, RunStateManager.Instance?.LocalTrialRuntimeRoot) : null;
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
     public bool DebugHasRarePickup(RarePickup.PickupKind kind) =>

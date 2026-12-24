@@ -1679,7 +1679,8 @@ public partial class EnemySpawner : MonoBehaviour
         GameObject enemy = Instantiate(
             selectedPrefab,
             spawnPosition,
-            Quaternion.identity
+            Quaternion.identity,
+            RunStateManager.Instance?.LocalTrialRuntimeRoot
         );
         ConfigureEnemyProjectilePool(enemy);
         Subject42.Visuals.LiveVisualRuntime.RegisterHierarchy(enemy, selectedPrefab);

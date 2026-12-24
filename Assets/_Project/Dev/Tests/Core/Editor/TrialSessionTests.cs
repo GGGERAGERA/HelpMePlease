@@ -196,6 +196,7 @@ public sealed class TrialSessionTests
         var room = Object.FindFirstObjectByType<BunkerTrialRoom>();
         Assert.That(room, Is.Not.Null);
         var bunkerActor = PlayerRuntimeReference.CachedPlayer;
+        var baselineEnemies = EnemyHealth.ActiveInstances.ToArray();
         var sign = GameObject.Find("TrialEntrance").GetComponentInChildren<TMP_Text>();
         System.IO.Directory.CreateDirectory("Artifacts/GeneratedQA/Trial");
         foreach (var language in new[] { GameLanguage.Russian, GameLanguage.English })
@@ -234,7 +235,10 @@ public sealed class TrialSessionTests
 
         player.GetComponent<PlayerHealth>().AddMaxHealth(100000f); // fixture only, not a balance result
         Assert.That(ProductionAnomalySite.ActiveSites.Count, Is.Zero);
-        yield return CoreTestSupport.Await(() => EnemyHealth.ActiveInstances.Count > 0);
+        yield return CoreTestSupport.Await(() => EnemyHealth.ActiveInstances.Any(enemy => !baselineEnemies.Contains(enemy)));
+        var realEnemy = EnemyHealth.ActiveInstances.First(enemy => !baselineEnemies.Contains(enemy));
+        var realLoot = realEnemy.SpawnLootPickup(realEnemy.transform.position);
+        Assert.That(realLoot, Is.Not.Null, "Use the existing authored combat pickup.");
         var hazard = Object.FindFirstObjectByType<WorldHazardDirector>();
         float deadline = Time.realtimeSinceStartup + 35;
         while (hazard.AttacksStarted == 0 && Time.realtimeSinceStartup < deadline)
@@ -271,6 +275,9 @@ public sealed class TrialSessionTests
         Assert.That(TrialProgression.BestSeconds, Is.EqualTo(90));
         Assert.That(room.EntryPhase, Is.EqualTo(TrialEntryPhase.AwaitExit));
         Assert.That(bunkerActor.activeInHierarchy, Is.True);
+        yield return null;
+        Assert.That(EnemyHealth.ActiveInstances.Where(enemy => !baselineEnemies.Contains(enemy)), Is.Empty, "No trial enemies may remain in the bunker.");
+        Assert.That(realLoot == null, Is.True, "Uncollected trial XP must also be removed.");
         Assert.That(sign.text, Does.Contain("90")); Assert.That(sign.text, Does.Contain("30"));
         ScreenCapture.CaptureScreenshot("Artifacts/GeneratedQA/Trial/local-result.png"); yield return null;
     }

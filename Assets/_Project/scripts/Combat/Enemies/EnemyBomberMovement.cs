@@ -392,6 +392,8 @@ internal sealed class BomberExplosionSequence : MonoBehaviour
             sequenceObject.transform.position = position;
         }
 
+        var localOwner = RunStateManager.Instance?.LocalTrialRuntimeRoot;
+        if (localOwner != null) sequenceObject.transform.SetParent(localOwner, true);
         BomberExplosionSequence sequence =
             sequenceObject.AddComponent<BomberExplosionSequence>();
         sequence.radius = Mathf.Max(0.1f, radius);
@@ -446,7 +448,8 @@ internal sealed class BomberExplosionSequence : MonoBehaviour
             var shockwave = Instantiate(
                 shockwaveFxPrefab,
                 explosionPosition,
-                Quaternion.identity
+                Quaternion.identity,
+                transform.parent
             );
             Subject42.Visuals.LiveVisualRuntime.RegisterHierarchy(shockwave, shockwaveFxPrefab);
         }

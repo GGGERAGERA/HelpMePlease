@@ -243,7 +243,7 @@ public class EnemyHealth : MonoBehaviour
     public GameObject SpawnLootPickup(Vector3 position)
     {
         return lootPrefab != null
-            ? Instantiate(lootPrefab, position, Quaternion.identity)
+            ? Instantiate(lootPrefab, position, Quaternion.identity, RunStateManager.Instance?.LocalTrialRuntimeRoot)
             : null;
     }
 

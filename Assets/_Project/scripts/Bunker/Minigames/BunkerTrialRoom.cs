@@ -111,6 +111,7 @@ public sealed class BunkerTrialRoom : MonoBehaviour
             return;
         }
         RunStateManager.Instance.BeginTrialRun(character, stage, worldRule, anomaly);
+        RunStateManager.Instance.SetLocalTrialRuntimeRoot(combat.transform);
         characters.transform.position = savedPosition;
         characters.BindScene(hud, rewards);
         enemies.BindScene(characters, area);

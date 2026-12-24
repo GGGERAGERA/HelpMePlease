@@ -106,6 +106,13 @@ public sealed class RunStateManager : MonoBehaviour
     public bool IsDevelopmentRun => developmentRun;
     public TrialSession Trial { get; private set; }
     public bool IsTrialRun => Trial != null;
+    // Surface runtime objects die with their scene. A seamless trial has an explicit, temporary scene-local owner instead.
+    public Transform LocalTrialRuntimeRoot { get; private set; }
+    public void SetLocalTrialRuntimeRoot(Transform root)
+    {
+        if (!IsTrialRun || root == null) throw new System.InvalidOperationException("Local trial ownership requires an active trial root.");
+        LocalTrialRuntimeRoot = root;
+    }
     public bool SuppressPersistentProgress => developmentRun || IsTrialRun;
     public void BeginTrialRun(CharacterData character, StageProfileData stage, WorldRuleData rule, LocalAnomalyData anomaly)
     {
@@ -1004,6 +1011,7 @@ public sealed class RunStateManager : MonoBehaviour
         CurrentConfig = RunConfig.Default;
         Expedition = null;
         Trial = null;
+        LocalTrialRuntimeRoot = null;
         startingStageProfile = null;
         startingWorldRule = null;
         startingLocalAnomaly = null;

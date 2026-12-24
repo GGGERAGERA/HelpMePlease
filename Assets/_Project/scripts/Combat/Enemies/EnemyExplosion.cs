@@ -11,6 +11,7 @@ internal static class EnemyExplosion
         AudioCueId audioCue = AudioCueId.Explosion)
     {
         using var profilerScope = DetonateProfile.Auto();
+        var localOwner = RunStateManager.Instance?.LocalTrialRuntimeRoot;
         var recipients = new HashSet<PlayerHealth>();
         var hits = new List<Collider2D>();
         var filter = ContactFilter2D.noFilter;
@@ -34,7 +35,7 @@ internal static class EnemyExplosion
         AudioService.Instance?.PlayAt(audioCue, position);
         if (explosionPrefab == null) return null;
         var fx = pool != null ? pool.Get(position, Quaternion.identity)?.PrimaryParticleSystem :
-            Object.Instantiate(explosionPrefab, position, Quaternion.identity);
+            Object.Instantiate(explosionPrefab, position, Quaternion.identity, localOwner);
         if (fx == null) return null;
         Subject42.Visuals.LiveVisualRuntime.RegisterHierarchy(fx.gameObject, explosionPrefab.gameObject);
         fx.Play();
