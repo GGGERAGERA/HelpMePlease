@@ -180,6 +180,41 @@ public sealed class CombatReadabilityTests
     }
 
     [UnityTest, Timeout(120000)]
+    public IEnumerator HudNumberDoesNotAllocateForUnchangedCounter()
+    {
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);
+        yield return new EnterPlayMode();
+        yield return BeginProductionRun();
+        var hud = Object.FindFirstObjectByType<HUDManager>();
+        var counter = Read<HudIconNumber>(hud, "killsCounter");
+        var valueText = Read<TMPro.TMP_Text>(counter, "valueText");
+        counter.SetValue(12345);
+        for (int i = 0; i < 10; i++) counter.SetValue(12345);
+        using var recorder = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Memory, "GC.Alloc", 4096,
+            Unity.Profiling.ProfilerRecorderOptions.CollectOnlyOnCurrentThread | Unity.Profiling.ProfilerRecorderOptions.WrapAroundWhenCapacityReached);
+        Assert.That(recorder.Valid, Is.True);
+        var probe = new byte[128]; GC.KeepAlive(probe);
+        Assert.That(recorder.Count, Is.GreaterThan(0), "A real allocation must be visible to the metric.");
+        recorder.Reset(); recorder.Start();
+        for (int i = 0; i < 200; i++) counter.SetValue(12345);
+        recorder.Stop();
+        long allocated = 0;
+        for (int i = 0; i < recorder.Count; i++) allocated += recorder.GetSample(i).Value;
+        Debug.Log("[HUD number] 200 unchanged updates allocated " + allocated + " bytes");
+        Assert.That(allocated, Is.LessThanOrEqualTo(512), "A stable counter must not create formatted strings each frame.");
+        Assert.That(valueText.text, Is.EqualTo("12345"));
+        counter.SetValue(-7); Assert.That(valueText.text, Is.EqualTo("-7"));
+        counter.SetValue(0); Assert.That(valueText.text, Is.EqualTo("0"));
+        counter.SetValue(int.MaxValue); Assert.That(valueText.text, Is.EqualTo("2147483647"));
+        valueText.text = "--"; counter.SetValue(int.MaxValue);
+        Assert.That(valueText.text, Is.EqualTo("2147483647"), "Reused counter must restore its own value.");
+        var gold = Read<HudIconNumber>(hud, "goldCounter");
+        var goldText = Read<TMPro.TMP_Text>(gold, "valueText");
+        gold.SetValue(10); Assert.That(goldText.text, Is.EqualTo("10"));
+        gold.SetValue(20); Assert.That(goldText.text, Is.EqualTo("20"));
+    }
+
+    [UnityTest, Timeout(120000)]
     public IEnumerator RelayReadoutDoesNotAllocateForUnchangedDisplay()
     {
         EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);
