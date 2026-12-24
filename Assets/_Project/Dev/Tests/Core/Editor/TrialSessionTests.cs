@@ -9,6 +9,49 @@ using TMPro;
 
 public sealed class TrialSessionTests
 {
+    [Test] public void PhysicalEntryStartsOnceAndRequiresExitBeforeRestart()
+    {
+        var entry = new TrialEntryState();
+        Assert.That(entry.Phase, Is.EqualTo(TrialEntryPhase.Ready));
+        Assert.That(entry.Advance(10f), Is.False);
+        entry.Enter();
+        Assert.That(entry.Phase, Is.EqualTo(TrialEntryPhase.Countdown));
+        Assert.That(entry.Remaining, Is.EqualTo(3f));
+        Assert.That(entry.Advance(2f), Is.False);
+        entry.Enter(); // An additional player collider must not restart the countdown.
+        Assert.That(entry.Remaining, Is.EqualTo(1f));
+        foreach (float invalid in new[] { 0f, -1f, float.NaN, float.PositiveInfinity })
+            Assert.That(entry.Advance(invalid), Is.False);
+        Assert.That(entry.Remaining, Is.EqualTo(1f));
+        Assert.That(entry.Advance(1f), Is.True);
+        Assert.That(entry.Phase, Is.EqualTo(TrialEntryPhase.Running));
+        Assert.That(entry.Advance(10f), Is.False);
+        entry.Finish();
+        Assert.That(entry.Phase, Is.EqualTo(TrialEntryPhase.AwaitExit));
+        entry.Enter();
+        Assert.That(entry.Advance(10f), Is.False);
+        entry.Leave();
+        entry.Enter();
+        Assert.That(entry.Advance(3f), Is.True);
+    }
+
+    [Test] public void PhysicalEntryCancelsCountdownAndRestoresAfterExit()
+    {
+        var entry = new TrialEntryState();
+        entry.Enter();
+        entry.Advance(2.9f);
+        entry.Leave();
+        Assert.That(entry.Phase, Is.EqualTo(TrialEntryPhase.Ready));
+        Assert.That(entry.Advance(10f), Is.False);
+        entry.Enter();
+        Assert.That(entry.Remaining, Is.EqualTo(3f));
+        Assert.That(entry.Advance(3f), Is.True);
+        entry.Leave();
+        Assert.That(entry.Phase, Is.EqualTo(TrialEntryPhase.Running));
+        entry.Finish();
+        Assert.That(entry.Phase, Is.EqualTo(TrialEntryPhase.Ready));
+    }
+
     [UnityTest] public IEnumerator TrialRunUsesPermanentFieldWithoutSurfaceProgress()
     {
         PlayerPrefs.BeginSandbox(true);
