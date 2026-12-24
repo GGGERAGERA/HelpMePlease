@@ -1,3 +1,4 @@
+using System.Collections;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -32,10 +33,24 @@ public sealed class DeathResultPresentation : MonoBehaviour
 
     private RunSummary displayedSummary;
     private CharacterData subject;
+    private Color resultBackdrop;
+    private Transform fallenVisual;
+    private Quaternion standingRotation;
+    private Vector3 standingPosition;
+    private const float CollapseDuration = .65f;
     private void OnEnable() => LocalizationService.EnsureExists().LanguageChanged += RefreshLanguage;
     private void OnDisable()
     {
         if (LocalizationService.Instance != null) LocalizationService.Instance.LanguageChanged -= RefreshLanguage;
+        StopAllCoroutines();
+        if (fallenVisual != null)
+        {
+            fallenVisual.localRotation = standingRotation;
+            fallenVisual.localPosition = standingPosition;
+        }
+        fallenVisual = null;
+        displayedSummary = null;
+        if (backdrop != null && viewValid) backdrop.color = resultBackdrop;
     }
     private void RefreshLanguage(GameLanguage language)
     {
@@ -62,13 +77,14 @@ public sealed class DeathResultPresentation : MonoBehaviour
             enabled = false;
             return;
         }
+        resultBackdrop = backdrop.color;
         restartButton.onClick.AddListener(Restart);
         bunkerButton.onClick.AddListener(ReturnToBunker);
     }
 
     public void Show(RunSummary summary, string commentText)
     {
-        if (!viewValid || summary == null) return;
+        if (!viewValid || summary == null || displayedSummary != null) return;
         displayedSummary = summary;
         modalCanvas.enabled = true;
         modalRaycaster.enabled = true;
@@ -78,8 +94,9 @@ public sealed class DeathResultPresentation : MonoBehaviour
                 topOrder = Mathf.Max(topOrder, canvas.sortingOrder);
         // Reserve the top UI order for the software cursor.
         modalCanvas.sortingOrder = Mathf.Min(short.MaxValue - 1, topOrder + 1);
-        window.gameObject.SetActive(true);
+        window.gameObject.SetActive(false);
         window.SetAsLastSibling();
+        backdrop.color = new Color(resultBackdrop.r, resultBackdrop.g, resultBackdrop.b, 0f);
         subject = RunStateManager.Instance?.SelectedCharacter;
         portrait.gameObject.SetActive(subject != null);
         if (subject != null) portrait.sprite = subject.GameplayIcon;
@@ -99,6 +116,38 @@ public sealed class DeathResultPresentation : MonoBehaviour
         core.text = permanentGrid ? $"{summary.GridUnlockedCells}/{summary.GridSize * summary.GridSize - 1}"
             : grid ? $"{summary.GridSize}×{summary.GridSize}" : "0";
         coreRewards.Show(summary.Cores);
+        StartCoroutine(RevealAfterCollapse());
+    }
+
+    private IEnumerator RevealAfterCollapse()
+    {
+        // Gameplay is stopped by PlayerHealth and GameOverManager. Move only the
+        // sprite pose, never the player collider, gameplay root or orbit.
+        fallenVisual = PlayerRuntimeReference.CachedPlayer?.GetComponent<CharacterMovement2D>()?.VisualRoot;
+        float facing = 1f;
+        if (fallenVisual != null)
+        {
+            standingRotation = fallenVisual.localRotation;
+            standingPosition = fallenVisual.localPosition;
+            facing = fallenVisual.localScale.x < 0f ? -1f : 1f;
+        }
+        float elapsed = 0f;
+        while (elapsed < CollapseDuration)
+        {
+            yield return null;
+            elapsed += Time.unscaledDeltaTime;
+            float pose = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / .35f));
+            if (fallenVisual != null)
+            {
+                fallenVisual.localRotation = standingRotation * Quaternion.Euler(0,0,-75f * facing * pose);
+                fallenVisual.localPosition = standingPosition + new Vector3(.14f * facing, -.16f, 0f) * pose;
+            }
+            // Give the silhouette its own beat before the existing dark result.
+            float dark = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((elapsed - .12f) / (CollapseDuration - .12f)));
+            backdrop.color = new Color(resultBackdrop.r, resultBackdrop.g, resultBackdrop.b, resultBackdrop.a * dark);
+        }
+        backdrop.color = resultBackdrop;
+        window.gameObject.SetActive(true);
         FitToCanvas();
     }
 

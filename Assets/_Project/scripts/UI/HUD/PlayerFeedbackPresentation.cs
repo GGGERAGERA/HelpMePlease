@@ -38,9 +38,9 @@ public sealed class PlayerFeedbackPresentation : MonoBehaviour
     }
     private void OnHit()
     {
-        flash?.Flash();
         if (!health.IsDead)
         {
+            flash?.Flash();
             if (AudioService.Instance != null) AudioService.Instance.PlayAt(AudioCueId.PlayerHurt, transform.position);
             else hitSound?.Play();
             cameraShake?.Shake(.12f, .08f);
@@ -50,7 +50,10 @@ public sealed class PlayerFeedbackPresentation : MonoBehaviour
     {
         AudioService.Instance?.PlayAt(AudioCueId.PlayerDeath, transform.position);
         cameraShake?.StopAllShakes();
-        foreach (var renderer in renderers) if (renderer != null) renderer.enabled = false;
+        // Surface defeat keeps the authored sprite visible for the collapse.
+        // Local trials still settle immediately in the same bunker room.
+        if (RunEndService.Instance is { IsLocalTrial: true })
+            foreach (var renderer in renderers) if (renderer != null) renderer.enabled = false;
         GameOverManager.Instance?.GameOver();
     }
 }

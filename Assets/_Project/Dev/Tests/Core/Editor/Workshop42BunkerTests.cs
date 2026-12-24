@@ -207,7 +207,7 @@ public sealed class Workshop42BunkerTests
         var death = Object.FindFirstObjectByType<DeathResultPresentation>();
         Assert.That(death, Is.Not.Null);
         var resultGroup = death.GetComponent<CanvasGroup>();
-        yield return CoreTestSupport.Await(() => resultGroup.alpha >= 1f);
+        yield return CoreTestSupport.Await(() => resultGroup.alpha >= 1f && Reference<RectTransform>(death, "window").gameObject.activeInHierarchy);
         yield return Capture("Defeat");
         PointAt(Reference<Button>(death, "restartButton"));
         Click(Reference<Button>(death, "bunkerButton"));

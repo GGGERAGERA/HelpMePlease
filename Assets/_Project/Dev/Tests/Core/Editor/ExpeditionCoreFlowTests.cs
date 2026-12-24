@@ -196,8 +196,12 @@ public sealed class ExpeditionCoreFlowTests
         Assert.That(health.IsDead, Is.True);
         Assert.That(PlayerPrefs.GetInt(CurrencyManager.CoresKey), Is.EqualTo(2));
         Assert.That(run.GetRunSummarySnapshot(RunEndReason.PlayerDied).Cores.Total, Is.EqualTo(2));
+        // The game is paused at death; allow the unscaled visual beat to finish before the real click.
+        yield return new WaitForSecondsRealtime(.9f);
         yield return Capture("death-paid-task");
         var death = Object.FindFirstObjectByType<DeathResultPresentation>();
+        Assert.That(death, Is.Not.Null);
+        Assert.That(Read<RectTransform>(death,"window").gameObject.activeInHierarchy, Is.True);
         Read<Button>(death,"bunkerButton").onClick.Invoke();
         yield return BunkerReady();
         Assert.That(CurrencyManager.Instance.TotalCores, Is.EqualTo(2));
