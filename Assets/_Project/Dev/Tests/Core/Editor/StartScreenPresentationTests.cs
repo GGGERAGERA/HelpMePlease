@@ -56,6 +56,33 @@ public sealed class StartScreenPresentationTests
     }
 
     [Test]
+    public void NeonModalSurfacesReuseDarkDockAndRewardRim()
+    {
+        var paths = new[] {
+            ("UI/SettingsPanel/SettingsPanel.prefab", "Window"),
+            ("UI/Stations/CharacterSelectionWindow.prefab", "CharacterSelectionWindow"),
+            ("UI/SurfaceMap/PF_SurfaceMap.prefab", "Mission"),
+            ("UI/Authored/DeathResultWindow.prefab", "DeathResultWindow")
+        };
+        var dock = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/art/UI/Workshop42/Console/Dock.png");
+        foreach (var (path,name) in paths)
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/prefabs/" + path);
+            var image = asset.GetComponentsInChildren<Image>(true).Single(x => x.name == name);
+            Assert.That(image.sprite, Is.SameAs(dock), path);
+            Assert.That(image.type, Is.EqualTo(Image.Type.Sliced));
+        }
+        var card = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/prefabs/UI/_UpdateUI/PF_UpgradeCard.prefab");
+        var title = card.GetComponentsInChildren<Image>(true).Single(x => x.name == "Title");
+        Assert.That(title.sprite, Is.Null, "Paper ticket is replaced by a dark surface, not another texture.");
+        Assert.That(title.color.grayscale, Is.LessThan(.25f));
+        Assert.That(card.GetComponentsInChildren<TMP_Text>(true).Single(x => x.name == "TitleText").color.grayscale, Is.GreaterThan(.75f));
+        Assert.That(card.GetComponentsInChildren<TMP_Text>(true).Single(x => x.name == "DescriptionText").color.grayscale, Is.GreaterThan(.55f));
+        var style = AssetDatabase.LoadAssetAtPath<RewardCardVisualPreset>("Assets/_Project/prefabs/UI/_UpdateUI/RewardVisuals/CompactRig.asset");
+        Assert.That((Color32)style.states.highlightedColor, Is.EqualTo(Subject42UITheme.Cyan));
+    }
+
+    [Test]
     public void ProductionActionsUseOneNeonButtonStyle()
     {
         var paths = new[] {

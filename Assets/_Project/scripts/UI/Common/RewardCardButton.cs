@@ -43,14 +43,14 @@ public sealed class RewardCardButton : Button
             instant ? 0f : colors.fadeDuration, true, true);
         if (headerAccent != null)
         {
-            // The serial ticket carries dark ink, even on the selected card.
-            Color paper = state switch
+            // Dark glass remains low-contrast; the shared rim carries interaction feedback.
+            Color panelTint = state switch
             {
-                SelectionState.Highlighted or SelectionState.Selected or SelectionState.Pressed => Color.Lerp(Color.white, tint, .42f),
-                SelectionState.Disabled => Color.Lerp(Color.white, tint, .38f),
+                SelectionState.Highlighted or SelectionState.Selected or SelectionState.Pressed => Color.Lerp(Color.white, tint, .12f),
+                SelectionState.Disabled => Color.Lerp(Color.white, tint, .18f),
                 _ => Color.white
             };
-            headerAccent.CrossFadeColor(paper, instant ? 0f : colors.fadeDuration, true, true);
+            headerAccent.CrossFadeColor(panelTint, instant ? 0f : colors.fadeDuration, true, true);
         }
     }
 }

@@ -139,7 +139,7 @@ public class UpgradeCardView : MonoBehaviour
             {
                 var (key, accent) = type switch
                 {
-                    RigRewardCardType.Weapon => ("reward.rig.type.weapon", new Color32(0xE6, 0xA2, 0x65, 255)),
+                    RigRewardCardType.Weapon => ("reward.rig.type.weapon", Subject42UITheme.Cyan),
                     RigRewardCardType.Module => ("reward.rig.type.module", new Color32(0xB3, 0x96, 0xF5, 255)),
                     RigRewardCardType.Upgrade => ("reward.rig.type.upgrade", new Color32(0x74, 0xC9, 0xA6, 255)),
                     _ => ("reward.rig.type.construction", new Color32(0x68, 0xCB, 0xD9, 255))

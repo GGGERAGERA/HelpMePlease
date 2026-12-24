@@ -15,9 +15,9 @@ MonoBehaviour:
   rewardKinds: 0a0000000b000000
   states:
     m_NormalColor: {r: 0.22, g: 0.58, b: 0.34, a: 1}
-    m_HighlightedColor: {r: 0.3036, g: 0.8003999999999999, b: 0.4692, a: 1}
-    m_PressedColor: {r: 0.363, g: 0.9569999999999999, b: 0.561, a: 1}
-    m_SelectedColor: {r: 0.363, g: 0.9569999999999999, b: 0.561, a: 1}
+    m_HighlightedColor: {r: 0.21960784, g: 0.85098039, b: 0.90196078, a: 1.00000000}
+    m_PressedColor: {r: 0.14901961, g: 0.65490196, b: 0.70980392, a: 1.00000000}
+    m_SelectedColor: {r: 0.21960784, g: 0.85098039, b: 0.90196078, a: 1.00000000}
     m_DisabledColor: {r: 0.0748, g: 0.19720000000000001, b: 0.11560000000000002, a: 1}
     m_ColorMultiplier: 1
     m_FadeDuration: 0.1
