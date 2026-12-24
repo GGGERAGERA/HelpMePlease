@@ -52,6 +52,54 @@ public sealed class TrialSessionTests
         Assert.That(entry.Phase, Is.EqualTo(TrialEntryPhase.Ready));
     }
 
+    [UnityTest] public IEnumerator LocalTrialEndsInSameBunkerAndSettlesOnce()
+    {
+        PlayerPrefs.BeginSandbox(true);
+        PlayerPrefs.SetInt(BunkerIntroController.ViewedPreferenceKey, 1);
+        yield return new EnterPlayMode();
+        yield return CoreTestSupport.LoadBunker();
+        yield return ExerciseLocalEnding();
+        yield return new ExitPlayMode();
+    }
+
+    private static IEnumerator ExerciseLocalEnding()
+    {
+        var run = RunStateManager.EnsureExists();
+        var wallet = CurrencyManager.Instance;
+        int gold = wallet.TotalGold, cores = wallet.TotalCores;
+        var actor = PlayerRuntimeReference.CachedPlayer;
+        var scene = actor.scene;
+        var character = AssetDatabase.LoadAssetAtPath<CharacterData>("Assets/_Project/Data/Characters/01_Gera.asset");
+        var stage = AssetDatabase.LoadAssetAtPath<StageProfileData>("Assets/_Project/Data/Stages/StageProfiles/StageProfile_01.asset");
+        var rule = AssetDatabase.LoadAssetAtPath<WorldRuleData>("Assets/_Project/Data/World/Rules/WorldRule_None.asset");
+        var anomaly = AssetDatabase.LoadAssetAtPath<LocalAnomalyData>("Assets/_Project/Data/Anomalies/LocalAnomaly_Stasis.asset");
+        foreach (var reason in new[] { RunEndReason.PlayerDied, RunEndReason.ReturnedToBunker, RunEndReason.TrialCompleted })
+        {
+            run.BeginTrialRun(character, stage, rule, anomaly);
+            run.Trial.Advance(reason == RunEndReason.TrialCompleted ? 90 : 37);
+            var owner = new GameObject("Local trial ending fixture").AddComponent<RunEndService>();
+            RunSummary result = null;
+            int callbacks = 0;
+            owner.ConfigureLocalTrial(summary => { result = summary; callbacks++; });
+            if (reason == RunEndReason.PlayerDied) owner.EndRunAfterDeath();
+            else if (reason == RunEndReason.TrialCompleted) owner.CompleteTrial();
+            else owner.ReturnToBunker();
+            Assert.That(callbacks, Is.EqualTo(1), "An in-place trial must settle without invoking the scene transition.");
+            Assert.That(result.EndReason, Is.EqualTo(reason));
+            Assert.That(run.IsTrialRun, Is.False);
+            Assert.That(SceneTransitionOverlay.IsTransitioning, Is.False);
+            Assert.That(UnityEngine.SceneManagement.SceneManager.GetActiveScene(), Is.EqualTo(scene));
+            Assert.That(actor != null, Is.True);
+            Assert.That(wallet.TotalCores, Is.EqualTo(cores));
+            Assert.That(wallet.TotalGold, Is.EqualTo(gold + (reason == RunEndReason.TrialCompleted ? 30 : 10)));
+            owner.ReturnToBunker();
+            Assert.That(callbacks, Is.EqualTo(1));
+            Object.Destroy(owner.gameObject);
+            yield return null;
+            yield return null;
+        }
+    }
+
     [UnityTest] public IEnumerator TrialRunUsesPermanentFieldWithoutSurfaceProgress()
     {
         PlayerPrefs.BeginSandbox(true);

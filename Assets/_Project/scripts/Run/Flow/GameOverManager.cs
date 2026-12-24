@@ -27,6 +27,11 @@ public class GameOverManager : MonoBehaviour
         if (RunFlowController.Instance != null && RunFlowController.Instance.IsVictoryConfirmed) return;
         UpgradeManager.Instance?.CancelPendingRewards();
         HUDManager.Instance?.HideLowHpVignette();
+        if (RunEndService.Instance is { IsLocalTrial: true } local)
+        {
+            local.EndRunAfterDeath();
+            return;
+        }
 
         if (runResultView != null)
             runResultView.ShowDeath();

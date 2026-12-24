@@ -9,6 +9,16 @@ public sealed class RunEndService : MonoBehaviour
 
     private bool isEndingRun;
     private int runId;
+    private System.Action<RunSummary> localTrialSettled;
+    public bool IsLocalTrial => localTrialSettled != null && RunStateManager.Instance?.IsTrialRun == true;
+    // Local trial uses the same settlement path as a surface run, but the owner remains in the bunker.
+    public void ConfigureLocalTrial(System.Action<RunSummary> settled)
+    {
+        if (settled == null || RunStateManager.Instance?.IsTrialRun != true)
+            throw new System.InvalidOperationException("Local settlement requires a trial and an owner.");
+        localTrialSettled = settled;
+        runId = RunStateManager.Instance.RunId;
+    }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
     internal void DebugBindRun(int id) => runId = id;
 #endif
@@ -70,10 +80,17 @@ public sealed class RunEndService : MonoBehaviour
 
     private void EndRun(RunEndReason reason)
     {
-        if (isEndingRun || !SceneTransitionOverlay.CanLoad(BunkerSceneName))
-            return;
+        if (isEndingRun) return;
         var runState = RunStateManager.Instance;
         if (runState == null || !runState.IsActiveRun(runId)) return;
+        if (IsLocalTrial)
+        {
+            isEndingRun = true;
+            var summary = runState.EndRun(reason, runId);
+            localTrialSettled.Invoke(summary);
+            return;
+        }
+        if (!SceneTransitionOverlay.CanLoad(BunkerSceneName)) return;
 
         SceneTransitionOverlay.Load(BunkerSceneName, () =>
         {
@@ -90,6 +107,7 @@ public sealed class RunEndService : MonoBehaviour
 
     public void RestartRun(RunEndReason reason)
     {
+        if (IsLocalTrial) { EndRun(reason); return; }
         var runState = RunStateManager.Instance;
         string scene = SceneManager.GetActiveScene().name;
         if (isEndingRun || runState == null || !runState.IsActiveRun(runId) ||
