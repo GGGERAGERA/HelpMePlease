@@ -323,14 +323,14 @@ public sealed partial class TelekineticVisualCorrectionTests
     }
 
     [Category("Core"), UnityTest, Timeout(90000)]
-    public IEnumerator ShiftedRelayInMvp()
+    public IEnumerator PlayerBodyRelayInMvp()
     {
         OpenStartScreen();
         yield return new EnterPlayMode();
-        yield return RunWeaponScenario(CheckRelay);
+        yield return RunWeaponScenario(CheckPlayerRelay);
     }
 
-    private static IEnumerator CheckRelay(CharacterSpawner player)
+    private static IEnumerator CheckPlayerRelay(CharacterSpawner player)
     {
         var station = player.Station;
         var rig = station.Rig;
@@ -342,14 +342,22 @@ public sealed partial class TelekineticVisualCorrectionTests
         Assert.That(spawner.SpawnDebugEventAt(prefab, body.position, false, out var spawned), Is.True);
         var relay = (OrbitalRelayEvent)spawned;
         yield return CoreTestSupport.Await(() => relay.CanInteract);
+        var nodes = relay.GetComponentsInChildren<OrbitalRelayNode>(true);
+        var authored = nodes.Select(n => n.transform.position).ToArray();
         relay.Interact();
+        Assert.That(nodes.Where((n,i) => Vector2.Distance(n.transform.position, authored[i]) > .01f).Any(), Is.True,
+            "Each real start randomizes node positions rather than using authored positions.");
+        foreach (var n in nodes)
+        {
+            Assert.That(n.TryGetContactCircle(out var p, out var r), Is.True);
+            Assert.That(Vector2.Distance(p, relay.transform.position)+r, Is.LessThanOrEqualTo(relay.ArenaRadius));
+        }
         Assert.That(relay.ActiveNode.TryGetContactCircle(out var node, out var radius), Is.True);
         station.enabled = false;
         var movement = body.GetComponent<CharacterMovement2D>();
         var filter = movement.DirectionalInputFilter;
         movement.DirectionalInputFilter = null;
         Vector2 outward = (node - (Vector2)relay.transform.position).normalized;
-        float heading = Vector2.SignedAngle(Vector2.right, outward);
         void Position(float distance)
         {
             body.position = node - outward * distance;
@@ -357,59 +365,34 @@ public sealed partial class TelekineticVisualCorrectionTests
             Physics2D.SyncTransforms();
             center.Refresh();
         }
-        var setup = new ModuleScenario(station, new EnemyHealth[0]);
-        setup.Equip((Part.Pistol, 1, 0, 0), (Part.FR, -1, 0, 0));
-        station.State.TelekineticAngle = heading;
-        rig.Tick(0, false, false, false);
-        foreach (float distance in new[] { 0f, -rig.CellSpacing, -2 * rig.CellSpacing })
+        try
         {
-            Position(distance);
+            var setup = new ModuleScenario(station, new EnemyHealth[0]);
+            setup.Equip((Part.Pistol, 1, 0, 0));
+            station.State.TelekineticAngle = Vector2.SignedAngle(Vector2.right, outward);
+            rig.Tick(0, false, false, false);
+            Position(rig.CellSpacing);
+            Assert.That(Vector2.Distance(body.position,node), Is.GreaterThan(radius));
+            Assert.That(rig.HasBodyContact(node, radius), Is.True, "Only the weapon touches the active node.");
             yield return Frames(3);
-            Assert.That(relay.IsPlayerInside, Is.True);
+            Assert.That(relay.Snapshot.ContactProgress, Is.Zero, "Weapon contact without the player no longer charges Relay.");
+            setup.Equip((Part.FR, 1, 0, 0));
+            Position(0);
             Assert.That(rig.HasBodyContact(node, radius), Is.False);
-            Assert.That(relay.Snapshot.ContactProgress, Is.Zero, "Hero, FR and empty cell cannot charge Relay.");
+            yield return CoreTestSupport.Await(() => relay.Snapshot.ContactProgress > 0);
+            Position(2.5f);
+            yield return CoreTestSupport.Await(() => relay.Snapshot.ContactProgress == 0);
+            Assert.That(relay.Snapshot.StabilizationActivations, Is.Zero);
+            Position(0);
+            yield return CoreTestSupport.Await(() => relay.Snapshot.StabilizationActivations == 1);
+            yield return Capture("relay-player-hold");
         }
-        Position(4);
-        var gun = rig.Build.At(Vector2Int.right);
-        gun.ShotRemaining = 0;
-        int shots = gun.Shots;
-        rig.Tick((4 - rig.CellSpacing - .3f) / rig.Pistol.ProjectileSpeed, false, false, true);
-        Assert.That(gun.Shots, Is.EqualTo(shots + 1));
-        Assert.That(((ProductionOrbitalCombatAdapter)station.Combat).LabActiveProjectileCount, Is.Positive);
-        yield return Frames(40);
-        Assert.That(relay.Snapshot.ContactProgress, Is.Zero);
-        Assert.That(relay.Snapshot.StabilizationActivations, Is.Zero);
-
-        Position(rig.CellSpacing);
-        Assert.That(rig.HasBodyContact(node, radius), Is.True, "The GUN body itself reaches the node.");
-        yield return CoreTestSupport.Await(() => relay.Snapshot.ContactProgress > 0);
-        Position(4);
-        yield return CoreTestSupport.Await(() => relay.Snapshot.ContactProgress == 0);
-        Assert.That(relay.Snapshot.StabilizationActivations, Is.Zero);
-
-        setup.Equip((Part.Saw, 1, 0, 0));
-        var blade = rig.Build.Items.Single();
-        station.State.TelekineticAngle = heading - blade.Heading;
-        rig.Tick(0, false, false, true);
-        float arm = blade.Center.magnitude * rig.CellSpacing;
-        Position(arm + 4.5f + radius + rig.Saw.ContactRadius + .04f);
-        Steer(center, outward * 4.5f, 1);
-        // The spinning square texture must never activate the node with its transparent corners.
-        for (int i = 0; i < 12; i++)
+        finally
         {
-            rig.Tick(1f / 60, false, false, true);
-            Assert.That(rig.HasBodyContact(node, radius), Is.False, "The base disk ends 4 cm short.");
+            movement.DirectionalInputFilter = filter;
+            station.enabled = true;
         }
-        Assert.That(station.State.TryUpgradeCategory(OrbitalRewardKind.ContactSize), Is.True);
-        for (int i = 0; i < 12; i++)
-        {
-            rig.Tick(1f / 60, false, false, true);
-            Assert.That(rig.HasBodyContact(node, radius), Is.True, "The larger disk now reaches the node.");
-        }
-        yield return Capture("relay-saw");
-        yield return CoreTestSupport.Await(() => relay.Snapshot.StabilizationActivations == 1);
-        movement.DirectionalInputFilter = filter;
-        station.enabled = true;
     }
+
 }
 #endif

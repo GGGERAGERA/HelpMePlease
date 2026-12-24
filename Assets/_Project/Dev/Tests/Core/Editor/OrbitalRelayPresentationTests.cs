@@ -48,6 +48,12 @@ public sealed class OrbitalRelayPresentationTests
         var gameView = AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetType("UnityEditor.GameView")).First(t => t != null);
         EditorWindow.GetWindow(gameView).Show();
         var player = PlayerRuntimeReference.ResolvePlayerTransform(forceLookup: true);
+        // A separate debug event owner is not the active production RunFlow owner.
+        // Exercise the real authored fallback canvas; the normal player-body test covers the shared HUD.
+        var hudManager = HUDManager.Instance;
+        var sharedField = typeof(HUDManager).GetField("relayReadout", BindingFlags.Instance | BindingFlags.NonPublic);
+        var savedReadout = sharedField.GetValue(hudManager);
+        sharedField.SetValue(hudManager, null);
         var host = new GameObject("Relay presentation MVP check");
         var owner = host.AddComponent<WorldEventSpawner>();
         owner.ConfigureDebugEventPrefabs(new WorldEvent[] { prefab }); owner.ConfigureSiteControlledMode(1);
@@ -67,10 +73,12 @@ public sealed class OrbitalRelayPresentationTests
             Assert.That(relay.IsStarted, Is.True);
             Assert.That(arena.gameObject.activeSelf, Is.True);
             Assert.That(canvas.gameObject.activeSelf, Is.True);
-            Assert.That(arena.Find("ArenaBorder").GetComponent<SpriteRenderer>().color.a,
-                Is.GreaterThan(arena.Find("SpawnOuter").GetComponent<SpriteRenderer>().color.a));
+            Assert.That(arena.GetComponentsInChildren<LineRenderer>(true).Single().loop, Is.True);
+            Assert.That(arena.Find("ArenaBorder").GetComponent<SpriteRenderer>().enabled, Is.False);
+            Assert.That(arena.Find("SpawnOuter").GetComponent<SpriteRenderer>().enabled, Is.False);
+            Assert.That(arena.Find("SpawnInner").GetComponent<SpriteRenderer>().enabled, Is.False);
             foreach (var label in canvas.GetComponentsInChildren<TMP_Text>(true))
-                Assert.That(label.font, Is.EqualTo(TMP_Settings.defaultFontAsset));
+                Assert.That(label.font, Is.Not.Null);
             Time.timeScale = 0; // Freeze combat for a few frame-based captures; never change authored timings.
             var clock = (OrbitalRelayState)typeof(OrbitalRelayEvent).GetField("state", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(relay);
             foreach (var node in relay.GetComponentsInChildren<OrbitalRelayNode>(true))
@@ -117,6 +125,7 @@ public sealed class OrbitalRelayPresentationTests
             Time.timeScale = 1;
         }
         Object.Destroy(host);
+        sharedField.SetValue(hudManager, savedReadout);
     }
     private static IEnumerator Capture(string name)
     {

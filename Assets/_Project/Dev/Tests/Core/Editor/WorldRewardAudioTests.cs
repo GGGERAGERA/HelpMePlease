@@ -183,9 +183,8 @@ public sealed class WorldRewardAudioTests
         float deadline = Time.time + 8f;
         while (relay.Snapshot.Phase == OrbitalRelayPhase.Stabilization && Time.time < deadline)
         {
-            var module = station.Modules.First();
             Assert.That(relay.ActiveNode.TryGetContactCircle(out var center, out _), Is.True);
-            player.position += (Vector3)(center - module.WorldPosition);
+            player.position = center;
             Physics2D.SyncTransforms();
             yield return null;
         }

@@ -71,11 +71,18 @@ public sealed class ExpeditionCoreFlowTests
     {
         var starter = Object.FindFirstObjectByType<BunkerRunStarter>();
         var map = starter.SurfaceMap;
-        Assert.That(map.TrySelect("A1"), Is.True);
+        string routeId = map.GetStatus("A1") == SurfaceSectorStatus.Completed ? "A2" : "A1";
+        Assert.That(map.TrySelect(routeId), Is.True);
         RunSelectionManager.Instance.SelectCharacter(AssetDatabase.LoadAssetAtPath<CharacterData>("Assets/_Project/Data/Characters/01_Gera.asset"));
-        var view = Object.FindObjectsByType<SurfaceMapView>(FindObjectsInactive.Include, FindObjectsSortMode.None).Single();
-        view.Show(map, starter, null, starter.transform);
-        Read<Button>(view,"startButton").onClick.Invoke();
+        // Enter through the current route graph, not the retired direct-selection map.
+        Object.FindFirstObjectByType<BunkerPanelManager>().OpenDepthSelect(starter.transform);
+        yield return null;
+        var graph = Read<RunRouteGraph>(starter, "surfaceGraph");
+        var entry = graph.Entries.Single(node => ((SurfaceSectorDefinition)typeof(RouteNode).GetProperty("Expedition", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(node)).Id == routeId);
+        var routeButton = GameObject.Find($"Route location {entry.SectorNumber}-{entry.Row+1}").GetComponent<Button>();
+        routeButton.onClick.Invoke(); yield return null;
+        Read<Button>(Object.FindFirstObjectByType<SurfaceRouteCard>(), "launch").onClick.Invoke();
+        yield return null;
         var picker = Object.FindFirstObjectByType<ExpeditionTaskPicker>(); Assert.That(picker, Is.Not.Null);
         var hint = Read<TMP_Text>(picker,"hint"); hint.ForceMeshUpdate();
         Assert.That(hint.isTextOverflowing, Is.False, "The death-persistence rule must be fully readable.");
@@ -84,7 +91,13 @@ public sealed class ExpeditionCoreFlowTests
             var choice = picker.GetComponentsInChildren<ExpeditionTaskChoice>().Single(row => Read<TMP_Text>(row,"title").text == SurfaceMapBriefing.Text("task.hunter.title"));
             choice.Button.onClick.Invoke(); Assert.That(map.SelectedTask.Id, Is.EqualTo("hunter"));
         }
-        else { Read<Button>(picker,"noneButton").onClick.Invoke(); Assert.That(map.SelectedTask, Is.Null); }
+        else
+        {
+            var none = Read<Button>(picker,"noneButton");
+            none.onClick.Invoke(); Assert.That(map.SelectedTask, Is.Null);
+            var label = none.GetComponentInChildren<TMP_Text>(); label.ForceMeshUpdate();
+            Assert.That(label.text, Does.Contain("+1")); Assert.That(label.isTextOverflowing, Is.False);
+        }
         if (capture) yield return Capture("task-picker");
         Read<Button>(picker,"launchButton").onClick.Invoke();
         yield return CoreTestSupport.Await(() => SceneManager.GetActiveScene().name == "MVP" && !SceneTransitionOverlay.IsTransitioning &&
@@ -96,11 +109,20 @@ public sealed class ExpeditionCoreFlowTests
     private static IEnumerator Win()
     {
         var run = RunStateManager.Instance;
-        var profile = AssetDatabase.LoadAssetAtPath<StageProfileData>("Assets/_Project/Data/Stages/StageProfiles/StageProfile_10.asset");
-        run.SetCurrentSector(new RunSector(RunRoute.FinalSector, profile, run.CurrentConfig.WorldRule, run.CurrentConfig.LocalAnomaly));
-        var flow = RunFlowController.Instance; flow.InitializeSector(profile);
-        typeof(RunFlowController).GetProperty("IsExitUnlocked").SetValue(flow,true);
-        Assert.That(flow.HandleExitReached(), Is.True);
+        // Use the current real sector chain; the old synthetic final profile no longer has boss dependencies.
+        for (int sector = 1; sector <= RunRoute.FinalSector; sector++)
+        {
+            Assert.That(run.CurrentSector.SectorNumber, Is.EqualTo(sector));
+            Object.FindFirstObjectByType<CharacterSpawner>().SpawnedPlayer.GetComponent<PlayerHealth>().DebugInvulnerable = true;
+            Object.FindFirstObjectByType<EnemySpawner>().StopSpawning();
+            yield return CoreTestSupport.LeaveSectorViaExit();
+            if (sector == RunRoute.FinalSector) break;
+            var choices = Object.FindFirstObjectByType<LevelChoiceManager>();
+            yield return CoreTestSupport.Await(() => choices.IsChoosing);
+            Assert.That(choices.DebugSelectFirstRule(), Is.True);
+            yield return CoreTestSupport.Await(() => !SceneTransitionOverlay.IsTransitioning && run.CurrentSector.SectorNumber == sector+1 && RunFlowController.Instance is { Phase: RunPhase.NormalSector });
+        }
+        var flow = RunFlowController.Instance;
         yield return CoreTestSupport.Await(() => flow.FinalBoss != null && flow.Phase == RunPhase.FinalBossCombat);
         flow.FinalBoss.TakeDamage(flow.FinalBoss.CurrentHealth * 2, flow.FinalBoss.transform.position);
         yield return BunkerReady();
@@ -147,17 +169,25 @@ public sealed class ExpeditionCoreFlowTests
         Assert.That(RunStateManager.Instance.Expedition.Task, Is.Null);
         yield return null;
         Assert.That(Read<CanvasGroup>(Object.FindFirstObjectByType<ExpeditionTaskHud>(),"content").alpha, Is.Zero);
+        var freeConfig = RunStateManager.Instance.CurrentConfig;
+        Assert.That(freeConfig.SectorId, Is.EqualTo("A2"), "The production route advances after A1 is discovered.");
+        int expected = CurrencyManager.Instance.TotalCores + freeConfig.VictoryCores + freeConfig.FirstClearCores + ExpeditionTaskRun.FreeExpeditionVictoryCores;
+        SessionState.SetInt(BackupKey + ".Expected", expected);
         yield return Win();
-        Assert.That(CurrencyManager.Instance.TotalCores, Is.EqualTo(7));
-        Assert.That(JsonUtility.FromJson<ExpeditionCoreRewards>(PlayerPrefs.GetString(ExpeditionTaskRun.LastRewardsKey)).FirstClearCores, Is.Zero);
+        Assert.That(CurrencyManager.Instance.TotalCores, Is.EqualTo(expected));
+        var free = JsonUtility.FromJson<ExpeditionCoreRewards>(PlayerPrefs.GetString(ExpeditionTaskRun.LastRewardsKey));
+        Assert.That(free.TaskCores, Is.EqualTo(1));
+        Assert.That(free.FirstClearCores, Is.EqualTo(freeConfig.FirstClearCores));
         yield return new ExitPlayMode();
         EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);
         yield return new EnterPlayMode();
         yield return CoreTestSupport.LoadBunker();
-        Assert.That(CurrencyManager.Instance.TotalCores, Is.EqualTo(7), "A fresh service/session must load the persisted cores.");
+        int savedExpected = SessionState.GetInt(BackupKey + ".Expected", -1);
+        SessionState.EraseInt(BackupKey + ".Expected");
+        Assert.That(CurrencyManager.Instance.TotalCores, Is.EqualTo(savedExpected), "A fresh service/session must load the persisted cores.");
         Assert.That(MetaProgressionManager.Instance.SurfaceMap.GetStatus("A1"), Is.EqualTo(SurfaceSectorStatus.Completed));
         var bunkerHud = Object.FindFirstObjectByType<BunkerHudView>();
-        Assert.That(Read<HudIconNumber>(bunkerHud,"cores").GetComponentInChildren<TMP_Text>().text, Is.EqualTo("7"));
+        Assert.That(Read<HudIconNumber>(bunkerHud,"cores").GetComponentInChildren<TMP_Text>().text, Is.EqualTo(savedExpected.ToString()));
         yield return Capture("bunker-cores-after-reload");
     }
 }

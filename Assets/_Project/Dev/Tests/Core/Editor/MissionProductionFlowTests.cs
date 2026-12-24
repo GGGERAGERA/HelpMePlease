@@ -275,9 +275,7 @@ public sealed class RelayInvestigationFlowTests
         while(relay!=null && relay.Snapshot.Phase==OrbitalRelayPhase.Stabilization && Time.realtimeSinceStartup<deadline)
         {
             Assert.That(relay.ActiveNode.TryGetContactCircle(out var node,out _), Is.True);
-            var direction=(node-(Vector2)relay.transform.position).normalized;
-            station.State.TelekineticAngle=Vector2.SignedAngle(weapon.Center,direction);
-            Move(node-direction*(rig.CellSpacing*weapon.Center.magnitude)); yield return null;
+            Move(node); yield return null;
         }
         Assert.That(relay.Snapshot.StabilizationActivations, Is.EqualTo(relay.RequiredActivations));
         yield return CoreTestSupport.Await(()=>result.HasValue);

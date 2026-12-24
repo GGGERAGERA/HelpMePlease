@@ -65,7 +65,7 @@ public sealed class ExpeditionTaskPicker : MonoBehaviour
             map.GetStatus(sector.Id) == SurfaceSectorStatus.Completed ? 0 : sector.FirstClearCores);
         hint.text = SurfaceMapBriefing.Text("expedition.choose_one");
         foreach (var row in rows) row.view.Present(row.task, map.SelectedTask == row.task);
-        noneButton.GetComponentInChildren<TMP_Text>().text = (map.SelectedTask == null ? "[V] " : "") + SurfaceMapBriefing.Text("expedition.none");
+        noneButton.GetComponentInChildren<TMP_Text>().text = (map.SelectedTask == null ? "[V] " : "") + SurfaceMapBriefing.Format("expedition.freeBonus", ExpeditionTaskRun.FreeExpeditionVictoryCores);
         launchButton.GetComponentInChildren<TMP_Text>().text = SurfaceMapBriefing.Text("expedition.launch");
         backButton.GetComponentInChildren<TMP_Text>().text = SurfaceMapBriefing.Text("expedition.back");
     }

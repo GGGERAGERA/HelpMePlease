@@ -302,9 +302,7 @@ public sealed class EscapeProtocolFlowTests
         {
             Assert.That(flow.IsExitUnlocked, Is.False);
             Assert.That(relay.ActiveNode.TryGetContactCircle(out var node, out _), Is.True);
-            var direction = (node - (Vector2)relay.transform.position).normalized;
-            station.State.TelekineticAngle = Vector2.SignedAngle(weapon.Center, direction);
-            Move(node - direction * (rig.CellSpacing * weapon.Center.magnitude));
+            Move(node);
             yield return null;
         }
         Assert.That(relay.Snapshot.StabilizationActivations, Is.EqualTo(relay.RequiredActivations));

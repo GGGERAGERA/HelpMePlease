@@ -1740,7 +1740,7 @@ CircleCollider2D:
   m_CompositeOperation: 0
   m_CompositeOrder: 0
   m_Offset: {x: 0, y: 0}
-  m_Radius: 0.35
+  m_Radius: 0.65
 --- !u!1 &2528205396907952562
 GameObject:
   m_ObjectHideFlags: 0
@@ -1974,7 +1974,7 @@ CircleCollider2D:
   m_CompositeOperation: 0
   m_CompositeOrder: 0
   m_Offset: {x: 0, y: 0}
-  m_Radius: 0.35
+  m_Radius: 0.65
 --- !u!1 &3909991259033166173
 GameObject:
   m_ObjectHideFlags: 0
@@ -2133,7 +2133,7 @@ CircleCollider2D:
   m_CompositeOperation: 0
   m_CompositeOrder: 0
   m_Offset: {x: 0, y: 0}
-  m_Radius: 0.35
+  m_Radius: 0.65
 --- !u!1 &4274789913523518323
 GameObject:
   m_ObjectHideFlags: 0
@@ -3198,7 +3198,7 @@ MonoBehaviour:
   arenaBorder: {fileID: 8734057947740974170}
   spawnInner: {fileID: 6500763246718148886}
   spawnOuter: {fileID: 1114755853347911424}
-  arenaTint: {r: 0.08, g: 0.82, b: 0.86, a: 0.38}
+  arenaTint: {r: 0.69, g: 0.45, b: 1, a: 0.65}
   spawnTint: {r: 0.239216, g: 0.552941, b: 1, a: 0.08}
 --- !u!1 &5357425538308956549
 GameObject:

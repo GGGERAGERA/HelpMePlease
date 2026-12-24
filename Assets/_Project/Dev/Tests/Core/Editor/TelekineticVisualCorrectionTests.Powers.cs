@@ -198,13 +198,11 @@ public sealed partial class TelekineticVisualCorrectionTests
             Time.realtimeSinceStartup < deadline)
         {
             Assert.That(relay.ActiveNode.TryGetContactCircle(out var node, out _));
-            var direction = (node - (Vector2)relay.transform.position).normalized;
-            station.State.TelekineticAngle = Vector2.SignedAngle(gun.Center, direction);
-            Move(node - direction * (rig.CellSpacing * gun.Center.magnitude));
+            Move(node);
             yield return null;
         }
         Assert.That(relay != null && !relay.IsCompleted && relay.Snapshot.Phase != OrbitalRelayPhase.Stabilization,
-            "Earn the Relay selection through weapon contacts before departure.");
+            "Earn the Relay selection through player contacts before departure.");
         if (viaExit)
         {
             var flow = RunFlowController.Instance;

@@ -2051,11 +2051,11 @@ MonoBehaviour:
     ru: "УДЕРЖАНИЕ — ОРБИТАЛЬНОЕ РЕЛЕ"
     en: "HOLD ZONE — ORBITAL RELAY"
   - key: event.relay.description
-    ru: "Коснитесь активных ядер орбитальным оружием. Стабилизируйте реле, затем набирайте золото в бонусной фазе."
-    en: "Touch active cores with mounted orbital weapons. Stabilize the relay, then earn Gold in the bonus phase."
+    ru: "Встаньте на активный узел и удерживайте позицию. Стабилизируйте реле, затем набирайте золото в бонусной фазе."
+    en: "Stand on the active node and hold your position. Stabilize the relay, then earn Gold in the bonus phase."
   - key: event.relay.stabilize
-    ru: "СТАБИЛИЗИРУЙТЕ"
-    en: "STABILIZE"
+    ru: "УДЕРЖИВАЙТЕ ТОЧКУ"
+    en: "HOLD THE NODE"
   - key: hud.relay.stabilization
     ru: "Стабилизация"
     en: "Stabilization"
@@ -2090,11 +2090,11 @@ MonoBehaviour:
     ru: "ГАРАНТИРОВАННАЯ НАГРАДА: 1 УЛУЧШЕНИЕ"
     en: "GUARANTEED REWARD: 1 Upgrade"
   - key: event.relay.unavailable
-    ru: "Нужны установленное орбитальное оружие и готовая система наград."
-    en: "Mounted orbital weapons and ready reward services are required."
+    ru: "Система наград не готова."
+    en: "Reward services are not ready."
   - key: event.relay.retry
-    ru: "Попробуй снова: наведи станцию мышью и коснись оружием активного узла. ПКМ — вынос станции."
-    en: "Try again: aim with the mouse and touch the active node with a weapon. RMB extends the station."
+    ru: "Попробуй снова: встань на активный узел и удерживай позицию."
+    en: "Try again: stand on the active node and hold your position."
   - key: tutorial.movement
     ru: "WASD — движение. Целься мышью; оружие стреляет само."
     en: "WASD to move. Aim with the mouse; weapons fire automatically."
@@ -2120,8 +2120,8 @@ MonoBehaviour:
     ru: "Перетащи оружие слева на подсвеченные клетки. Tab — продолжить."
     en: "Drag the weapon on the left onto the highlighted cells. Tab to continue."
   - key: tutorial.relay
-    ru: "Наведи станцию мышью и подведи оружие к активному узлу. Стабилизируй три узла. ПКМ — вынос станции, Shift — замедление времени."
-    en: "Aim with the mouse and move a weapon onto the active node. Stabilize three nodes. RMB extends the station; Shift slows time."
+    ru: "Встань на активный узел и удерживай позицию до активации. Стабилизируй три узла."
+    en: "Stand on the active node until it charges. Stabilize three nodes."
   - key: event.corridor.gates
     ru: "ШЛЮЗЫ"
     en: "GATES"
@@ -2611,8 +2611,11 @@ MonoBehaviour:
       \u043F\u0440\u0438 \u0441\u043C\u0435\u0440\u0442\u0438."
     en: Keep cores after death.
   - key: expedition.none
-    ru: "\u0411\u0435\u0437 \u0437\u0430\u0434\u0430\u043D\u0438\u044F"
-    en: No task
+    ru: "Свободная вылазка"
+    en: "Free expedition"
+  - key: expedition.freeBonus
+    ru: "Свободная вылазка · +{0} ядро за победу"
+    en: "Free run · +{0} core on victory"
   - key: expedition.launch
     ru: "\u0412 \u041F\u0423\u0422\u042C"
     en: DEPLOY

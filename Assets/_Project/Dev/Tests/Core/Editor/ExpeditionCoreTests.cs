@@ -50,6 +50,26 @@ public sealed class ExpeditionCoreTests
         });
     }
 
+    [TestCase(RunEndReason.Victory, true, 4)]
+    [TestCase(RunEndReason.PlayerDied, false, 0)]
+    [TestCase(RunEndReason.Victory, false, 0)]
+    public void FreeExpeditionPaysOneCoreOnlyOnConfirmedVictory(RunEndReason reason, bool confirmed, int expected)
+    {
+        Exercise((task, config, wallet, map, storage) =>
+        {
+            Assert.That(map.TrySelectTask(null), Is.True);
+            Assert.That(map.TryBuildRunConfig(out var without), Is.True);
+            var run = new ExpeditionTaskRun(without, wallet, map);
+            Assert.That(run.Task, Is.Null);
+            run.Observe(1000, 1000, 5);
+            Assert.That(wallet.TotalCores, Is.Zero);
+            run.Finish(reason, confirmed);
+            run.Finish(reason, confirmed);
+            Assert.That(wallet.TotalCores, Is.EqualTo(expected));
+            Assert.That(run.Snapshot.TaskCores, Is.EqualTo(expected > 0 ? 1 : 0));
+        });
+    }
+
     [Test]
     public void NewRunRepeatsTaskButExistingCompletedProgressSuppressesFirstClear()
     {
