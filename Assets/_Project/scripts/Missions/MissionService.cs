@@ -68,6 +68,13 @@ public sealed partial class MissionService : ISurfaceContentSource
         state.missions.Add(new MissionProgressRecord{missionId=missionId,state=MissionState.Active});
         Save(); Changed?.Invoke(); return true;
     }
+    public MissionDefinition ActiveAssignmentAt(string sectorId)
+    {
+        foreach(var definition in catalog.Missions)
+            if(definition.TargetSectorId==sectorId && definition.AvailableInProduction && Record(definition.MissionId)?.state==MissionState.Active &&
+                GetState(definition.MissionId)==MissionState.Active) return definition;
+        return null;
+    }
     public IEnumerable<(string objectiveId,SurfaceSectorContent content)> GetActiveContent(string sectorId)
     {
         foreach(var definition in catalog.Missions)

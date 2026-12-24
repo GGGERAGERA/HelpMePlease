@@ -50,7 +50,11 @@ public sealed class FalseSignalAvailabilityPlayTests
         var starter=Object.FindFirstObjectByType<BunkerRunStarter>(); starter.StartSurfaceRun(starter.transform);
         yield return CoreTestSupport.Await(()=>UnityEngine.SceneManagement.SceneManager.GetActiveScene().name=="MVP" &&
             Object.FindFirstObjectByType<CharacterSpawner>()?.SpawnedPlayer?.GetComponentInChildren<OrbitalStationRuntime>() is {IsInitialized:true} && !SceneTransitionOverlay.IsTransitioning);
-        Assert.That(ProductionAnomalySite.ActiveSites.Count,Is.EqualTo(typeof(ProductionExplorationSectorController).GetField("TotalSiteCount",BindingFlags.Static|BindingFlags.NonPublic).GetRawConstantValue()));
+        // The current directed route first asks for an entry node; sites do not exist before it is selected.
+        yield return CoreTestSupport.SelectInitialRouteNode();
+        int expectedSites=(int)typeof(ProductionExplorationSectorController).GetField("TotalSiteCount",BindingFlags.Static|BindingFlags.NonPublic).GetRawConstantValue();
+        yield return CoreTestSupport.Await(()=>ProductionAnomalySite.ActiveSites.Count==expectedSites);
+        Assert.That(ProductionAnomalySite.ActiveSites.Count,Is.EqualTo(expectedSites));
         foreach(var site in ProductionAnomalySite.ActiveSites)
         {
             var active=typeof(ProductionAnomalySite).GetField("activeEvent",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(site);

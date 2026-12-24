@@ -138,4 +138,193 @@ public sealed class MissionProductionFlowTests
         map.Content.TryGetMarker(definition.TargetSectorId,out marker); Assert.That(marker.Marker.icon,Is.EqualTo("?")); Assert.That(marker.State,Is.EqualTo(SurfaceMarkerState.Revealed),"Underlying unknown record survives the mission overlay");
     }
 }
+
+public sealed class RelayInvestigationFlowTests
+{
+    const string Id = "MISSION_RELAY_TRACE";
+    const string StartSceneKey = "Subject42.RelayInvestigation.StartScene";
+    const string Output = "Artifacts/GeneratedQA/Missions";
+    static T Read<T>(Object target,string field)=>(T)target.GetType().GetField(field,BindingFlags.Instance|BindingFlags.NonPublic).GetValue(target);
+    static IEnumerator Ready(string scene) => CoreTestSupport.Await(() => SceneManager.GetActiveScene().name == scene &&
+        !SceneTransitionOverlay.IsTransitioning && ProductionSceneComposition.Active is { IsReady:true } &&
+        (scene != "MVP" || Object.FindFirstObjectByType<OrbitalStationRuntime>() is { IsInitialized:true }));
+    static void Click(Button button)
+    {
+        Assert.That(button, Is.Not.Null);
+        Assert.That(button.isActiveAndEnabled && button.IsInteractable(), Is.True, button.name);
+        button.onClick.Invoke();
+    }
+    [UnityTearDown] public IEnumerator Restore()
+    {
+        if (Application.isPlaying) { Time.timeScale = 1; yield return new ExitPlayMode(); }
+        string prior = SessionState.GetString(StartSceneKey, null);
+        if (prior != null) EditorSceneManager.playModeStartScene = string.IsNullOrEmpty(prior) ? null : AssetDatabase.LoadAssetAtPath<SceneAsset>(prior);
+        SessionState.EraseString(StartSceneKey);
+        PlayerPrefs.EndSandbox();
+    }
+    [UnityTest, Timeout(180000)] public IEnumerator D2OperatorRealRelayVictoryAndEvidence()
+    {
+        PlayerPrefs.BeginSandbox(true);
+        PlayerPrefs.SetInt(BunkerIntroController.ViewedPreferenceKey, 1);
+        PlayerPrefs.SetInt(TutorialController.CompletionKey, 1);
+        SessionState.SetString(StartSceneKey, AssetDatabase.GetAssetPath(EditorSceneManager.playModeStartScene));
+        EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(EscapeProtocolTests.BunkerPath);
+        yield return new EnterPlayMode();
+        yield return ExerciseRelayInvestigation();
+    }
+    // Create captured fixture variables only after Unity reloads the domain.
+    static IEnumerator ExerciseRelayInvestigation()
+    {
+        yield return Ready(RunEndService.BunkerSceneName);
+        var meta = MetaProgressionManager.Instance;
+        var map = meta.SurfaceMap;
+        var missions = meta.Missions;
+        var provider = Object.FindFirstObjectByType<MissionProvider>();
+        Assert.That(provider, Is.Not.Null);
+        Assert.That(provider.GetMission()?.MissionId, Is.Not.EqualTo(Id), "D2 investigation must not be offered while D2 is locked.");
+        // Seed the already-tested first victory to concentrate this test on the next expedition.
+        Assert.That(map.TrySelect("D1"), Is.True);
+        Assert.That(map.TryBuildRunConfig(out var first), Is.True);
+        Assert.That(map.CompleteVictory(first, RunEndReason.Victory, true), Is.True);
+        Assert.That(provider.GetMission()?.MissionId, Is.EqualTo(Id));
+        provider.Interact(); yield return null;
+        var panel = Object.FindFirstObjectByType<BunkerMissionPanel>();
+        Assert.That(panel, Is.Not.Null);
+        var bodyText = Read<TMP_Text>(panel,"body");
+        var language = LocalizationService.Instance;
+        foreach(var locale in new[]{GameLanguage.Russian,GameLanguage.English})
+        {
+            language.SetLanguage(locale); yield return null;
+            Assert.That(bodyText.text, Does.Contain(language.Get("mission.relay.offer")));
+            bodyText.ForceMeshUpdate(); Assert.That(bodyText.isTextOverflowing, Is.False);
+        }
+        System.IO.Directory.CreateDirectory(Output);
+        ScreenCapture.CaptureScreenshot(Output+"/relay-trace-offer.png"); yield return null;
+        Click(Read<Button>(panel,"actionButton"));
+        Assert.That(missions.GetState(Id), Is.EqualTo(MissionState.Active));
+        panel.Hide();
+        RunSelectionManager.Instance.SelectCharacter(AssetDatabase.LoadAssetAtPath<CharacterData>("Assets/_Project/Data/Characters/01_Gera.asset"));
+        var starter = Object.FindFirstObjectByType<BunkerRunStarter>();
+        Object.FindFirstObjectByType<BunkerPanelManager>().OpenDepthSelect(starter.transform);
+        yield return null;
+        var graph = Read<RunRouteGraph>(starter,"surfaceGraph");
+        var entry = graph.Entries.Single(node => ((SurfaceSectorDefinition)typeof(RouteNode).GetProperty("Expedition", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(node)).Id == "D2");
+        var routeButton = GameObject.Find($"Route location {entry.SectorNumber}-{entry.Row+1}").GetComponent<Button>();
+        Click(routeButton); yield return null;
+        var card = Object.FindFirstObjectByType<SurfaceRouteCard>();
+        var title = Read<TMP_Text>(card,"title");
+        var badge = Read<TMP_Text>(routeButton.GetComponentInParent<SurfaceRouteNode>(),"duration");
+        var difficulty = Read<TMP_Text>(routeButton.GetComponentInParent<SurfaceRouteNode>(),"difficulty");
+        foreach(var locale in new[]{GameLanguage.Russian,GameLanguage.English})
+        {
+            language.SetLanguage(locale); yield return null;
+            Assert.That(title.text, Does.Contain(language.Get("mission.relay.route")));
+            Assert.That(badge.text, Does.StartWith("D2"));
+            Assert.That(difficulty.text, Does.StartWith("! "));
+            title.ForceMeshUpdate(); badge.ForceMeshUpdate(); difficulty.ForceMeshUpdate();
+            Assert.That(title.isTextOverflowing || title.isTextTruncated || badge.isTextOverflowing || badge.isTextTruncated || difficulty.isTextOverflowing || difficulty.isTextTruncated, Is.False);
+        }
+        ScreenCapture.CaptureScreenshot(Output+"/relay-trace-map.png"); yield return null;
+        Click(Read<Button>(card,"launch")); yield return null;
+        var tasks = Object.FindFirstObjectByType<ExpeditionTaskPicker>();
+        Assert.That(tasks, Is.Not.Null); Click(Read<Button>(tasks,"launchButton"));
+        float loadDeadline=Time.realtimeSinceStartup+30f;
+        while((SceneManager.GetActiveScene().name!="MVP"||SceneTransitionOverlay.IsTransitioning||RunStateManager.Instance?.CurrentConfig==null||
+            Object.FindFirstObjectByType<OrbitalStationRuntime>() is not {IsInitialized:true})&&Time.realtimeSinceStartup<loadDeadline)yield return null;
+        var run = RunStateManager.Instance;
+        Assert.That(run,Is.Not.Null,"RunState is initialized after the actual route launch.");
+        Debug.Log("[Relay trace QA] Run ready");
+        var config = run.CurrentConfig;
+        Assert.That(config,Is.Not.Null);
+        Assert.That(config.SectorId, Is.EqualTo("D2"));
+        Assert.That(run.IsDevelopmentRun, Is.False);
+        var required = config.Content.GuaranteedEvents.Single();
+        Debug.Log("[Relay trace QA] Required event "+required.name);
+        var relay = Object.FindObjectsByType<OrbitalRelayEvent>(FindObjectsSortMode.None).FirstOrDefault(e=>e!=null&&e.SourcePrefab==required&&!e.IsCompleted);
+        Assert.That(relay, Is.Not.Null);
+        Debug.Log("[Relay trace QA] Event found");
+        var spawner = Object.FindFirstObjectByType<CharacterSpawner>();
+        Assert.That(spawner,Is.Not.Null);
+        var player = spawner.SpawnedPlayer;
+        Assert.That(player,Is.Not.Null);
+        var playerHealth = player.GetComponent<PlayerHealth>();
+        Assert.That(playerHealth,Is.Not.Null);
+        playerHealth.DebugInvulnerable = true;
+        var enemies=Object.FindFirstObjectByType<EnemySpawner>();
+        Assert.That(enemies,Is.Not.Null);
+        enemies.StopSpawning();
+        var station = spawner.Station;
+        Assert.That(station, Is.Not.Null, "CharacterSpawner must expose the actual initialized station.");
+        var rig = station.Rig;
+        Assert.That(rig, Is.Not.Null, "The D2 route must use the directed rig.");
+        Assert.That(rig.Build, Is.Not.Null);
+        var weapon = rig.Build.Items.FirstOrDefault(w=>w.IsWeapon);
+        Assert.That(weapon, Is.Not.Null, "Fresh profile has a starter weapon.");
+        var body = player.GetComponent<Rigidbody2D>();
+        Assert.That(body, Is.Not.Null);
+        Debug.Log("[Relay trace QA] Station and start weapon ready.");
+        void Move(Vector2 point) { body.position=point; body.transform.position=point; body.linearVelocity=Vector2.zero; Physics2D.SyncTransforms(); }
+        var start = Read<CircleCollider2D>(relay,"startArea");
+        Assert.That(start, Is.Not.Null);
+        Move(start.transform.TransformPoint(start.offset));
+        yield return CoreTestSupport.Await(()=>relay.CanInteract);
+        OrbitalRelayResult? result = null;
+        relay.Finished += value=>result=value;
+        relay.Interact(); Assert.That(relay.IsStarted, Is.True);
+        float deadline=Time.realtimeSinceStartup+30f;
+        while(relay!=null && relay.Snapshot.Phase==OrbitalRelayPhase.Stabilization && Time.realtimeSinceStartup<deadline)
+        {
+            Assert.That(relay.ActiveNode.TryGetContactCircle(out var node,out _), Is.True);
+            var direction=(node-(Vector2)relay.transform.position).normalized;
+            station.State.TelekineticAngle=Vector2.SignedAngle(weapon.Center,direction);
+            Move(node-direction*(rig.CellSpacing*weapon.Center.magnitude)); yield return null;
+        }
+        Assert.That(relay.Snapshot.StabilizationActivations, Is.EqualTo(relay.RequiredActivations));
+        yield return CoreTestSupport.Await(()=>result.HasValue);
+        Assert.That(result.Value.Success, Is.True);
+        Assert.That(missions.GetState(Id), Is.EqualTo(MissionState.ObjectiveCompleted));
+        Assert.That(missions.Claim(Id), Is.False);
+        if(UpgradeManager.Instance.IsChoosingUpgrade) Assert.That(UpgradeManager.Instance.DebugSelectCurrentChoice(0),Is.True);
+        yield return CoreTestSupport.Await(()=>UpgradeManager.Instance.IsRewardQueueIdle);
+        // Accelerate the five ordinary timers, but leave through the actual exit and route selection.
+        for(int sector=1;sector<=RunRoute.FinalSector;sector++)
+        {
+            Assert.That(run.CurrentSector.SectorNumber, Is.EqualTo(sector));
+            Object.FindFirstObjectByType<CharacterSpawner>().SpawnedPlayer.GetComponent<PlayerHealth>().DebugInvulnerable=true;
+            Object.FindFirstObjectByType<EnemySpawner>().StopSpawning();
+            yield return CoreTestSupport.LeaveSectorViaExit();
+            if(sector==RunRoute.FinalSector)break;
+            var choices=Object.FindFirstObjectByType<LevelChoiceManager>();
+            yield return CoreTestSupport.Await(()=>choices.IsChoosing);
+            Assert.That(choices.DebugSelectFirstRule(),Is.True);
+            yield return CoreTestSupport.Await(()=>!SceneTransitionOverlay.IsTransitioning&&run.CurrentSector.SectorNumber==sector+1&&RunFlowController.Instance is {Phase:RunPhase.NormalSector});
+        }
+        var flow=RunFlowController.Instance;
+        yield return CoreTestSupport.Await(()=>flow.FinalBoss!=null&&flow.Phase==RunPhase.FinalBossCombat);
+        flow.FinalBoss.TakeDamage(flow.FinalBoss.CurrentHealth*2,flow.FinalBoss.transform.position);
+        yield return Ready(RunEndService.BunkerSceneName);
+        Assert.That(missions.GetState(Id), Is.EqualTo(MissionState.ReadyToTurnIn));
+        provider=Object.FindFirstObjectByType<MissionProvider>(); provider.Interact(); yield return null;
+        panel=Object.FindFirstObjectByType<BunkerMissionPanel>(); bodyText=Read<TMP_Text>(panel,"body");
+        foreach(var locale in new[]{GameLanguage.Russian,GameLanguage.English})
+        {
+            language.SetLanguage(locale); yield return null;
+            Assert.That(bodyText.text, Does.Contain(language.Get("mission.relay.complete")));
+            bodyText.ForceMeshUpdate(); Assert.That(bodyText.isTextOverflowing || bodyText.isTextTruncated, Is.False);
+            var actionLabel = Read<Button>(panel,"actionButton").GetComponentInChildren<TMP_Text>();
+            actionLabel.ForceMeshUpdate(); Assert.That(actionLabel.isTextOverflowing || actionLabel.isTextTruncated, Is.False);
+            yield return new WaitForEndOfFrame();
+            ScreenCapture.CaptureScreenshot(Output+"/relay-trace-evidence-"+locale+".png"); yield return null;
+        }
+        ScreenCapture.CaptureScreenshot(Output+"/relay-trace-evidence.png"); yield return null;
+        int before=CurrencyManager.Instance.TotalGold;
+        Click(Read<Button>(panel,"actionButton"));
+        Assert.That(CurrencyManager.Instance.TotalGold-before, Is.EqualTo(missions.Find(Id).Reward.Gold));
+        Assert.That(missions.GetState(Id), Is.EqualTo(MissionState.Completed));
+        var reloaded = new MissionService(missions.Catalog,map.Definition,new PlayerPrefsMissionStorage(map.Definition.Id));
+        Assert.That(reloaded.GetState(Id), Is.EqualTo(MissionState.Completed));
+        Assert.That(reloaded.Claim(Id), Is.False);
+    }
+}
+
 #endif

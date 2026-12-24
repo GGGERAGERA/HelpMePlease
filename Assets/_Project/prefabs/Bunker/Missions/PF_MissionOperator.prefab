@@ -339,6 +339,7 @@ MonoBehaviour:
   panelManager: {fileID: 0}
   providerName: OPERATOR
   missionIds:
+  - MISSION_RELAY_TRACE
   - MISSION_SIGNAL_TRACE
   interactionArrow: {fileID: 8405000000000000002}
 --- !u!114 &9128467285566549154

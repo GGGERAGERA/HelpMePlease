@@ -22,6 +22,7 @@ public sealed class MissionProvider : MonoBehaviour, IBunkerInteractable
             {
                 if(!service.IsAvailable(id))continue;
                 var state=service.GetState(id);
+                if(state==MissionState.Available && OfferLocked(service.Find(id))) continue;
                 if(state==MissionState.Available||state==MissionState.ReadyToTurnIn)return true;
             }
             return false;
@@ -62,9 +63,11 @@ public sealed class MissionProvider : MonoBehaviour, IBunkerInteractable
         {
             var definition=service.Find(id); if(definition==null)continue;
             var state=service.GetState(id);
-            if(state==MissionState.Available&&!service.IsAvailable(id))
+            if(state==MissionState.Available && OfferLocked(definition)) continue;
+            if(state!=MissionState.Completed&&!service.IsAvailable(id))
             {
-                if(showUnavailableStatus && unavailable==null) unavailable=definition;
+                // Archived assignments keep their read-only state but never eclipse a live story.
+                if((showUnavailableStatus||state!=MissionState.Available) && unavailable==null) unavailable=definition;
                 continue;
             }
             int priority=state==MissionState.ReadyToTurnIn?4:state==MissionState.Available?3:state==MissionState.Active||state==MissionState.ObjectiveCompleted?2:1;
@@ -72,6 +75,8 @@ public sealed class MissionProvider : MonoBehaviour, IBunkerInteractable
         }
         return selected ?? unavailable;
     }
+    private static bool OfferLocked(MissionDefinition definition) => definition != null && definition.OfferAfterTargetUnlocked &&
+        (MetaProgressionManager.Instance?.SurfaceMap == null || MetaProgressionManager.Instance.SurfaceMap.GetStatus(definition.TargetSectorId) == SurfaceSectorStatus.Locked);
     public void Interact()
     { if(CanInteract)panelManager.OpenMission(this); }
 }

@@ -17,6 +17,7 @@ public static class MissionProductionAuthoring
 {
     public const string CatalogPath="Assets/_Project/Data/Missions/MissionCatalog_Production.asset";
     public const string MissionPath="Assets/_Project/Data/Missions/MISSION_SIGNAL_TRACE.asset";
+    public const string RelayMissionPath="Assets/_Project/Data/Missions/MISSION_RELAY_TRACE.asset";
     public const string ProviderPath="Assets/_Project/prefabs/Bunker/Missions/PF_MissionOperator.prefab";
     public const string PanelPath="Assets/_Project/prefabs/Bunker/Missions/PF_MissionPanel.prefab";
     const string Output="Artifacts/GeneratedQA/Missions";
@@ -86,7 +87,24 @@ public static class MissionProductionAuthoring
                 Set(m,"offerText","Мы поймали нестабильный сигнал.\nПроверь сектор D1 и найди источник."); Set(m,"description","Locate the signal source.");
                 Set(m,"objectives",new MissionObjectiveDefinition[]{objective}); Set(m,"reward",reward); Set(m,"presentation",content);
             });
-            var catalog=Asset<MissionCatalog>(CatalogPath,c=>Set(c,"missions",new[]{mission}));
+            var relayTemplate=AssetDatabase.LoadAssetAtPath<SurfaceSectorContent>("Assets/_Project/Data/SurfaceMap/Content_RelaySignal.asset");
+            if(relayTemplate==null||!relayTemplate.AvailableInProduction)throw new InvalidOperationException("Production Relay content is missing.");
+            var relayContent=Asset<SurfaceSectorContent>("Assets/_Project/Data/Missions/Content_RelayTrace.asset",c=>
+            {
+                c.id="mission-relay-trace"; c.marker=marker; c.title="mission.relay.title"; c.description="mission.relay.description";
+                c.requiredEvent=relayTemplate.requiredEvent; c.requiredEventTag=relayTemplate.requiredEventTag; c.completionState=relayTemplate.completionState;
+                c.experienceMultiplier=c.goldMultiplier=c.threatGrowthMultiplier=c.spawnPressureMultiplier=1;
+            });
+            var relayObjective=Asset<CompleteEventObjectiveDefinition>("Assets/_Project/Data/Missions/Objective_RelayTrace.asset",o=>
+            { Set(o,"id","investigate-relay"); Set(o,"description","mission.relay.objective"); Set(o,"content",relayContent); });
+            var relayMission=Asset<MissionDefinition>(RelayMissionPath,m=>
+            {
+                Set(m,"missionId","MISSION_RELAY_TRACE"); Set(m,"targetSectorId","D2"); Set(m,"title","mission.relay.title");
+                Set(m,"offerText","mission.relay.offer"); Set(m,"description","mission.relay.description"); Set(m,"routeLabel","mission.relay.route");
+                Set(m,"completionText","mission.relay.complete"); Set(m,"offerAfterTargetUnlocked",true);
+                Set(m,"objectives",new MissionObjectiveDefinition[]{relayObjective}); Set(m,"reward",reward); Set(m,"presentation",relayContent);
+            });
+            var catalog=Asset<MissionCatalog>(CatalogPath,c=>Set(c,"missions",new[]{mission,relayMission}));
             // Validate data without touching player storage.
             var map=AssetDatabase.LoadAssetAtPath<SurfaceMapDefinition>(SurfaceMapProductionAuthoring.MapPath);
             new MissionService(catalog,map,new ValidationStorage());
@@ -95,7 +113,7 @@ public static class MissionProductionAuthoring
             try { Set(composition.GetComponent<ProductionSceneComposition>(),"missions",catalog); PrefabUtility.SaveAsPrefabAsset(composition,compositionPath); }
             finally { PrefabUtility.UnloadPrefabContents(composition); }
             if(AssetDatabase.LoadAssetAtPath<GameObject>(PanelPath)==null)BuildPanel();
-            if(AssetDatabase.LoadAssetAtPath<GameObject>(ProviderPath)==null)BuildProvider(mission);
+            if(AssetDatabase.LoadAssetAtPath<GameObject>(ProviderPath)==null)BuildProvider(relayMission,mission);
             var manager=All<BunkerPanelManager>(scene).Single();
             var panel=All<BunkerMissionPanel>(scene).SingleOrDefault();
             if(panel==null)
@@ -116,7 +134,7 @@ public static class MissionProductionAuthoring
         }
         finally { if(opened)EditorSceneManager.CloseScene(scene,true); if(prior.IsValid()&&prior.isLoaded)SceneManager.SetActiveScene(prior); }
     }
-    static void BuildProvider(MissionDefinition mission)
+    static void BuildProvider(params MissionDefinition[] missions)
     {
         var source=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/prefabs/Bunker/PF_EscapeProtocolStation.prefab");
         var art=source.GetComponentsInChildren<SpriteRenderer>(true).Where(r=>r.sprite!=null).OrderByDescending(r=>r.sprite.bounds.size.sqrMagnitude).First();
@@ -126,7 +144,7 @@ public static class MissionProductionAuthoring
         sprite.color=new Color(.4f,.88f,.94f); sprite.sortingLayerID=art.sortingLayerID; sprite.sortingOrder=art.sortingOrder;
         root.transform.localScale=Vector3.one;
         var collider=root.AddComponent<BoxCollider2D>(); collider.isTrigger=true; collider.size=Vector2.Max(sprite.sprite.bounds.size,new Vector2(.6f,.6f));
-        var provider=root.AddComponent<MissionProvider>(); Set(provider,"missionIds",new[]{mission.MissionId});
+        var provider=root.AddComponent<MissionProvider>(); Set(provider,"missionIds",missions.Select(m=>m.MissionId).ToArray());
         root.AddComponent<BunkerInteractableCollider>(); root.AddComponent<BunkerHoverOutline>();
         var label=new GameObject("Operator label",typeof(TextMeshPro)); label.transform.SetParent(root.transform,false); label.transform.localPosition=new Vector3(0,1,0);
         var text=label.GetComponent<TextMeshPro>(); text.font=AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/_Project/Fonts/Subject42 Intro SDF.asset");

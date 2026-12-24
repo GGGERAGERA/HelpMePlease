@@ -23,6 +23,8 @@ public sealed class SurfaceRouteCard : MonoBehaviour
         // The entry is a permanent expedition; later nodes are local sector slots.
         title.text = node.Expedition != null ? F("route.expedition_name", node.Expedition.Id) : F("route.node.name", node.Row + 1);
 
+        var assignment = node.Expedition != null ? MetaProgressionManager.Instance?.Missions?.ActiveAssignmentAt(node.Expedition.Id) : null;
+        if (assignment != null) title.text = node.Expedition.Id + " · " + L(assignment.RouteLabel);
         modifierLabel.text = L("route.weather");
         durationLabel.text = L("route.duration");
         rewardLabel.text = L("route.reward");

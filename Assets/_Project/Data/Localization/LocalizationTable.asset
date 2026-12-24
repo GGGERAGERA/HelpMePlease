@@ -1165,6 +1165,57 @@ MonoBehaviour:
   - key: hud.wind.next
     ru: "ДАЛЕЕ"
     en: "NEXT"
+  - key: mission.relay.route
+    ru: "СЛЕД"
+    en: "TRACE"
+  - key: mission.relay.title
+    ru: "СЛЕД ПАКЕТА"
+    en: "PACKET TRACE"
+  - key: mission.relay.offer
+    ru: "Ретранслятор D2 поймал пакет из запечатанного блока F1. Стабилизируй его и вернись за расшифровкой."
+    en: "The D2 relay caught a packet from sealed block F1. Stabilize the relay and return for decryption."
+  - key: mission.relay.description
+    ru: "Стабилизируй ретранслятор в D2. Заверши вылазку победой."
+    en: "Stabilize a relay in D2. Complete the expedition with a victory."
+  - key: mission.relay.objective
+    ru: "Стабилизировать ретранслятор"
+    en: "Stabilize the relay"
+  - key: mission.relay.complete
+    ru: "Пакет отправлен до твоего пробуждения. Источник — F1. Открой шлюз через Протокол эвакуации."
+    en: "The packet was sent before you woke. Source: F1. Open the gate via the Escape Protocol."
+  - key: mission.ui.operator
+    ru: "ОПЕРАТОР"
+    en: "OPERATOR"
+  - key: mission.ui.leave
+    ru: "УЙТИ"
+    en: "LEAVE"
+  - key: mission.ui.gold
+    ru: "{0} ЗОЛОТА"
+    en: "{0} GOLD"
+  - key: mission.ui.reward
+    ru: "НАГРАДА"
+    en: "REWARD"
+  - key: mission.ui.accept
+    ru: "ПРИНЯТЬ"
+    en: "ACCEPT"
+  - key: mission.ui.completed
+    ru: "{0} — ВЫПОЛНЕНО"
+    en: "{0} COMPLETE"
+  - key: mission.ui.verified
+    ru: "ЦЕЛЬ ПОДТВЕРЖДЕНА"
+    en: "OBJECTIVE VERIFIED"
+  - key: mission.ui.claim
+    ru: "ЗАБРАТЬ НАГРАДУ"
+    en: "CLAIM REWARD"
+  - key: mission.ui.closed
+    ru: "Награда получена. Задание закрыто."
+    en: "Reward claimed. Assignment closed."
+  - key: mission.ui.sector
+    ru: "Сектор {0}"
+    en: "Sector {0}"
+  - key: mission.ui.extract
+    ru: "Заверши вылазку победой, чтобы сохранить данные."
+    en: "Win the expedition to secure the evidence."
   - key: hud.condition
     ru: "УСЛОВИЕ"
     en: "CONDITION"

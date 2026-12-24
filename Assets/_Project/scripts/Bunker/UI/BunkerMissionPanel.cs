@@ -16,32 +16,39 @@ public sealed class BunkerMissionPanel : MonoBehaviour
         Unsubscribe(); provider=source; service=MetaProgressionManager.Instance?.Missions;
         mission=provider!=null?provider.GetMission():null;
         if(service==null||mission==null)return;
-        gameObject.SetActive(true); service.Changed+=Refresh; Refresh();
+        gameObject.SetActive(true); service.Changed+=Refresh;
+        LocalizationService.EnsureExists().LanguageChanged += RefreshLanguage; Refresh();
     }
+    private static string L(string key) => LocalizationService.EnsureExists().Get(key);
+    private static string F(string key, params object[] args) => string.Format(L(key), args);
+    private void RefreshLanguage(GameLanguage _) => Refresh();
     private void Refresh()
     {
         if(service==null||mission==null||provider==null) { Hide(); return; }
-        speaker.text=provider.ProviderName;
+        speaker.text=L(provider.ProviderName=="OPERATOR"?"mission.ui.operator":provider.ProviderName);
+        leaveButton.GetComponentInChildren<TMP_Text>().text=L("mission.ui.leave");
         var state=service.GetState(mission.MissionId);
-        string reward=mission.Reward.Gold+" GOLD";
+        string reward=F("mission.ui.gold",mission.Reward.Gold);
+        string title=L(mission.Title);
+        string completion=string.IsNullOrEmpty(mission.CompletionText)?string.Empty:L(mission.CompletionText)+"\n\n";
         var actionLabel=actionButton.GetComponentInChildren<TMP_Text>();
         if (state!=MissionState.Completed && !service.IsAvailable(mission.MissionId))
         {
             actionButton.gameObject.SetActive(false); actionButton.interactable=false;
-            body.text=mission.Title+"\n\n"+LocalizationService.Instance.Get(SurfaceSectorContent.UnavailableStatusKey)+
+            body.text=title+"\n\n"+LocalizationService.Instance.Get(SurfaceSectorContent.UnavailableStatusKey)+
                 "\n\n"+LocalizationService.Instance.Get(SurfaceSectorContent.UnavailableDescriptionKey);
             return;
         }
         actionButton.gameObject.SetActive(state==MissionState.Available||state==MissionState.ReadyToTurnIn);
         actionButton.interactable=state==MissionState.Available||state==MissionState.ReadyToTurnIn;
         if(state==MissionState.Available)
-        { body.text=mission.OfferText+"\n\n<size=16>REWARD  "+reward+"</size>"; actionLabel.text="ACCEPT"; }
+        { body.text=title+"\n\n"+L(mission.OfferText)+"\n\n<size=16>"+L("mission.ui.reward")+"  "+reward+"</size>"; actionLabel.text=L("mission.ui.accept"); }
         else if(state==MissionState.ReadyToTurnIn)
-        { body.text=mission.Title+" COMPLETE\n\n<color=#6BD9B5>OBJECTIVE VERIFIED</color>\n\nREWARD  "+reward; actionLabel.text="CLAIM REWARD"; }
+        { body.text=F("mission.ui.completed",title)+"\n\n"+completion+"<color=#6BD9B5>"+L("mission.ui.verified")+"</color>\n"+L("mission.ui.reward")+"  "+reward; actionLabel.text=L("mission.ui.claim"); }
         else if(state==MissionState.Completed)
-        { body.text=mission.Title+" COMPLETE\n\nReward claimed.\nAssignment closed."; }
+        { body.text=F("mission.ui.completed",title)+"\n\n"+completion+L("mission.ui.closed"); }
         else
-        { body.text=mission.Title+"\nSector "+mission.TargetSectorId+"\n\n"+mission.Description+(state==MissionState.ObjectiveCompleted?"\n\nExtract successfully to secure the evidence.":""); }
+        { body.text=title+"\n"+F("mission.ui.sector",mission.TargetSectorId)+"\n\n"+L(mission.Description)+(state==MissionState.ObjectiveCompleted?"\n\n"+L("mission.ui.extract"):""); }
     }
     private void Act()
     {
@@ -52,5 +59,5 @@ public sealed class BunkerMissionPanel : MonoBehaviour
     }
     public void Hide() { gameObject.SetActive(false); }
     private void OnDisable() => Unsubscribe();
-    private void Unsubscribe() { if(service!=null)service.Changed-=Refresh; }
+    private void Unsubscribe() { if(service!=null)service.Changed-=Refresh; if(LocalizationService.Instance!=null)LocalizationService.Instance.LanguageChanged-=RefreshLanguage; }
 }

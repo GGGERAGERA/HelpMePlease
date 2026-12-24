@@ -53,6 +53,48 @@ public sealed class FalseSignalAvailabilityTests
         var service=new MissionService(catalog,map,new MissionServiceTests.Storage());
         Assert.That(service.Accept("MISSION_SIGNAL_TRACE"),Is.False);
     }
+    [Test] public void RelayInvestigationUsesReachableD2AndClaimsOnlyAfterVictory()
+    {
+        const string id = "MISSION_RELAY_TRACE";
+        var definition = AssetDatabase.LoadAssetAtPath<SurfaceMapDefinition>(SurfaceMapProductionAuthoring.MapPath);
+        var catalog = AssetDatabase.LoadAssetAtPath<MissionCatalog>(MissionProductionAuthoring.CatalogPath);
+        var storage = new MissionServiceTests.Storage();
+        var missions = new MissionService(catalog, definition, storage);
+        var map = new SurfaceMapService(definition, new SurfaceMarkerTests.Storage());
+        map.Content.RegisterSource(missions);
+        Assert.That(missions.IsAvailable(id), Is.True, "A real Relay investigation must be authored; leave False Signal disabled.");
+        var mission = missions.Find(id);
+        Assert.That(mission.TargetSectorId, Is.EqualTo("D2"));
+        Assert.That(missions.Accept("MISSION_SIGNAL_TRACE"), Is.False);
+        Assert.That(map.TrySelect("D2"), Is.False);
+        Assert.That(map.TrySelect("D1"), Is.True);
+        Assert.That(map.TryBuildRunConfig(out var first), Is.True);
+        Assert.That(map.CompleteVictory(first, RunEndReason.Victory, true), Is.True);
+        Assert.That(map.TrySelect("D2"), Is.True);
+        Assert.That(missions.Accept(id), Is.True);
+        Assert.That(map.TryBuildRunConfig(out var config), Is.True);
+        var required = config.Content.GuaranteedEvents.Single();
+        Assert.That(required, Is.InstanceOf<OrbitalRelayEvent>());
+        Assert.That(map.Content.TryGetMarker("D2", out var marker), Is.True);
+        Assert.That(marker.Marker.icon, Is.EqualTo("!"));
+        missions.Observe(new MissionObjectiveSignal(first, 1, "CompleteEvent", required, "hold_zone"));
+        Assert.That(missions.GetState(id), Is.EqualTo(MissionState.Active));
+        missions.Observe(new MissionObjectiveSignal(config, 1, "CompleteEvent", required, "hold_zone"));
+        Assert.That(missions.GetState(id), Is.EqualTo(MissionState.ObjectiveCompleted));
+        missions.FinishRun(config, 1, RunEndReason.PlayerDied, false);
+        missions.ArriveAtBunker();
+        Assert.That(missions.GetState(id), Is.EqualTo(MissionState.Active));
+        Assert.That(missions.Claim(id), Is.False);
+        missions.Observe(new MissionObjectiveSignal(config, 2, "CompleteEvent", required, "hold_zone"));
+        missions.FinishRun(config, 2, RunEndReason.Victory, true);
+        missions.ArriveAtBunker();
+        Assert.That(missions.GetState(id), Is.EqualTo(MissionState.ReadyToTurnIn));
+        Assert.That(missions.Claim(id), Is.True);
+        Assert.That(storage.gold, Is.EqualTo(mission.Reward.Gold));
+        Assert.That(new MissionService(catalog, definition, storage).Claim(id), Is.False);
+        Assert.That(storage.claims, Is.EqualTo(1));
+    }
+
     [TestCase(MissionState.Active)]
     [TestCase(MissionState.ObjectiveCompleted)]
     [TestCase(MissionState.ReadyToTurnIn)]

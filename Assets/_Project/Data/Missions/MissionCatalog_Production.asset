@@ -14,3 +14,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MissionCatalog
   missions:
   - {fileID: 11400000, guid: 27d8b953f464049479999d59a26a1f42, type: 2}
+  - {fileID: 11400000, guid: 867b83f249994f7585a8ef76f459569e, type: 2}

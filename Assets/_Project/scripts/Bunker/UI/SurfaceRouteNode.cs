@@ -30,7 +30,8 @@ public sealed class SurfaceRouteNode : MonoBehaviour
             duration.text = node.Expedition.Id + "  " + SurfaceRouteCard.Duration(node);
         }
         else duration.text = SurfaceRouteCard.Duration(node);
-        difficulty.text = SurfaceRouteCard.Difficulty(node).ToUpperInvariant();
+        bool assignment = node.Expedition != null && MetaProgressionManager.Instance?.Missions?.ActiveAssignmentAt(node.Expedition.Id) != null;
+        difficulty.text = (assignment ? "! " : string.Empty) + SurfaceRouteCard.Difficulty(node).ToUpperInvariant();
     }
 
     private Color idleFace, idleBadge;
