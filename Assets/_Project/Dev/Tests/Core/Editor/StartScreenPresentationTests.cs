@@ -56,6 +56,33 @@ public sealed class StartScreenPresentationTests
     }
 
     [Test]
+    public void ProductionActionsUseOneNeonButtonStyle()
+    {
+        var paths = new[] {
+            ("UI/SettingsPanel/SettingsPanel.prefab", "BackButton"),
+            ("UI/Stations/CharacterSelectionWindow.prefab", "BackButton"),
+            ("UI/Stations/CharacterSelectionWindow.prefab", "UpgradeStationButton"),
+            ("Bunker/Missions/PF_MissionPanel.prefab", "Leave"),
+            ("UI/SurfaceMap/PF_SurfaceMap.prefab", "WithoutTask"),
+            ("UI/StartScreen/PF_TitleButton.prefab", "PF_TitleButton"),
+            ("UI/Authored/DeathResultWindow.prefab", "BackButton"),
+            ("UI/Stations/OrbitalSlotPanel.prefab", "Close")
+        };
+        var mint = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/art/UI/Workshop42/Console/Mint.png");
+        Assert.That(mint, Is.Not.Null);
+        foreach (var (path, name) in paths)
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/prefabs/" + path);
+            var button = asset.GetComponentsInChildren<Button>(true).Single(x => x.name == name);
+            Assert.That(button, Is.TypeOf<PixelMenuButton>(), path + "/" + name);
+            Assert.That(button.transition, Is.EqualTo(Selectable.Transition.SpriteSwap));
+            Assert.That(button.spriteState.highlightedSprite, Is.SameAs(mint));
+            Assert.That(button.spriteState.selectedSprite, Is.SameAs(mint));
+            Assert.That(button.spriteState.disabledSprite, Is.Not.SameAs(mint));
+        }
+    }
+
+    [Test]
     public void SharedSettingsOfferWindowMode()
     {
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
@@ -193,6 +220,17 @@ public sealed class StartScreenPresentationTests
         Assert.That(settings.IsOpen, Is.True);
         Assert.That(menu.interactable, Is.False);
         AssertWindowModeSelectionPersists(settings);
+        yield return null;
+        var backButton = settings.GetComponentsInChildren<Button>(true).Single(x => x.name == "BackButton");
+        var backFace = (Image)backButton.targetGraphic;
+        backButton.OnPointerEnter(new PointerEventData(EventSystem.current));
+        yield return null;
+        Assert.That(backFace.overrideSprite, Is.SameAs(backButton.spriteState.highlightedSprite));
+        var backLabel = backButton.GetComponentInChildren<TMP_Text>();
+        Assert.That(backLabel.canvasRenderer.GetColor().grayscale, Is.LessThan(.3f), "Bright hover needs dark legible text.");
+        ScreenCapture.CaptureScreenshot("Artifacts/GeneratedQA/StartScreen/menu-settings-hover.png");
+        yield return new WaitForSecondsRealtime(.2f);
+        backButton.OnPointerExit(new PointerEventData(EventSystem.current));
         yield return null;
         ScreenCapture.CaptureScreenshot("Artifacts/GeneratedQA/StartScreen/menu-settings.png");
         yield return new WaitForSecondsRealtime(.4f);

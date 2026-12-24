@@ -360,9 +360,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 1151781358628158308}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
+  m_Script: {fileID: 11500000, guid: 719f147d6244a494cab7b99a6fb269a0, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Button
+  m_EditorClassIdentifier: Assembly-CSharp::PixelMenuButton
   m_Navigation:
     m_Mode: 0
     m_WrapAround: 0
@@ -370,7 +370,7 @@ MonoBehaviour:
     m_SelectOnDown: {fileID: 0}
     m_SelectOnLeft: {fileID: 0}
     m_SelectOnRight: {fileID: 0}
-  m_Transition: 1
+  m_Transition: 2
   m_Colors:
     m_NormalColor: {r: 0.85, g: 0.85, b: 0.85, a: 1}
     m_HighlightedColor: {r: 1, g: 1, b: 1, a: 1}
@@ -380,10 +380,10 @@ MonoBehaviour:
     m_ColorMultiplier: 1.18
     m_FadeDuration: 0.07
   m_SpriteState:
-    m_HighlightedSprite: {fileID: 0}
-    m_PressedSprite: {fileID: 0}
-    m_SelectedSprite: {fileID: 0}
-    m_DisabledSprite: {fileID: 0}
+    m_HighlightedSprite: {fileID: 21300000, guid: e52f9b70fab22bbcb7a4118e896c8f6e, type: 3}
+    m_PressedSprite: {fileID: 21300000, guid: e52f9b70fab22bbcb7a4118e896c8f6e, type: 3}
+    m_SelectedSprite: {fileID: 21300000, guid: e52f9b70fab22bbcb7a4118e896c8f6e, type: 3}
+    m_DisabledSprite: {fileID: 21300000, guid: a3587552fe71cd9d080f415aac04e94d, type: 3}
   m_AnimationTriggers:
     m_NormalTrigger: Normal
     m_HighlightedTrigger: Highlighted
@@ -395,6 +395,10 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
+  face: {fileID: 0}
+  label: {fileID: 0}
+  ownsAudio: 0
+  pressedOffset: {x: 0, y: -3}
 --- !u!1 &1351750469352496902
 GameObject:
   m_ObjectHideFlags: 0
@@ -1375,9 +1379,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 4145484278514424538}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
+  m_Script: {fileID: 11500000, guid: 719f147d6244a494cab7b99a6fb269a0, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Button
+  m_EditorClassIdentifier: Assembly-CSharp::PixelMenuButton
   m_Navigation:
     m_Mode: 0
     m_WrapAround: 0
@@ -1385,7 +1389,7 @@ MonoBehaviour:
     m_SelectOnDown: {fileID: 0}
     m_SelectOnLeft: {fileID: 0}
     m_SelectOnRight: {fileID: 0}
-  m_Transition: 1
+  m_Transition: 2
   m_Colors:
     m_NormalColor: {r: 0.85, g: 0.85, b: 0.85, a: 1}
     m_HighlightedColor: {r: 1, g: 1, b: 1, a: 1}
@@ -1395,10 +1399,10 @@ MonoBehaviour:
     m_ColorMultiplier: 1.18
     m_FadeDuration: 0.07
   m_SpriteState:
-    m_HighlightedSprite: {fileID: 0}
-    m_PressedSprite: {fileID: 0}
-    m_SelectedSprite: {fileID: 0}
-    m_DisabledSprite: {fileID: 0}
+    m_HighlightedSprite: {fileID: 21300000, guid: e52f9b70fab22bbcb7a4118e896c8f6e, type: 3}
+    m_PressedSprite: {fileID: 21300000, guid: e52f9b70fab22bbcb7a4118e896c8f6e, type: 3}
+    m_SelectedSprite: {fileID: 21300000, guid: e52f9b70fab22bbcb7a4118e896c8f6e, type: 3}
+    m_DisabledSprite: {fileID: 21300000, guid: a3587552fe71cd9d080f415aac04e94d, type: 3}
   m_AnimationTriggers:
     m_NormalTrigger: Normal
     m_HighlightedTrigger: Highlighted
@@ -1410,6 +1414,10 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
+  face: {fileID: 0}
+  label: {fileID: 0}
+  ownsAudio: 0
+  pressedOffset: {x: 0, y: -3}
 --- !u!1 &4240455688750532286
 GameObject:
   m_ObjectHideFlags: 0
@@ -2058,9 +2066,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 9207559178090686514}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
+  m_Script: {fileID: 11500000, guid: 719f147d6244a494cab7b99a6fb269a0, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Button
+  m_EditorClassIdentifier: Assembly-CSharp::PixelMenuButton
   m_Navigation:
     m_Mode: 0
     m_WrapAround: 0
@@ -2068,7 +2076,7 @@ MonoBehaviour:
     m_SelectOnDown: {fileID: 0}
     m_SelectOnLeft: {fileID: 0}
     m_SelectOnRight: {fileID: 0}
-  m_Transition: 1
+  m_Transition: 2
   m_Colors:
     m_NormalColor: {r: 0.85, g: 0.85, b: 0.85, a: 1}
     m_HighlightedColor: {r: 1, g: 1, b: 1, a: 1}
@@ -2078,10 +2086,10 @@ MonoBehaviour:
     m_ColorMultiplier: 1.18
     m_FadeDuration: 0.07
   m_SpriteState:
-    m_HighlightedSprite: {fileID: 0}
-    m_PressedSprite: {fileID: 0}
-    m_SelectedSprite: {fileID: 0}
-    m_DisabledSprite: {fileID: 0}
+    m_HighlightedSprite: {fileID: 21300000, guid: e52f9b70fab22bbcb7a4118e896c8f6e, type: 3}
+    m_PressedSprite: {fileID: 21300000, guid: e52f9b70fab22bbcb7a4118e896c8f6e, type: 3}
+    m_SelectedSprite: {fileID: 21300000, guid: e52f9b70fab22bbcb7a4118e896c8f6e, type: 3}
+    m_DisabledSprite: {fileID: 21300000, guid: a3587552fe71cd9d080f415aac04e94d, type: 3}
   m_AnimationTriggers:
     m_NormalTrigger: Normal
     m_HighlightedTrigger: Highlighted
@@ -2093,3 +2101,7 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
+  face: {fileID: 0}
+  label: {fileID: 0}
+  ownsAudio: 0
+  pressedOffset: {x: 0, y: -3}

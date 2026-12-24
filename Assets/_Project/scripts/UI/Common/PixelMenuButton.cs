@@ -9,49 +9,68 @@ public sealed class PixelMenuButton : Button
     [Header("Pixel presentation")]
     [SerializeField] private RectTransform face;
     [SerializeField] private TMP_Text label;
-    [SerializeField] private ColorBlock labelColors = ColorBlock.defaultColorBlock;
+    [SerializeField] private bool ownsAudio = true;
+    private Graphic runtimeLabel;
     [SerializeField] private Vector2 pressedOffset = new Vector2(0f, -3f);
+
+    protected override void OnEnable()
+    {
+        // Existing action controls keep their native click handlers, navigation and layout.
+        if (runtimeLabel == null)
+        {
+            runtimeLabel = label != null ? label : GetComponentInChildren<TMP_Text>(true);
+            if (runtimeLabel == null) runtimeLabel = GetComponentInChildren<Text>(true);
+        }
+        if (runtimeLabel != null) runtimeLabel.color = Color.white;
+        base.OnEnable();
+    }
 
     protected override void DoStateTransition(SelectionState state, bool instant)
     {
         base.DoStateTransition(state, instant);
-        // Selectable can initialize before serialized references are assigned in Editor.
-        if (face == null || label == null) return;
-        face.anchoredPosition = state == SelectionState.Pressed ? pressedOffset : Vector2.zero;
+        if (face != null) face.anchoredPosition = state == SelectionState.Pressed ? pressedOffset : Vector2.zero;
+        if (targetGraphic != null)
+        {
+            Color faceTint = state switch
+            {
+                SelectionState.Pressed => new Color(.73f, .85f, .86f),
+                SelectionState.Normal => new Color(.65f, .92f, 1f),
+                _ => Color.white
+            };
+            targetGraphic.CrossFadeColor(faceTint, 0f, true, true);
+        }
+        if (runtimeLabel == null) return;
         Color tint = state switch
         {
-            SelectionState.Highlighted => labelColors.highlightedColor,
-            SelectionState.Selected => labelColors.selectedColor,
-            SelectionState.Pressed => labelColors.pressedColor,
-            SelectionState.Disabled => labelColors.disabledColor,
-            _ => labelColors.normalColor
+            SelectionState.Highlighted or SelectionState.Selected or SelectionState.Pressed => Subject42UITheme.Background,
+            SelectionState.Disabled => Subject42UITheme.SecondaryText,
+            _ => Subject42UITheme.PrimaryText
         };
-        label.CrossFadeColor(tint * labelColors.colorMultiplier,
-            instant ? 0f : labelColors.fadeDuration, true, true);
+        runtimeLabel.CrossFadeColor(tint, 0f, true, true);
     }
 
     public override void OnPointerEnter(PointerEventData eventData)
     {
         base.OnPointerEnter(eventData);
-        if (IsActive() && IsInteractable()) AudioService.Instance?.Play(AudioCueId.UIHover);
+        if (ownsAudio && IsActive() && IsInteractable()) AudioService.Instance?.Play(AudioCueId.UIHover);
     }
 
     public override void OnSelect(BaseEventData eventData)
     {
         base.OnSelect(eventData);
-        if (IsActive() && IsInteractable()) AudioService.Instance?.Play(AudioCueId.UIHover);
+        if (ownsAudio && IsActive() && IsInteractable()) AudioService.Instance?.Play(AudioCueId.UIHover);
     }
 
     public override void OnPointerClick(PointerEventData eventData)
     {
-        if (eventData.button == PointerEventData.InputButton.Left && IsActive() && IsInteractable())
+        if (ownsAudio && eventData.button == PointerEventData.InputButton.Left && IsActive() && IsInteractable())
             AudioService.Instance?.Play(AudioCueId.UIConfirm);
         base.OnPointerClick(eventData);
     }
 
     public override void OnSubmit(BaseEventData eventData)
     {
-        if (IsActive() && IsInteractable()) AudioService.Instance?.Play(AudioCueId.UIConfirm);
+        if (ownsAudio && IsActive() && IsInteractable()) AudioService.Instance?.Play(AudioCueId.UIConfirm);
         base.OnSubmit(eventData);
     }
 }
