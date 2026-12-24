@@ -418,7 +418,9 @@ public sealed class LevelAnomalyController : MonoBehaviour
         focusOverlay.enabled = false;
     }
 
-    public void Apply(LocalAnomalyData anomaly)
+    public void Apply(LocalAnomalyData anomaly) => Apply(anomaly, true);
+
+    public void Apply(LocalAnomalyData anomaly, bool includeAdditional)
     {
         Clear();
         IsIntroComplete = false;
@@ -433,7 +435,7 @@ public sealed class LevelAnomalyController : MonoBehaviour
         visual?.Apply(anomaly);
 
         if (anomaly.ZonePrefab != null)
-            SpawnLocalAnomalyZones(anomaly);
+            SpawnLocalAnomalyZones(anomaly, includeAdditional);
 
         IsIntroComplete = true;
     }
@@ -616,7 +618,7 @@ public sealed class LevelAnomalyController : MonoBehaviour
         visual?.Show(data,source is LocalAnomalyZone zone ? zone.Presentation : data.Presentation);
     }
 
-    private void SpawnLocalAnomalyZones(LocalAnomalyData rootData)
+    private void SpawnLocalAnomalyZones(LocalAnomalyData rootData, bool includeAdditional)
     {
         ResolveGameplayArea();
 
@@ -630,7 +632,7 @@ public sealed class LevelAnomalyController : MonoBehaviour
             return;
         }
 
-        List<LocalAnomalyData> zoneData = BuildZoneData(rootData);
+        List<LocalAnomalyData> zoneData = BuildZoneData(rootData, includeAdditional);
 
         if (zoneData.Count == 0)
             return;
@@ -710,14 +712,14 @@ public sealed class LevelAnomalyController : MonoBehaviour
     }
 
     private static List<LocalAnomalyData> BuildZoneData(
-        LocalAnomalyData rootData)
+        LocalAnomalyData rootData, bool includeAdditional)
     {
         List<LocalAnomalyData> result = new();
         AddZoneData(result, rootData);
 
         LocalAnomalyData[] additional = rootData.AdditionalAnomalies;
 
-        if (additional == null)
+        if (!includeAdditional || additional == null)
             return result;
 
         for (int i = 0; i < additional.Length; i++)

@@ -103,6 +103,7 @@ public sealed class LevelModifiersApplier : MonoBehaviour
         worldRuleController.BindPlayer(player);
         var run = RunStateManager.Instance;
         var sector = run.CurrentSector;
+        if (run.IsTrialRun) { IsInitialized = InitializeTrial(sector); return; }
         run.RouteGraph ??= runFlowController.LevelChoice.CreateGraph(sector.WorldRule, run.CurrentConfig.WorldRule != null);
         if (sector.SectorNumber == RunRoute.FirstSector && sector.RouteNode == null)
         {
@@ -112,6 +113,38 @@ public sealed class LevelModifiersApplier : MonoBehaviour
             return;
         }
         ApplySelectedNode();
+    }
+
+    private bool InitializeTrial(RunSector sector)
+    {
+        LocalAnomalyData stasis = null, berserk = null;
+        foreach (var data in explorationConfig.NormalAnomalies)
+        {
+            if (data == null) continue;
+            if (data.AnomalyType == LocalAnomalyType.Stasis) stasis = data;
+            if (data.AnomalyType == LocalAnomalyType.Berserk) berserk = data;
+        }
+        var waves = new[] { stasis, explorationConfig.GravityAnomaly, berserk };
+        if (stasis == null || waves[1] == null || berserk == null)
+        {
+            Debug.LogError("[Trial] Authored anomaly waves are missing.", this);
+            RunEndService.Instance?.ReturnToBunker();
+            return false;
+        }
+        enemySpawner.SetSpawnProfile(sector.SpawnProfile, sector.StageProfile.SectorNumber);
+        worldRuleController.Apply(sector.WorldRule);
+        eventSpawner.ConfigureSiteControlledMode(0); // No timed events or surface rewards.
+        runFlowController.BindEnemySpawner(enemySpawner);
+        runFlowController.InitializeTrial(sector.StageProfile, wave =>
+        {
+            float pressure = 1f + .35f * wave;
+            enemySpawner.SetLevelScaling(sector.EnemyHealthMultiplier, sector.EnemySpeedMultiplier,
+                sector.SpawnPressureMultiplier * pressure);
+            anomalyController.Apply(waves[wave], false);
+        });
+        ExperienceManager.Instance?.SetLevelXpGainMultiplier(sector.ExperienceGainMultiplier);
+        enemySpawner.ResumeSpawning();
+        return true;
     }
 
     private IEnumerator PresentFirstRoute()

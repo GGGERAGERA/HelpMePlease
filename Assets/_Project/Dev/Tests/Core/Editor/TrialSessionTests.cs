@@ -17,6 +17,63 @@ public sealed class TrialSessionTests
         yield return new ExitPlayMode();
     }
 
+    [UnityTest] public IEnumerator TrialArenaUsesRealWavesWithoutSurfaceRouteAndReturnsAtCompletion()
+    {
+        PlayerPrefs.BeginSandbox(true);
+        PlayerPrefs.SetInt(BunkerIntroController.ViewedPreferenceKey, 1);
+        yield return new EnterPlayMode();
+        yield return CoreTestSupport.LoadBunker();
+        yield return ExerciseArena();
+        yield return new ExitPlayMode();
+    }
+
+    private static IEnumerator ExerciseArena()
+    {
+        var run = RunStateManager.EnsureExists();
+        var wallet = CurrencyManager.Instance;
+        int gold = wallet.TotalGold, cores = wallet.TotalCores;
+        var character = AssetDatabase.LoadAssetAtPath<CharacterData>("Assets/_Project/Data/Characters/01_Gera.asset");
+        var stage = AssetDatabase.LoadAssetAtPath<StageProfileData>("Assets/_Project/Data/Stages/StageProfiles/StageProfile_01.asset");
+        var rule = AssetDatabase.LoadAssetAtPath<WorldRuleData>("Assets/_Project/Data/World/Rules/WorldRule_None.asset");
+        var stasis = AssetDatabase.LoadAssetAtPath<LocalAnomalyData>("Assets/_Project/Data/Anomalies/LocalAnomaly_Stasis.asset");
+        SceneTransitionOverlay.Load("MVP", () => run.BeginTrialRun(character, stage, rule, stasis));
+        yield return CoreTestSupport.Await(() => UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "MVP" && !SceneTransitionOverlay.IsTransitioning && Object.FindFirstObjectByType<Subject42.Combat.OrbitalStation.OrbitalStationRuntime>() is { IsInitialized: true });
+        var modifiers = Object.FindFirstObjectByType<LevelModifiersApplier>();
+        Assert.That(modifiers.IsInitialized, Is.True, "trial must bypass the surface route picker");
+        var player = Object.FindFirstObjectByType<CharacterSpawner>().SpawnedPlayer;
+        player.GetComponent<PlayerHealth>().AddMaxHealth(100000f); // fixture only, not a balance result
+        var flow = RunFlowController.Instance;
+        var anomaly = Object.FindFirstObjectByType<LevelAnomalyController>();
+        Assert.That(run.RouteGraph, Is.Null);
+        Assert.That(Object.FindFirstObjectByType<LevelChoiceManager>().IsChoosing, Is.False);
+        Assert.That(anomaly.ActiveAnomaly.AnomalyType, Is.EqualTo(LocalAnomalyType.Stasis));
+        Assert.That(ProductionAnomalySite.ActiveSites.Count, Is.Zero);
+        yield return CoreTestSupport.Await(() => EnemyHealth.ActiveInstances.Count > 0);
+        var hazard = Object.FindFirstObjectByType<WorldHazardDirector>();
+        float deadline = Time.realtimeSinceStartup + 35;
+        while (hazard.AttacksStarted == 0 && Time.realtimeSinceStartup < deadline)
+        {
+            if (UpgradeManager.Instance?.IsChoosingUpgrade == true)
+                Assert.That(UpgradeManager.Instance.DebugSelectCurrentChoice(0), Is.True);
+            yield return null;
+        }
+        Assert.That(hazard.AttacksStarted, Is.GreaterThan(0), $"hazard after elapsed {run.Trial.Elapsed}, timeScale {Time.timeScale}");
+        run.Trial.Advance(Mathf.Max(0, 30.1f - run.Trial.Elapsed));
+        yield return null; yield return null;
+        Assert.That(anomaly.ActiveAnomaly.AnomalyType, Is.EqualTo(LocalAnomalyType.Gravity));
+        Assert.That(flow.IsExitUnlocked, Is.False); Assert.That(flow.HandleExitReached(), Is.False);
+        run.Trial.Advance(Mathf.Max(0, 60.1f - run.Trial.Elapsed));
+        yield return null; yield return null;
+        Assert.That(anomaly.ActiveAnomaly.AnomalyType, Is.EqualTo(LocalAnomalyType.Berserk));
+        Assert.That(run.GetCurrentGoldReward(RunEndReason.ReturnedToBunker), Is.Zero);
+        run.Trial.Advance(99);
+        yield return CoreTestSupport.Await(() => UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "MainMenu" && !SceneTransitionOverlay.IsTransitioning);
+        Assert.That(run.IsRunEnded, Is.True);
+        Assert.That(wallet.TotalGold, Is.EqualTo(gold + 30));
+        Assert.That(wallet.TotalCores, Is.EqualTo(cores));
+        Assert.That(TrialProgression.BestSeconds, Is.EqualTo(90));
+    }
+
     [UnityTearDown] public IEnumerator CleanupSandbox()
     {
         if (Application.isPlaying) yield return new ExitPlayMode();

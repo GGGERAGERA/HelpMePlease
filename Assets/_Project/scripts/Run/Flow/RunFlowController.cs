@@ -36,6 +36,8 @@ public sealed class RunFlowController : MonoBehaviour
     private StageProfileData sectorProfile;
     private float sectorDuration;
     private int runId;
+    private System.Action<int> trialWaveChanged;
+    private int appliedTrialWave = -1;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
     internal void DebugBindRun(int id) => runId = id;
 #endif
@@ -44,11 +46,11 @@ public sealed class RunFlowController : MonoBehaviour
     public float ExitMinimumTimeRemaining => sectorProfile != null
         ? Mathf.Max(0f, sectorDuration - SectorElapsedTime) : 0f;
     public bool IsExitRecovering => enemySpawner != null && enemySpawner.IsRecoveringFromFirstAutomaticAssault;
-    private bool CanUnlockExit => TutorialController.IsTutorialSector
+    private bool CanUnlockExit => RunStateManager.Instance?.IsTrialRun != true && (TutorialController.IsTutorialSector
         ? TutorialController.IsActive && TutorialController.Active.GoalCompleted
         : sectorProfile != null && SectorElapsedTime >= sectorDuration &&
             (!RunRoute.IsFinalSector(RunStateManager.Instance.CurrentSector.SectorNumber) ||
-                RunStateManager.Instance.FinalObjectiveSatisfied);
+                RunStateManager.Instance.FinalObjectiveSatisfied));
     public RunPhase Phase { get; private set; } = RunPhase.Stopped;
     public EnemyHealth FinalBoss => finalBoss;
     public bool IsVictoryConfirmed => Phase == RunPhase.Victory;
@@ -60,6 +62,8 @@ public sealed class RunFlowController : MonoBehaviour
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         DebugResetFilmingBoss();
 #endif
+        trialWaveChanged = null;
+        appliedTrialWave = -1;
         runId = RunStateManager.Instance.RunId;
         Phase = RunPhase.NormalSector;
         levelCompleted = false;
@@ -73,10 +77,36 @@ public sealed class RunFlowController : MonoBehaviour
             this, characterSpawner, GameplayAreaService.Instance);
     }
 
+    public void InitializeTrial(StageProfileData profile, System.Action<int> waveChanged)
+    {
+        InitializeSector(profile);
+        sectorDuration = TrialSession.Duration;
+        trialWaveChanged = waveChanged;
+        ApplyTrialWave(0);
+    }
+
+    private void ApplyTrialWave(int wave)
+    {
+        if (appliedTrialWave == wave) return;
+        appliedTrialWave = wave;
+        trialWaveChanged?.Invoke(wave);
+    }
+
     private void Update()
     {
-        if (Phase == RunPhase.NormalSector && !levelCompleted)
-            UpdateSectorClock(SectorElapsedTime + Time.deltaTime);
+        if (Phase != RunPhase.NormalSector || levelCompleted) return;
+        var trial = RunStateManager.Instance?.Trial;
+        if (trial == null) { UpdateSectorClock(SectorElapsedTime + Time.deltaTime); return; }
+        if (trialWaveChanged == null || !CanContinue || SceneTransitionOverlay.IsTransitioning) return;
+        trial.Advance(Time.deltaTime);
+        SectorElapsedTime = trial.Elapsed;
+        if (trial.Result.HasValue)
+        {
+            if (trial.Result.Value.Reason == TrialEndReason.Completed)
+                RunEndService.Instance?.CompleteTrial();
+            return;
+        }
+        ApplyTrialWave(trial.Wave);
     }
 
     private void UpdateSectorClock(float elapsedTime)
@@ -132,6 +162,8 @@ public sealed class RunFlowController : MonoBehaviour
         Phase = RunPhase.Stopped;
         finalBoss = null;
         sectorProfile = null;
+        trialWaveChanged = null;
+        appliedTrialWave = -1;
         SectorElapsedTime = 0f;
         IsExitUnlocked = false;
         noDamageChallenge?.CancelChallenge();
@@ -180,7 +212,7 @@ public sealed class RunFlowController : MonoBehaviour
 
     public bool HandleExitReached()
     {
-        if (levelCompleted || Phase != RunPhase.NormalSector || !IsExitUnlocked || !CanContinue)
+        if (RunStateManager.Instance?.IsTrialRun == true || levelCompleted || Phase != RunPhase.NormalSector || !IsExitUnlocked || !CanContinue)
             return false;
 
         RunStateManager runState = RunStateManager.Instance;

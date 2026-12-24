@@ -41,6 +41,12 @@ public sealed class RunEndService : MonoBehaviour
         EndRun(RunEndReason.PlayerDied);
     }
 
+    public void CompleteTrial()
+    {
+        if (RunStateManager.Instance?.Trial?.Result?.Reason != TrialEndReason.Completed) return;
+        EndRun(RunEndReason.TrialCompleted);
+    }
+
     public void CompleteRunVictory()
     {
         if (isEndingRun || !SceneTransitionOverlay.CanLoad(BunkerSceneName))
