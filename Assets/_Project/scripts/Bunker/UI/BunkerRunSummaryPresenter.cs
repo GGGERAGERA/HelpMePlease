@@ -21,6 +21,12 @@ public sealed class BunkerRunSummaryPresenter : MonoBehaviour
     private void HandleLanguageChanged(GameLanguage language)
     {
         if (!notification.gameObject.activeSelf) return;
+        if (displayedSummary?.IsTrial == true)
+        {
+            displayedTitle.text = LocalizationService.Instance.Get(TrialTitle(displayedSummary));
+            displayedGold.text = TrialDetail(displayedSummary);
+            return;
+        }
         string reasonKey = displayedSummary?.EndReason switch
         {
             RunEndReason.PlayerDied => "bunker.summary_interrupted",
@@ -52,6 +58,11 @@ public sealed class BunkerRunSummaryPresenter : MonoBehaviour
         RunSummary summary = null;
         if (RunStateManager.Instance != null)
             RunStateManager.Instance.TryConsumeLastRunSummary(out summary);
+        if (summary?.IsTrial == true)
+        {
+            // A trial cannot consume pending story/access announcements.
+            legacyAccessUpdated = escapeUpdated = protocolCompleted = false;
+        }
         if (summary == null && !escapeUpdated && !protocolCompleted)
         {
             if (legacyAccessUpdated) meta.AcknowledgeEscapeUpdate();
@@ -71,11 +82,11 @@ public sealed class BunkerRunSummaryPresenter : MonoBehaviour
             RunEndReason.Victory => LocalizationService.Instance.Get("bunker.summary_completed"),
             _ => LocalizationService.Instance.Get("bunker.summary_return")
         };
-        SetLine(title, protocolCompleted ? LocalizationService.Instance.Get("escape.objective.completed") : escapeUpdated ? LocalizationService.Instance.Get("bunker.summary_protocol") : reason, escapeUpdated && summary != null ? 0.8f : 0.7f);
+        SetLine(title, summary?.IsTrial == true ? LocalizationService.Instance.Get(TrialTitle(summary)) : protocolCompleted ? LocalizationService.Instance.Get("escape.objective.completed") : escapeUpdated ? LocalizationService.Instance.Get("bunker.summary_protocol") : reason, escapeUpdated && summary != null ? 0.8f : 0.7f);
         TextMeshProUGUI gold = displayedGold;
         gold.name = "GoldEarned";
         gold.gameObject.SetActive(true);
-        SetLine(gold, protocolCompleted && summary == null ? LocalizationService.Instance.Get("escape.completion_message") : escapeUpdated ? LocalizationService.Instance.Get("bunker.summary_access") : string.Format(LocalizationService.Instance.Get("bunker.summary_gold"), summary.GoldEarned),
+        SetLine(gold, summary?.IsTrial == true ? TrialDetail(summary) : protocolCompleted && summary == null ? LocalizationService.Instance.Get("escape.completion_message") : escapeUpdated ? LocalizationService.Instance.Get("bunker.summary_access") : string.Format(LocalizationService.Instance.Get("bunker.summary_gold"), summary.GoldEarned),
             escapeUpdated && summary != null ? 0.5f : 0.3f);
         displayedExtraGold.gameObject.SetActive(escapeUpdated && summary != null);
         if (escapeUpdated)
@@ -132,6 +143,16 @@ public sealed class BunkerRunSummaryPresenter : MonoBehaviour
         Hide();
         BunkerAmbientBarks.Instance?.TryPlayEvent("return_from_run");
     }
+
+    private static string TrialTitle(RunSummary summary) => summary.EndReason switch
+    {
+        RunEndReason.TrialCompleted => "trial.summary.completed",
+        RunEndReason.PlayerDied => "trial.summary.died",
+        _ => "trial.summary.cancelled"
+    };
+    private static string TrialDetail(RunSummary summary) => string.Format(
+        LocalizationService.Instance.Get("trial.summary.detail"), (int)summary.RunTime,
+        summary.TrialBestSeconds, summary.GoldEarned);
 
     private static string DiscoveryText(RunSummary summary) => SurfaceMapBriefing.Format("bunker.summary_discovery", string.Join(", ", summary.OpenedSurfaceSectors));
 

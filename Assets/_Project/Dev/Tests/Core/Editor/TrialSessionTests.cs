@@ -76,8 +76,8 @@ public sealed class TrialSessionTests
         foreach (var language in new[] { GameLanguage.Russian, GameLanguage.English })
         {
             LocalizationService.Instance.SetLanguage(language); yield return null; yield return null;
-            foreach (var label in panel.GetComponentsInChildren<TMP_Text>())
-            { label.ForceMeshUpdate(); Assert.That(label.isTextOverflowing, Is.False, label.name + " must fit " + language); }
+            foreach (var panelLabel in panel.GetComponentsInChildren<TMP_Text>())
+            { panelLabel.ForceMeshUpdate(); Assert.That(panelLabel.isTextOverflowing, Is.False, panelLabel.name + " must fit " + language); }
             ScreenCapture.CaptureScreenshot("Artifacts/GeneratedQA/Trial/entrance-" + language + ".png");
             yield return null;
         }
@@ -88,12 +88,29 @@ public sealed class TrialSessionTests
         var modifiers = Object.FindFirstObjectByType<LevelModifiersApplier>();
         Assert.That(modifiers.IsInitialized, Is.True, "trial must bypass the surface route picker");
         var player = Object.FindFirstObjectByType<CharacterSpawner>().SpawnedPlayer;
-        player.GetComponent<PlayerHealth>().AddMaxHealth(100000f); // fixture only, not a balance result
         var flow = RunFlowController.Instance;
         var anomaly = Object.FindFirstObjectByType<LevelAnomalyController>();
         Assert.That(run.RouteGraph, Is.Null);
         Assert.That(Object.FindFirstObjectByType<LevelChoiceManager>().IsChoosing, Is.False);
         Assert.That(anomaly.ActiveAnomaly.AnomalyType, Is.EqualTo(LocalAnomalyType.Stasis));
+        var hud = HUDManager.Instance;
+        var objective = hud.GetComponentInChildren<RunRouteProgressView>(true);
+        var label = CompactHudTestData.Get<TMP_Text>(objective, "objectiveText");
+        var waveLabel = CompactHudTestData.Get<TMP_Text>(objective, "sectorText");
+        var timer = CompactHudTestData.Get<TMP_Text>(hud, "timerText");
+        var goldPreview = CompactHudTestData.Get<TMP_Text>(CompactHudTestData.Get<HudIconNumber>(hud, "goldCounter"), "valueText");
+        foreach (var language in new[] { GameLanguage.Russian, GameLanguage.English })
+        {
+            LocalizationService.Instance.SetLanguage(language); yield return null; yield return null;
+            Assert.That(label.text, Is.EqualTo(LocalizationService.Instance.Get("trial.wave.stasis")));
+            Assert.That(waveLabel.text, Is.EqualTo("1/3"));
+            Assert.That(timer.gameObject.activeInHierarchy, Is.True);
+            Assert.That(CompactHudTestData.Get<RunPressureMeter>(hud, "pressureMeter").gameObject.activeInHierarchy, Is.False);
+            label.ForceMeshUpdate(); Assert.That(label.isTextOverflowing, Is.False);
+            ScreenCapture.CaptureScreenshot("Artifacts/GeneratedQA/Trial/hud-" + language + ".png"); yield return null;
+        }
+
+        player.GetComponent<PlayerHealth>().AddMaxHealth(100000f); // fixture only, not a balance result
         Assert.That(ProductionAnomalySite.ActiveSites.Count, Is.Zero);
         yield return CoreTestSupport.Await(() => EnemyHealth.ActiveInstances.Count > 0);
         var hazard = Object.FindFirstObjectByType<WorldHazardDirector>();
@@ -108,10 +125,21 @@ public sealed class TrialSessionTests
         run.Trial.Advance(Mathf.Max(0, 30.1f - run.Trial.Elapsed));
         yield return null; yield return null;
         Assert.That(anomaly.ActiveAnomaly.AnomalyType, Is.EqualTo(LocalAnomalyType.Gravity));
+        Assert.That(waveLabel.text, Is.EqualTo("2/3"));
+        Assert.That(label.text, Is.EqualTo(LocalizationService.Instance.Get("trial.wave.gravity")));
+        Assert.That(goldPreview.text, Is.EqualTo("10"));
+        LocalizationService.Instance.SetLanguage(GameLanguage.Russian); yield return null; yield return null;
+        label.ForceMeshUpdate(); Assert.That(label.isTextOverflowing, Is.False);
+        Assert.That(label.text, Is.EqualTo(LocalizationService.Instance.Get("trial.wave.gravity")));
+        ScreenCapture.CaptureScreenshot("Artifacts/GeneratedQA/Trial/wave2-Russian.png"); yield return null;
+        LocalizationService.Instance.SetLanguage(GameLanguage.English); yield return null;
         Assert.That(flow.IsExitUnlocked, Is.False); Assert.That(flow.HandleExitReached(), Is.False);
         run.Trial.Advance(Mathf.Max(0, 60.1f - run.Trial.Elapsed));
         yield return null; yield return null;
         Assert.That(anomaly.ActiveAnomaly.AnomalyType, Is.EqualTo(LocalAnomalyType.Berserk));
+        Assert.That(waveLabel.text, Is.EqualTo("3/3"));
+        Assert.That(label.text, Is.EqualTo(LocalizationService.Instance.Get("trial.wave.berserk")));
+        Assert.That(goldPreview.text, Is.EqualTo("20"));
         Assert.That(run.GetCurrentGoldReward(RunEndReason.ReturnedToBunker), Is.Zero);
         run.Trial.Advance(99);
         yield return CoreTestSupport.Await(() => UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "MainMenu" && !SceneTransitionOverlay.IsTransitioning);
@@ -119,6 +147,18 @@ public sealed class TrialSessionTests
         Assert.That(wallet.TotalGold, Is.EqualTo(gold + 30));
         Assert.That(wallet.TotalCores, Is.EqualTo(cores));
         Assert.That(TrialProgression.BestSeconds, Is.EqualTo(90));
+        var presenter = Object.FindFirstObjectByType<BunkerRunSummaryPresenter>();
+        var title = CompactHudTestData.Get<TMP_Text>(presenter,"displayedTitle");
+        var detail = CompactHudTestData.Get<TMP_Text>(presenter,"displayedGold");
+        yield return CoreTestSupport.Await(() => title.gameObject.activeInHierarchy);
+        foreach (var language in new[] { GameLanguage.Russian, GameLanguage.English })
+        {
+            LocalizationService.Instance.SetLanguage(language); yield return null; yield return null;
+            Assert.That(title.text, Is.EqualTo(LocalizationService.Instance.Get("trial.summary.completed")));
+            Assert.That(detail.text, Does.Contain("90")); Assert.That(detail.text, Does.Contain("30"));
+            detail.ForceMeshUpdate(); Assert.That(detail.isTextOverflowing, Is.False);
+            ScreenCapture.CaptureScreenshot("Artifacts/GeneratedQA/Trial/result-" + language + ".png"); yield return null;
+        }
     }
 
     [UnityTearDown] public IEnumerator CleanupSandbox()
