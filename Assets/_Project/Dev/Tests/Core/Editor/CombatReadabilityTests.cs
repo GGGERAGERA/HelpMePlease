@@ -180,6 +180,79 @@ public sealed class CombatReadabilityTests
     }
 
     [UnityTest, Timeout(120000)]
+    public IEnumerator RelayReadoutDoesNotAllocateForUnchangedDisplay()
+    {
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);
+        yield return new EnterPlayMode();
+        yield return BeginProductionRun();
+        var hud = Object.FindFirstObjectByType<HUDManager>();
+        Assert.That(hud, Is.Not.Null);
+        var relay = Read<OrbitalRelayHud>(hud, "relayReadout");
+        Assert.That(relay, Is.Not.Null);
+        Assert.That(relay.IsValid, Is.True);
+        var config = AssetDatabase.LoadAssetAtPath<OrbitalRelayConfig>(OrbitalRelayAuthoring.ConfigPath);
+        Assert.That(config.TryGetSettings(out var settings, out _), Is.True);
+        var state = new OrbitalRelayState(settings, 3, previous => (previous + 1) % 3);
+        state.Start(); state.Tick(.025f, false);
+        var language = LocalizationService.Instance;
+        language.SetLanguage(GameLanguage.English);
+        var phase = Read<TMPro.TextMeshProUGUI>(relay, "phase");
+        var time = Read<TMPro.TextMeshProUGUI>(relay, "timeValue");
+        var activations = Read<TMPro.TextMeshProUGUI>(relay, "activationsValue");
+        relay.Render(state.Snapshot, settings);
+        for (int i = 0; i < 10; i++) relay.Render(state.Snapshot, settings);
+        string sameTime = time.text;
+        // The Mono runtime may report zero via GC.GetAllocatedBytesForCurrentThread.
+        // Use Unity's GC.Alloc marker and prove the recorder actually observes allocation.
+        using var recorder = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Memory, "GC.Alloc", 4096,
+            Unity.Profiling.ProfilerRecorderOptions.CollectOnlyOnCurrentThread | Unity.Profiling.ProfilerRecorderOptions.WrapAroundWhenCapacityReached);
+        Assert.That(recorder.Valid, Is.True);
+        var probe = new byte[128]; GC.KeepAlive(probe);
+        Assert.That(recorder.Count, Is.GreaterThan(0), "A real allocation must be visible to the metric.");
+        recorder.Reset();
+        recorder.Start();
+        for (int i = 0; i < 200; i++)
+        {
+            state.Tick(.00001f, false); // The displayed tenth of a second is unchanged.
+            relay.Render(state.Snapshot, settings);
+        }
+        recorder.Stop();
+        long allocated = 0;
+        for (int i = 0; i < recorder.Count; i++) allocated += recorder.GetSample(i).Value;
+        Debug.Log("[Relay HUD] 200 unchanged readouts allocated " + allocated + " bytes");
+        Assert.That(time.text, Is.EqualTo(sameTime));
+        Assert.That(allocated, Is.LessThanOrEqualTo(4096), "Repeated HUD render must not recreate unchanged localized strings.");
+        state.Tick(.2f, false);
+        relay.Render(state.Snapshot, settings);
+        Assert.That(time.text, Is.Not.EqualTo(sameTime));
+        language.SetLanguage(GameLanguage.Russian);
+        relay.Render(state.Snapshot, settings);
+        Assert.That(phase.text, Is.EqualTo(language.Get("event.relay.stabilize")));
+        state.Tick(settings.ContactTime, true);
+        relay.Render(state.Snapshot, settings);
+        Assert.That(activations.text, Does.StartWith("1"));
+        for (int i = 1; i < settings.RequiredActivations; i++) state.Tick(settings.ContactTime, true);
+        relay.Render(state.Snapshot, settings);
+        Assert.That(phase.text, Is.EqualTo(language.Get("event.relay.stabilized")));
+        Assert.That(time.text, Is.EqualTo("--.-"));
+        state.Tick(settings.TransitionDuration, false);
+        relay.Render(state.Snapshot, settings);
+        Assert.That(phase.text, Is.EqualTo(language.Get("event.relay.bonus")));
+        state.Tick(settings.ContactTime, true);
+        relay.Render(state.Snapshot, settings);
+        var gold = Read<TMPro.TextMeshProUGUI>(relay, "goldValue");
+        Assert.That(gold.text, Is.EqualTo(settings.GoldPerActivation.ToString("00")));
+        Assert.That(Read<TMPro.TextMeshProUGUI>(relay, "goldPopup").gameObject.activeSelf, Is.True);
+        relay.Clear();
+        Assert.That(Read<TMPro.TextMeshProUGUI>(relay, "goldPopup").gameObject.activeSelf, Is.False);
+        var restarted = new OrbitalRelayState(settings, 3, previous => (previous + 1) % 3);
+        restarted.Start(); relay.Render(restarted.Snapshot, settings);
+        Assert.That(phase.text, Is.EqualTo(language.Get("event.relay.stabilize")));
+        Assert.That(activations.text, Is.EqualTo("0 / " + settings.RequiredActivations));
+        relay.Clear();
+    }
+
+    [UnityTest, Timeout(120000)]
     public IEnumerator WoundedRetreatChaserOneShotWorldLineAndPause()
     {
         EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);

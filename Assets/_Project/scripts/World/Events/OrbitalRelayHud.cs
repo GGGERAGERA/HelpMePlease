@@ -22,7 +22,9 @@ public sealed class OrbitalRelayHud : MonoBehaviour
     private OrbitalRelayPhase previousPhase = OrbitalRelayPhase.Inactive;
     private int previousActivations, previousGold, previousCombo;
     private float activationFlash, goldFlash, comboFlash, transitionFlash, urgentElapsed;
-    private bool urgent, bonus;
+    private bool urgent, bonus, hasDisplay;
+    private int displayedTenths, displayedRequired;
+    private GameLanguage displayedLanguage;
     public bool IsValid => phase != null && timeCaption != null && timeValue != null && activationsCaption != null &&
         activationsValue != null && goldCaption != null && goldValue != null && comboCaption != null && comboValue != null &&
         goldPopup != null && border != null && phaseStrip != null && transitionWipe != null && goldRow != null && comboRow != null;
@@ -43,17 +45,41 @@ public sealed class OrbitalRelayHud : MonoBehaviour
         if (gold > previousGold) { goldFlash = valueFlashDuration; goldPopup.text = "+" + (gold - previousGold); }
         if (snapshot.Combo > previousCombo) comboFlash = valueFlashDuration;
         if (changedPhase) { transitionFlash = transitionFlashDuration; urgentElapsed = 0; }
-        phase.text = L(transition ? "event.relay.stabilized" : bonus ? "event.relay.bonus" : "event.relay.stabilize");
-        timeCaption.text = Caption("event.relay.time"); timeValue.text = transition ? "--.-" : snapshot.RemainingTime.ToString("00.0");
-        activationsCaption.text = Caption("event.relay.activations");
-        activationsValue.text = bonus ? activations.ToString("00") : activations + " / " + settings.RequiredActivations;
-        goldCaption.text = Caption("event.relay.gold"); goldValue.text = gold.ToString("00");
-        comboCaption.text = Caption("event.relay.combo"); comboValue.text = "x" + snapshot.Combo;
-        goldRow.SetActive(bonus); comboRow.SetActive(!transition);
-        urgent = !transition && snapshot.RemainingTime <= 5;
+        // The simulation updates each frame; format strings only at visible changes.
+        var language = LocalizationService.EnsureExists().CurrentLanguage;
+        bool captionsChanged = !hasDisplay || displayedLanguage != language;
+        if (captionsChanged)
+        {
+            displayedLanguage = language;
+            timeCaption.text = Caption("event.relay.time");
+            activationsCaption.text = Caption("event.relay.activations");
+            goldCaption.text = Caption("event.relay.gold");
+            comboCaption.text = Caption("event.relay.combo");
+        }
+        if (captionsChanged || changedPhase)
+            phase.text = L(transition ? "event.relay.stabilized" : bonus ? "event.relay.bonus" : "event.relay.stabilize");
+        int tenths = Mathf.FloorToInt(snapshot.RemainingTime * 10f + .5f);
+        if (!hasDisplay || changedPhase || tenths != displayedTenths)
+        {
+            displayedTenths = tenths;
+            timeValue.text = transition ? "--.-" : (tenths / 10f).ToString("00.0");
+        }
+        if (!hasDisplay || changedPhase || activations != previousActivations || displayedRequired != settings.RequiredActivations)
+        {
+            displayedRequired = settings.RequiredActivations;
+            activationsValue.text = bonus ? activations.ToString("00") : activations + " / " + settings.RequiredActivations;
+        }
+        if (!hasDisplay || gold != previousGold) goldValue.text = gold.ToString("00");
+        if (!hasDisplay || snapshot.Combo != previousCombo) comboValue.text = "x" + snapshot.Combo;
+        if (!hasDisplay || changedPhase) { goldRow.SetActive(bonus); comboRow.SetActive(!transition); }
+        bool nowUrgent = !transition && snapshot.RemainingTime <= 5;
+        bool feedbackChanged = !hasDisplay || changedPhase || nowUrgent != urgent || activations != previousActivations ||
+            gold != previousGold || snapshot.Combo != previousCombo;
+        urgent = nowUrgent;
         if (!urgent) urgentElapsed = 0;
         previousPhase = snapshot.Phase; previousActivations = activations; previousGold = gold; previousCombo = snapshot.Combo;
-        DrawFeedback();
+        hasDisplay = true;
+        if (feedbackChanged) DrawFeedback();
     }
     private void Update()
     {
@@ -89,7 +115,7 @@ public sealed class OrbitalRelayHud : MonoBehaviour
     public void Clear()
     {
         previousPhase = OrbitalRelayPhase.Inactive; previousActivations = previousGold = previousCombo = 0;
-        activationFlash = goldFlash = comboFlash = transitionFlash = urgentElapsed = 0; urgent = bonus = false;
+        activationFlash = goldFlash = comboFlash = transitionFlash = urgentElapsed = 0; urgent = bonus = hasDisplay = false;
         if (!IsValid) return;
         DrawFeedback(); transitionWipe.enabled = false; goldPopup.gameObject.SetActive(false);
     }
