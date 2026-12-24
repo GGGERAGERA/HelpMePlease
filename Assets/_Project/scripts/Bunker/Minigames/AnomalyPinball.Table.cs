@@ -42,11 +42,21 @@ public sealed partial class AnomalyPinball
     private RectTransform board, ballArt, bonusArt, leftArt, rightArt, coinArt, coinTimer, spring, spinnerArt, multiballBar;
     private TMP_Text scoreText, bestText, launchText, rewardText;
     private Button launch;
+    private Image spinnerFace;
     private bool coinActive;
+    private bool? shownRussian;
+    private int shownBalance, shownScore, shownBest, shownLives, shownCoins, shownLaunchMode;
+    private static readonly string InstructionsRu = "<color=#88FFE8>A/D</color> РЫЧАГИ · <color=#88FFE8>ПРОБЕЛ</color> ПУСК\n"
+        + "<color=#B783F7>ТЯНЕТ</color> · <color=#5EEAB3>ТОЛКАЕТ</color> · <color=#5DB2ED>ПОРТАЛ</color>\n"
+        + $"3 ЦЕЛИ = 2 ШАРА\nЦЕЛЬ {Target} · МОНЕТА +{CoinReward}";
+    private static readonly string InstructionsEn = "<color=#88FFE8>A/D</color> FLIPPERS · <color=#88FFE8>SPACE</color> LAUNCH\n"
+        + "<color=#B783F7>PULL</color> · <color=#5EEAB3>PUSH</color> · <color=#5DB2ED>PORTAL</color>\n"
+        + $"3 TARGETS = 2 BALLS\nGOAL {Target} · COIN +{CoinReward}";
     private static Vector2 Local(Vector2 point) => point - new Vector2(280, 320);
 
     protected override void BuildChrome()
     {
+        shownRussian = null; // Opening a new cabinet creates new text and visuals.
         if (HasCabinet)
         {
             cabinet = Instantiate(cabinetPrefab, Content, false);
@@ -55,6 +65,7 @@ public sealed partial class AnomalyPinball
             scoreText = cabinet.score;
             bestText = cabinet.best;
             Result = cabinet.instructions;
+            Result.lineSpacing = 10;
             cabinet.lives.CopyTo(ballIcons, 0);
             Bind(cabinet.exit, L("ВЫХОД  ESC", "EXIT  ESC"), Close, true);
             return;
@@ -132,7 +143,7 @@ public sealed partial class AnomalyPinball
                 Box(board, Local(portals[i]) + new Vector2(-5 + j * 5, 0), Vector2.one * 2, new Color32(93, 178, 237, 255));
         }
         spinnerArt = Rect(board, "Rotating reflector", Local(spinnerCenter), Vector2.one * 68);
-        Box(spinnerArt, Vector2.zero, new Vector2(68, 7), new Color32(214, 151, 99, 255));
+        spinnerFace = Box(spinnerArt, Vector2.zero, new Vector2(68, 7), new Color32(214, 151, 99, 255));
         Box(spinnerArt, new Vector2(-31, 0), Vector2.one * 9, Gold, true);
         Box(spinnerArt, new Vector2(31, 0), Vector2.one * 9, Gold, true);
         Box(board, Local(spinnerCenter), Vector2.one * 13, Ink, true);
@@ -240,7 +251,7 @@ public sealed partial class AnomalyPinball
         multiballBar.gameObject.SetActive(bonusActive);
         multiballBar.sizeDelta = new Vector2(74 * Mathf.Clamp01(multiballTime / 15), 3);
         spinnerArt.localEulerAngles = new Vector3(0, 0, SpinnerAngle);
-        spinnerArt.GetComponentInChildren<Image>().color = spinnerFlash > 0 ? Color.white : new Color32(214, 151, 99, 255);
+        spinnerFace.color = spinnerFlash > 0 ? Color.white : new Color32(214, 151, 99, 255);
         for (int i = 0; i < portalArt.Length; i++)
         {
             portalArt[i].color = portalFlash > 0 ? Color.white : new Color32(93, 178, 237, 255);
@@ -258,22 +269,60 @@ public sealed partial class AnomalyPinball
     }
     protected override void RefreshStatus()
     {
-        // The instructions share the score display; Replay clears it before the next game.
-        if (HasCabinet && IsRunning && string.IsNullOrEmpty(Result.text))
-            Result.text = L("<color=#88FFE8>A / D</color>   Рычаги\n<color=#88FFE8>Пробел</color>   Пуск",
-                "<color=#88FFE8>A / D</color>   Flippers\n<color=#88FFE8>Space</color>   Launch");
+        bool ru = Russian;
+        bool localeChanged = shownRussian != ru;
+        shownRussian = ru;
+        if (HasCabinet)
+        {
+            if (localeChanged)
+            {
+                cabinet.title.text = ru ? "ПИНБОЛ" : "PINBALL";
+                cabinet.exit.GetComponentInChildren<TMP_Text>().text = ru ? "ВЫХОД  ESC" : "EXIT  ESC";
+            }
+            // Do not overwrite the actual result once the round has finished.
+            if (IsRunning)
+            {
+                string instructions = ru ? InstructionsRu : InstructionsEn;
+                if (Result.text != instructions) Result.text = instructions;
+            }
+        }
         var wallet = CurrencyManager.Instance;
         int balance = wallet != null ? wallet.TotalGold : 0;
-        Status.text = L($"Золото {balance:N0}", $"Gold {balance:N0}");
+        int best = Mathf.Max(BestScore, Score);
+        if (localeChanged || shownBalance != balance)
+        {
+            shownBalance = balance;
+            Status.text = ru ? $"Золото {balance:N0}" : $"Gold {balance:N0}";
+        }
         Status.color = rewardFlash > 0 ? Color.white : Gold;
-        scoreText.text = L($"Очки {Score:N0}", $"Score {Score:N0}");
-        bestText.text = L($"Рекорд {Mathf.Max(BestScore, Score):N0}", $"Best {Mathf.Max(BestScore, Score):N0}");
-        for (int i = 0; i < ballIcons.Length; i++) ballIcons[i].color = i < lives ? Color.white : new Color32(60, 72, 73, 255);
+        if (localeChanged || shownScore != Score)
+        {
+            shownScore = Score;
+            scoreText.text = ru ? $"Очки {Score:N0}" : $"Score {Score:N0}";
+        }
+        if (localeChanged || shownBest != best)
+        {
+            shownBest = best;
+            bestText.text = ru ? $"Рекорд {best:N0}" : $"Best {best:N0}";
+        }
+        if (localeChanged || shownLives != lives)
+        {
+            shownLives = lives;
+            for (int i = 0; i < ballIcons.Length; i++) ballIcons[i].color = i < lives ? Color.white : new Color32(60, 72, 73, 255);
+        }
         launch.gameObject.SetActive(HasCabinet || waiting || !IsRunning);
         launch.interactable = (paid && IsRunning || balance >= SessionCost) && (waiting || !IsRunning);
-        launchText.text = HasCabinet && !waiting && IsRunning
-            ? L($"Монеты {coinsCollected}/{MaxCoinRewards}", $"Coins {coinsCollected}/{MaxCoinRewards}")
-            : !IsRunning ? L($"Ещё партия · {SessionCost} золота", $"Play again · {SessionCost} gold") : paid
-            ? L("Пуск · Пробел", "Launch · Space") : L($"Старт · {SessionCost} золота", $"Start · {SessionCost} gold");
+        int mode = HasCabinet && !waiting && IsRunning ? 0 : !IsRunning ? 1 : paid ? 2 : 3;
+        if (localeChanged || shownLaunchMode != mode || mode == 0 && shownCoins != coinsCollected)
+        {
+            shownLaunchMode = mode; shownCoins = coinsCollected;
+            launchText.text = mode switch
+            {
+                0 => ru ? $"Монеты {coinsCollected}/{MaxCoinRewards}" : $"Coins {coinsCollected}/{MaxCoinRewards}",
+                1 => ru ? $"Ещё партия · {SessionCost} золота" : $"Play again · {SessionCost} gold",
+                2 => ru ? "Пуск · Пробел" : "Launch · Space",
+                _ => ru ? $"Старт · {SessionCost} золота" : $"Start · {SessionCost} gold"
+            };
+        }
     }
 }

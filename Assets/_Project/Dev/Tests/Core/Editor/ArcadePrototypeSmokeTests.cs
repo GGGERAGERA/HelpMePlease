@@ -165,12 +165,49 @@ public sealed class ArcadePrototypeSmokeTests
         var captions = modal.GetComponentsInChildren<TMPro.TMP_Text>().Select(t => t.text).ToArray();
         var heading = LocalizationService.Instance.CurrentLanguage == GameLanguage.Russian ? "ПИНБОЛ" : "PINBALL";
         Assert.That(captions.Count(text => text == heading), Is.EqualTo(1));
-        Assert.That(captions.Any(text => text.Contains("SUBJECT") || text.Contains("КОМБО") || text.Contains("ЦЕЛЬ")), Is.False);
-        var field = modal.transform.Find("Play area/Pinball field").GetComponent<RectTransform>();
+        // No redundant title/combo labels; the actual win condition belongs only
+        // to the compact authored instruction panel, not another score widget.
+        Assert.That(captions.Any(text => text.Contains("SUBJECT") || text.Contains("КОМБО")), Is.False);
+        Assert.That(captions.Count(text => text.Contains("ЦЕЛЬ") || text.Contains("GOAL")), Is.EqualTo(1));
+        var authoredCabinet = modal.GetComponentInChildren<PinballCabinet>();
+        Assert.That(authoredCabinet, Is.Not.Null, "Production must use the authored cabinet prefab.");
+        var field = authoredCabinet.playfield;
+        Assert.That(field, Is.Not.Null);
         Assert.That(field.rect.height * field.localScale.y, Is.GreaterThanOrEqualTo(640));
         Assert.That(field.rect.height, Is.GreaterThan(field.rect.width), "The table should use a taller pinball layout without stretching sprites.");
         Assert.That(field.localScale.x, Is.EqualTo(field.localScale.y));
         Capture("pinball-ready.png");
+        var refresh = (System.Action)System.Delegate.CreateDelegate(typeof(System.Action), pinball,
+            typeof(AnomalyPinball).GetMethod("RefreshStatus", BindingFlags.Instance | BindingFlags.NonPublic));
+        for (int i = 0; i < 10; i++) refresh();
+        using (var recorder = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Memory, "GC.Alloc", 4096,
+            Unity.Profiling.ProfilerRecorderOptions.CollectOnlyOnCurrentThread | Unity.Profiling.ProfilerRecorderOptions.WrapAroundWhenCapacityReached))
+        {
+            Assert.That(recorder.Valid, Is.True);
+            var probe = new byte[128]; System.GC.KeepAlive(probe);
+            Assert.That(recorder.Count, Is.GreaterThan(0)); recorder.Reset(); recorder.Start();
+            for (int i = 0; i < 200; i++) refresh();
+            recorder.Stop(); long bytes = 0; for (int i = 0; i < recorder.Count; i++) bytes += recorder.GetSample(i).Value;
+            Debug.Log("[Pinball HUD] 200 unchanged readouts allocated " + bytes + " bytes");
+            Assert.That(bytes, Is.LessThanOrEqualTo(512), "Stable pinball HUD should not reformat four labels per frame.");
+        }
+        var locale = LocalizationService.Instance; var originalLanguage = locale.CurrentLanguage;
+        foreach (var language in new[] { GameLanguage.Russian, GameLanguage.English })
+        {
+            locale.SetLanguage(language); refresh(); yield return null;
+            var text = authoredCabinet.instructions.text;
+            Assert.That(text, Does.Contain(language == GameLanguage.Russian ? "<color=#B783F7>ТЯНЕТ" : "<color=#B783F7>PULL"));
+            Assert.That(text, Does.Contain(language == GameLanguage.Russian ? "<color=#5EEAB3>ТОЛКАЕТ" : "<color=#5EEAB3>PUSH"));
+            Assert.That(text, Does.Contain(language == GameLanguage.Russian ? "<color=#5DB2ED>ПОРТАЛ" : "<color=#5DB2ED>PORTAL"));
+            Assert.That(text, Does.Contain(language == GameLanguage.Russian ? "2 ШАРА" : "2 BALLS"));
+            Assert.That(text, Does.Contain(language == GameLanguage.Russian ? "ЦЕЛЬ" : "GOAL"));
+            Assert.That(text, Does.Contain("5000"));
+            Assert.That(text, Does.Contain("+10"));
+            authoredCabinet.instructions.ForceMeshUpdate();
+            Assert.That(authoredCabinet.instructions.isTextOverflowing, Is.False, "Legend must fit the authored screen.");
+            Capture("pinball-legend-" + language + ".png");
+        }
+        locale.SetLanguage(originalLanguage); refresh();
         pinball.Launch(1);
         Assert.That(wallet.TotalGold, Is.EqualTo(970));
         pinball.Launch(1); Assert.That(wallet.TotalGold, Is.EqualTo(970), "Only the first ball pays the entry fee.");
