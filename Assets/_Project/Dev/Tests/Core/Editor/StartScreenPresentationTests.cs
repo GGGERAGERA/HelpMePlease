@@ -37,13 +37,14 @@ public sealed class StartScreenPresentationTests
         {
             var controller = scene.GetRootGameObjects().SelectMany(x => x.GetComponentsInChildren<StartScreenController>(true)).Single();
             var data = new SerializedObject(controller);
-            var title = controller.GetComponentsInChildren<Image>(true).Single(x => x.name == "Subject42 title");
-            Assert.That(title.sprite, Is.Not.Null);
+            var title = controller.GetComponentsInChildren<TMP_Text>(true).FirstOrDefault(x => x.name == "Subject42 title");
+            Assert.That(title, Is.Not.Null, "Native pixel typography replaces the beige factory plate.");
+            Assert.That(title.font, Is.SameAs(font));
+            Assert.That(title.text, Does.Contain("SUBJECT"));
             Assert.That(title.raycastTarget, Is.False);
-            var importer = (TextureImporter)AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(title.sprite));
-            Assert.That(importer.filterMode, Is.EqualTo(FilterMode.Point));
-            Assert.That(importer.mipmapEnabled, Is.False);
-            Assert.That(importer.textureCompression, Is.EqualTo(TextureImporterCompression.Uncompressed));
+            var lore = data.FindProperty("loreText");
+            Assert.That(lore, Is.Not.Null, "First start needs a short authored lore overlay.");
+            Assert.That(lore.objectReferenceValue, Is.Not.Null);
             foreach (string field in new[] { "beginButton", "settingsButton", "exitButton" })
             {
                 var button = (Button)data.FindProperty(field).objectReferenceValue;
@@ -177,7 +178,7 @@ public sealed class StartScreenPresentationTests
             }
             var controller = scene.GetRootGameObjects().SelectMany(x => x.GetComponentsInChildren<StartScreenController>(true)).Single();
             var data = new SerializedObject(controller);
-            foreach (var field in new[] { "beginButton", "settingsButton", "exitButton", "settings", "menu", "atmosphere" })
+            foreach (var field in new[] { "beginButton", "settingsButton", "exitButton", "settings", "menu", "atmosphere", "loreText" })
                 Assert.That(data.FindProperty(field).objectReferenceValue, Is.Not.Null, field);
         }
         finally { EditorSceneManager.CloseScene(scene, true); }
@@ -324,17 +325,24 @@ public sealed class StartScreenPresentationTests
         Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("StartScreen"));
         var hand = Object.FindObjectsByType<Image>(FindObjectsSortMode.None)
             .Single(x => x.name == "Subject42 hand on glass");
-        Assert.That(hand.color.a, Is.Zero, "Hand must remain hidden during the initial two-second pause");
+        Assert.That(hand.color.a, Is.Zero, "Show context before the glass animation.");
         Assert.That(contactAt, Is.LessThan(0f));
-        yield return new WaitForSecondsRealtime(2f);
+        var loreText = (TMP_Text)data.FindProperty("loreText").objectReferenceValue;
+        Assert.That(loreText.gameObject.activeInHierarchy, Is.True);
+        Assert.That(loreText.text, Does.Contain(LocalizationService.Instance.Get("intro.opening.bunker")));
+        ScreenCapture.CaptureScreenshot("Artifacts/GeneratedQA/StartScreen/lore-first.png"); yield return null;
+        yield return CoreTestSupport.Await(() => loreText.text.Contains(LocalizationService.Instance.Get("intro.opening.objective")));
+        ScreenCapture.CaptureScreenshot("Artifacts/GeneratedQA/StartScreen/lore-objective.png"); yield return null;
+        yield return CoreTestSupport.Await(() => hand.color.a > .95f);
+        Assert.That(loreText.gameObject.activeSelf, Is.False);
         Assert.That(hand.color.a, Is.GreaterThan(.95f));
         Assert.That(hand.raycastTarget, Is.False);
         ScreenCapture.CaptureScreenshot("Artifacts/GeneratedQA/StartScreen/menu-hand.png");
         float deadline = Time.realtimeSinceStartup + 30;
         while (glassAt < 0f && Time.realtimeSinceStartup < deadline)
             yield return null;
-        Assert.That(glassAt - beginningAt, Is.InRange(3.45f, 3.9f), "Initial pause, hand hold and one-second fade precede glass");
-        Assert.That(contactAt - beginningAt, Is.InRange(2.06f, 2.25f), "Contact and both impact layers must follow the two-second pause");
+        Assert.That(glassAt - contactAt, Is.InRange(1.0f, 2.1f), "Hand contact and fade precede glass");
+        Assert.That(contactAt - beginningAt, Is.InRange(5.4f, 6.7f), "Short lore then contact, without an additional long pause");
         CollectionAssert.AreEqual(new[] { AudioCueId.CapsuleGlassTap, AudioCueId.CapsuleBodyResonance,
             AudioCueId.CapsuleGlassBreak }, capsuleCues);
         AudioService.Instance.DebugCuePlayed -= capsuleCues.Add;
@@ -349,6 +357,7 @@ public sealed class StartScreenPresentationTests
         while (SceneManager.GetActiveScene().name != RunEndService.BunkerSceneName && Time.realtimeSinceStartup < deadline)
             yield return null;
         Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo(RunEndService.BunkerSceneName));
+        Assert.That(PlayerPrefs.GetInt(BunkerIntroController.ViewedPreferenceKey), Is.EqualTo(1), "Lore is remembered after first start.");
         Assert.That(Time.realtimeSinceStartup - glassAt, Is.GreaterThanOrEqualTo(2f));
         if (Time.realtimeSinceStartup - glassAt < 3.3f)
             Assert.That(breakSource.isPlaying, Is.True, "Persistent glass tail must survive unloading StartScreen");

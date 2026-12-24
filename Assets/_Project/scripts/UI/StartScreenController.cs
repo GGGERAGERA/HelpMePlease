@@ -1,4 +1,5 @@
 using System.Collections;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -13,6 +14,7 @@ public sealed class StartScreenController : MonoBehaviour
     [SerializeField] private AudioSettingsPanel settings;
     [SerializeField] private Image signal;
     [SerializeField] private StartScreenAtmosphere atmosphere;
+    [SerializeField] private TMP_Text loreText;
     private bool beginning;
 
     private void Start()
@@ -35,6 +37,7 @@ public sealed class StartScreenController : MonoBehaviour
         settingsButton.onClick.RemoveListener(OpenSettings);
         exitButton.onClick.RemoveListener(Exit);
         StopAllCoroutines();
+        if (loreText != null) loreText.gameObject.SetActive(false);
         beginning = false;
         menu.alpha = 1f;
         menu.interactable = menu.blocksRaycasts = true;
@@ -65,12 +68,39 @@ public sealed class StartScreenController : MonoBehaviour
 
     private IEnumerator BeginSequence()
     {
-        yield return new WaitForSecondsRealtime(2f);
+        bool firstBriefing = loreText != null && PlayerPrefs.GetInt(BunkerIntroController.ViewedPreferenceKey, 0) == 0;
+        if (firstBriefing)
+        {
+            loreText.gameObject.SetActive(true);
+            foreach (string key in new[] { "intro.opening.bunker", "intro.opening.objective" })
+            {
+                loreText.text = LocalizationService.Instance.Get(key) + "\n<size=55%><color=#98ADB1>" +
+                    LocalizationService.Instance.Get("intro.opening.skip") + "</color></size>";
+                float until = Time.realtimeSinceStartup + 2.8f;
+                bool skipped = false;
+                do
+                {
+                    yield return null;
+                    skipped = Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Escape);
+                } while (!skipped && Time.realtimeSinceStartup < until);
+                if (skipped) break;
+            }
+            loreText.gameObject.SetActive(false);
+        }
+        else yield return new WaitForSecondsRealtime(2f);
         yield return atmosphere.PlayAwakening();
         // Loading, readiness, fade and recovery remain owned by the shared transition.
         if (SceneTransitionOverlay.Load(RunEndService.BunkerSceneName,
             closing: atmosphere.FadeMenuMusic, closingDuration: atmosphere.FadeDuration,
-            afterBlack: atmosphere.PlayGlassBreak, fadeMaster: false)) yield break;
+            afterBlack: atmosphere.PlayGlassBreak, fadeMaster: false))
+        {
+            if (firstBriefing)
+            {
+                PlayerPrefs.SetInt(BunkerIntroController.ViewedPreferenceKey, 1);
+                PlayerPrefs.Save();
+            }
+            yield break;
+        }
         beginning = false;
         menu.alpha = 1f;
         menu.interactable = menu.blocksRaycasts = true;

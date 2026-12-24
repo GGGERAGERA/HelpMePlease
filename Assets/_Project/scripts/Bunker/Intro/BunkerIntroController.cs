@@ -27,7 +27,7 @@ public sealed class BunkerIntroStep
 
 public sealed class BunkerIntroController : MonoBehaviour
 {
-    public const string ViewedPreferenceKey = "BunkerIntro.Viewed.v1";
+    public const string ViewedPreferenceKey = "BunkerIntro.Viewed.v2";
 
     [Header("Scene References")]
     [SerializeField] private BunkerIntroView view;
