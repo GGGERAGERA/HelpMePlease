@@ -63,8 +63,71 @@ public sealed class BunkerBarkSmokeTests
                 Assert.That(zones[i].bounds.Intersects(zones[j].bounds), Is.False, "Room triggers must not overlap.");
     }
 
+    [UnityTest, Timeout(120000)] public IEnumerator AuthoredResidentsSpeakNearPlayerAndRespectProgressAndPanels()
+    {
+        PlayerPrefs.BeginSandbox(true);
+        PlayerPrefs.SetInt(BunkerIntroController.ViewedPreferenceKey, 1);
+        yield return new EnterPlayMode();
+        yield return CoreTestSupport.LoadBunker();
+        yield return ExerciseResidents();
+        yield return new ExitPlayMode();
+        if (PlayerPrefs.IsSandboxActive) PlayerPrefs.EndSandbox();
+    }
+
+    private static IEnumerator ExerciseResidents()
+    {
+        var residents = Object.FindObjectsByType<BunkerNpcResident>(FindObjectsSortMode.None);
+        Assert.That(residents.Select(r=>r.ResidentId), Does.Contain("iskra").And.Contain("klyuch").And.Contain("drunkard"));
+        var iskra = residents.Single(r=>r.ResidentId=="iskra");
+        var drunkard = residents.Single(r=>r.ResidentId=="drunkard");
+        var floor = GameObject.Find("Trial - Floor").GetComponent<UnityEngine.Tilemaps.Tilemap>();
+        Assert.That(floor.HasTile(floor.WorldToCell(iskra.transform.position)), Is.True, "Technician stands on the actual bunker floor, not the old black transit void.");
+        Assert.That(iskra.GetComponent<SpriteRenderer>().bounds.size.y, Is.GreaterThan(1.8f), "Resident matches the authored hero's scale.");
+        var barks = BunkerAmbientBarks.Instance;
+        var body = barks.Player.GetComponent<Rigidbody2D>();
+        body.constraints = RigidbodyConstraints2D.FreezeAll;
+        var panels = BunkerContext.Instance.Panels;
+        LocalizationService.Instance.SetLanguage(GameLanguage.Russian);
+        panels.OpenSettings();
+        barks.Player.position = iskra.transform.position + Vector3.right; body.position = barks.Player.position; Physics2D.SyncTransforms();
+        yield return null; yield return null;
+        Assert.That(iskra.HasSeenIntro, Is.False, "A blocked bubble cannot consume the conversation.");
+        panels.CloseAll(false);
+        yield return CoreTestSupport.Await(()=>iskra.HasSeenIntro);
+        Assert.That(barks.IsSpeaking, Is.True);
+        Assert.That(barks.CurrentText, Is.EqualTo(LocalizationService.Instance.Get("npc.iskra.intro")));
+        Assert.That(iskra.HasSeenProgress, Is.False);
+        var view = Read<BunkerBarkView>(barks,"view");
+        var label = CompactHudTestData.Get<TMP_Text>(view,"label");
+        yield return CoreTestSupport.Await(()=>label.maxVisibleCharacters>=label.textInfo.characterCount);
+        Directory.CreateDirectory(Output);
+        Assert.That(label.isTextTruncated, Is.False);
+        ScreenCapture.CaptureScreenshot(Output + "/resident-iskra.png"); yield return new WaitForSecondsRealtime(.15f);
+        barks.Player.position = iskra.transform.position + Vector3.right*5; body.position = barks.Player.position; Physics2D.SyncTransforms(); yield return null;
+        yield return CoreTestSupport.Await(()=>!barks.IsSpeaking);
+        PlayerPrefs.SetInt(TrialProgression.BestKey,30); // the independently verified real trial result
+        LocalizationService.Instance.SetLanguage(GameLanguage.English);
+        barks.Player.position = iskra.transform.position + Vector3.right; body.position = barks.Player.position; Physics2D.SyncTransforms();
+        yield return CoreTestSupport.Await(()=>iskra.HasSeenProgress);
+        Assert.That(barks.CurrentText, Is.EqualTo(LocalizationService.Instance.Get("npc.iskra.progress")));
+        Assert.That(drunkard.HasSeenProgress, Is.False, "Trial record does not unlock surface conversation.");
+        yield return CoreTestSupport.Await(()=>!barks.IsSpeaking);
+        LocalizationService.Instance.SetLanguage(GameLanguage.Russian);
+        barks.Player.position = drunkard.transform.position + Vector3.right; body.position = barks.Player.position; Physics2D.SyncTransforms();
+        yield return CoreTestSupport.Await(()=>drunkard.HasSeenIntro);
+        Assert.That(barks.CurrentText, Is.EqualTo(LocalizationService.Instance.Get("npc.drunkard.intro")));
+        Assert.That(drunkard.HasSeenProgress, Is.False);
+        yield return CoreTestSupport.Await(()=>label.maxVisibleCharacters>=label.textInfo.characterCount);
+        ScreenCapture.CaptureScreenshot(Output + "/resident-drunkard.png"); yield return new WaitForSecondsRealtime(.15f);
+    }
+
     [SetUp] public void Preserve() => CoreTestSupport.PreservePreferences();
-    [UnityTearDown] public IEnumerator Cleanup() => CoreTestSupport.CleanupPlayMode();
+    [UnityTearDown] public IEnumerator Cleanup()
+    {
+        if (Application.isPlaying) yield return new ExitPlayMode();
+        if (PlayerPrefs.IsSandboxActive) PlayerPrefs.EndSandbox();
+        yield return CoreTestSupport.CleanupPlayMode();
+    }
 
     [UnityTest]
     public IEnumerator BubbleRoomEntryEventAndMenuSmoke()

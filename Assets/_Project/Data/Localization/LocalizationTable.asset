@@ -151,6 +151,33 @@ MonoBehaviour:
   - key: trial.start
     ru: "НАЧАТЬ"
     en: "BEGIN TRIAL"
+  - key: npc.iskra.intro
+    ru: "За линией стенд. Не зазевайся."
+    en: "The line marks the trial. Stay sharp."
+  - key: npc.iskra.progress
+    ru: "Стенд запомнил твой рекорд. Попробуешь ещё?"
+    en: "The chamber saved your record. Another try?"
+  - key: npc.iskra.idle
+    ru: "Если искрит, не паникуй. Это по плану."
+    en: "If it sparks, don't panic. That's the plan."
+  - key: npc.klyuch.intro
+    ru: "Не все двери открываются ключом."
+    en: "Not every door opens with a key."
+  - key: npc.klyuch.progress
+    ru: "Вернулся? Значит, пора искать следующий путь."
+    en: "You're back? Time to find the next route."
+  - key: npc.klyuch.idle
+    ru: "Ключи? Нет, не видел. Шучу."
+    en: "The keys? Haven't seen them. Kidding."
+  - key: npc.drunkard.intro
+    ru: "Нашёл кофе? Тогда буди."
+    en: "Found coffee? Then wake me."
+  - key: npc.drunkard.progress
+    ru: "Ты вернулся. Значит, не всё ещё потеряно."
+    en: "You made it back. Not all is lost, then."
+  - key: npc.drunkard.idle
+    ru: "Я не сплю. Я экономлю силы."
+    en: "I'm not sleeping. I'm conserving energy."
   - key: bunker.cat.pet
     ru: "Погладить"
     en: "Pet"

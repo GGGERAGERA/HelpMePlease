@@ -201,6 +201,13 @@ public static class BunkerTrialRoomAuthoring
         floor.SetTilesBlock(fill,tiles);
         for (int y=2;y<=4;y++) for (int x=-38;x<=-33;x++)
             floor.SetTile(floor.WorldToCell(new Vector3(x+.5f,y+.5f,0)),palette[((y-2)%3)*3+((x+38)%3)]);
+        // Existing southern vestibule and both doorway links had only black placeholder art.
+        for (int y=-10;y<=1;y++) for (int x=-50;x<=-21;x++)
+            floor.SetTile(floor.WorldToCell(new Vector3(x+.5f,y+.5f,0)),palette[((y+10)%3)*3+((x+50)%3)]);
+        for (int y=-13;y<=-11;y++) for (int x=-34;x<=-31;x++)
+            floor.SetTile(floor.WorldToCell(new Vector3(x+.5f,y+.5f,0)),palette[((y+13)%3)*3+((x+34)%3)]);
+        for (int y=-2;y<=1;y++) for (int x=-20;x<=-19;x++)
+            floor.SetTile(floor.WorldToCell(new Vector3(x+.5f,y+.5f,0)),palette[((y+2)%3)*3+((x+20)%3)]);
         floor.CompressBounds();
         // Actual room geometry, not the oversized football sprite, owns spawn and anomaly bounds.
         var entryArea=room.GetComponentsInChildren<BoxCollider2D>(true).Single(box=>box.name=="TrialEntryArea");
