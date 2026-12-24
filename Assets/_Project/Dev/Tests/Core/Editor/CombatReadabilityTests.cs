@@ -180,6 +180,32 @@ public sealed class CombatReadabilityTests
     }
 
     [UnityTest, Timeout(120000)]
+    public IEnumerator ConsumedExitDoesNotCoverThePlayer()
+    {
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);
+        yield return new EnterPlayMode();
+        yield return BeginProductionRun();
+        yield return ExerciseConsumedExit();
+    }
+
+    private static IEnumerator ExerciseConsumedExit()
+    {
+        var exit = ProductionSectorExit.ActiveExits.Single();
+        Assert.That(exit.IsMapVisible, Is.True);
+        var doorway = exit.GetComponentsInChildren<LineRenderer>().Where(line => line.name == "Exit doorway").ToArray();
+        Assert.That(doorway.Length, Is.EqualTo(4));
+        int actorLayer = SortingLayer.GetLayerValueFromName("Player");
+        Assert.That(doorway.All(line => SortingLayer.GetLayerValueFromID(line.sortingLayerID) < actorLayer), Is.True,
+            "A large entrance glyph must stay behind player and enemies, not paint across them.");
+        yield return CoreTestSupport.LeaveSectorViaExit(false);
+        yield return null; yield return null;
+        Assert.That(exit.IsMapVisible, Is.False); Assert.That(exit.IsAvailable, Is.False);
+        Assert.That(exit.GetComponentsInChildren<Renderer>(true).Any(r => r.enabled && r.gameObject.activeInHierarchy), Is.False,
+            "Once consumed, the exit's platform, glyph and effects must disappear before reward/boss combat.");
+        Assert.That(exit.GetComponent<CircleCollider2D>().isTrigger, Is.True, "Presentation must not change the physical trigger.");
+    }
+
+    [UnityTest, Timeout(120000)]
     public IEnumerator HudNumberDoesNotAllocateForUnchangedCounter()
     {
         EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);

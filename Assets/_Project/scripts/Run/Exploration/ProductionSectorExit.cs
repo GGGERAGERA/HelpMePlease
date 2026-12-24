@@ -23,6 +23,8 @@ public sealed class ProductionSectorExit : MonoBehaviour
     private readonly List<LineRenderer> doorway = new();
     private TextMeshPro entryHint;
     private string entryHintKey;
+    private Renderer[] visualRenderers;
+    private bool visualsHidden;
 
     internal static readonly (Vector2 From, Vector2 To)[] DoorwayStrokes =
     {
@@ -64,6 +66,7 @@ public sealed class ProductionSectorExit : MonoBehaviour
         trigger.radius = Mathf.Max(0.5f, radius);
 
         CreateVisual(trigger.radius, energy);
+        visualRenderers = GetComponentsInChildren<Renderer>(true);
     }
 
     // Presentation only: root transform and trigger geometry never animate.
@@ -100,7 +103,9 @@ public sealed class ProductionSectorExit : MonoBehaviour
             var stroke = DoorwayStrokes[i];
             var line = AnomalyPowerVisuals.CreateLine(transform, "Exit doorway", Color.white, radius * 0.12f, 2, material);
             line.useWorldSpace = false;
-            line.sortingLayerName = "Foreground";
+            // The doorway is painted on the floor, not in front of the actor.
+            line.sortingLayerName = "Midground";
+            line.sortingOrder = 30;
             line.SetPosition(0, stroke.From * radius * 1.5f);
             line.SetPosition(1, stroke.To * radius * 1.5f);
             doorway.Add(line);
@@ -178,6 +183,23 @@ public sealed class ProductionSectorExit : MonoBehaviour
     private void Update()
     {
         if (ring == null) return;
+        if (!IsMapVisible)
+        {
+            if (!visualsHidden)
+            {
+                visualsHidden = true;
+                foreach (var renderer in visualRenderers) if (renderer != null) renderer.enabled = false;
+                if (entryHint != null) entryHint.gameObject.SetActive(false);
+                if (energyParticles != null) energyParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            }
+            // No presentation work or collider changes after the exit is consumed.
+            return;
+        }
+        if (visualsHidden)
+        {
+            visualsHidden = false;
+            foreach (var renderer in visualRenderers) if (renderer != null) renderer.enabled = true;
+        }
         if (player == null && Time.time >= nextPlayerSearch)
         {
             nextPlayerSearch = Time.time + 1f;
