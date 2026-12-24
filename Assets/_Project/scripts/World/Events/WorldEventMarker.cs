@@ -25,6 +25,8 @@ public class WorldEventMarker : MonoBehaviour
     private Transform target;
     private string targetLabel;
     private bool showOnlyOffscreen;
+    private bool bossIndicator;
+    private CanvasGroup priorityVisibility;
     private bool suppressed;
     private bool pulseArrow;
     private float arrowPulseTime;
@@ -103,6 +105,19 @@ public class WorldEventMarker : MonoBehaviour
             UpdateMarker();
     }
 
+    public void ConfigureAsBossIndicator()
+    {
+        bossIndicator = true;
+        // Unlike the carrier indicator, the Guardian keeps its localized name and HUD avoidance.
+        if (arrowTransform != null && arrowTransform.TryGetComponent<Image>(out var arrowImage))
+        {
+            arrowImage.color = new Color(1f, .43f, .35f, .95f);
+            arrowImage.raycastTarget = false;
+        }
+        if (labelText != null) labelText.raycastTarget = false;
+        if (target != null && targetCamera != null) UpdateMarker();
+    }
+
     public void SetSuppressed(bool value)
     {
         suppressed = value;
@@ -122,9 +137,32 @@ public class WorldEventMarker : MonoBehaviour
 
     private void UpdateMarker()
     {
+        var hud = HUDManager.Instance;
+        // The authored marker root is also the component's GameObject. During boss priority,
+        // hide only graphics so ordinary indicators still update and can return afterwards.
+        if (!bossIndicator && hud != null && hud.IsBossForegroundVisible)
+        {
+            SetPriorityVisible(false);
+            return;
+        }
+        if (!bossIndicator && priorityVisibility != null) SetPriorityVisible(true);
         if (suppressed)
         {
             SetMarkerVisible(false);
+            return;
+        }
+
+        if (bossIndicator)
+        {
+            Vector3 viewport = targetCamera.WorldToViewportPoint(target.position);
+            bool inside = viewport.z >= 0f && viewport.x >= 0f && viewport.x <= 1f &&
+                viewport.y >= 0f && viewport.y <= 1f;
+            if (inside || hud == null || !hud.IsInformationVisible || !hud.IsBossForegroundVisible)
+            {
+                SetMarkerVisible(false);
+                return;
+            }
+            UpdateDefaultMarker();
             return;
         }
 
@@ -252,8 +290,27 @@ public class WorldEventMarker : MonoBehaviour
             arrowTransform.rotation = Quaternion.Euler(0f, 0f, Mathf.Round((angle - 90f) / 45f) * 45f);
     }
 
+    private void SetPriorityVisible(bool visible)
+    {
+        if (markerRoot == null) return;
+        if (priorityVisibility == null)
+        {
+            priorityVisibility = markerRoot.GetComponent<CanvasGroup>();
+            if (priorityVisibility == null) priorityVisibility = markerRoot.gameObject.AddComponent<CanvasGroup>();
+            priorityVisibility.blocksRaycasts = false;
+            priorityVisibility.interactable = false;
+        }
+        float alpha = visible ? 1f : 0f;
+        if (priorityVisibility.alpha != alpha) priorityVisibility.alpha = alpha;
+    }
+
     private void SetMarkerVisible(bool visible)
     {
+        if (bossIndicator)
+        {
+            SetPriorityVisible(visible);
+            return;
+        }
         if (markerRoot != null && markerRoot.gameObject.activeSelf != visible)
             markerRoot.gameObject.SetActive(visible);
     }

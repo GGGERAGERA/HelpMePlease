@@ -95,6 +95,7 @@ public class HUDManager : MonoBehaviour
     [SerializeField] private RunThreatController threat;
     [SerializeField] private CameraShake cameraShake;
     private EnemyHealth boundBoss;
+    private WorldEventMarker bossMarker;
 
     public bool IsInformationVisible => boundPlayer != null && !boundPlayer.IsDead &&
         runStateManager != null && !runStateManager.IsRunEnded &&
@@ -104,7 +105,7 @@ public class HUDManager : MonoBehaviour
         (UpgradeManager.Instance == null || UpgradeManager.Instance.IsRewardQueueIdle);
 
     public bool IsBossForegroundVisible =>
-        runFlow.Phase == RunPhase.FinalBossIntro ||
+        (runFlow != null && runFlow.Phase == RunPhase.FinalBossIntro) ||
         (bossHpPanel != null && bossHpPanel.activeInHierarchy);
 
     [Header("Low HP")]
@@ -417,6 +418,8 @@ public class HUDManager : MonoBehaviour
         enemy.OnHealthChanged.AddListener(UpdateBossHp);
         enemy.OnDied += ReleaseBoss;
         ShowBossHp(enemy.BossName, enemy.CurrentHealth, enemy.MaxHealth);
+        bossMarker = CreateWorldEventMarker(enemy.transform, enemy.BossName);
+        if (bossMarker != null) bossMarker.ConfigureAsBossIndicator();
     }
     private void ReleaseBoss(EnemyHealth enemy)
     {
@@ -424,6 +427,8 @@ public class HUDManager : MonoBehaviour
         enemy.OnHealthChanged.RemoveListener(UpdateBossHp);
         enemy.OnDied -= ReleaseBoss;
         boundBoss = null;
+        RemoveWorldEventMarker(bossMarker);
+        bossMarker = null;
         HideBossHp();
     }
 

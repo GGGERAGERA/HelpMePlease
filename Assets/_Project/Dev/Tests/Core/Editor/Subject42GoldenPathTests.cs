@@ -439,8 +439,44 @@ public sealed class Subject42GoldenPathTests
         {
             var boss = RunFlowController.Instance.FinalBoss;
             Assert.That(boss != null && boss.IsBoss && !boss.IsDead, Is.True);
+            yield return null;
+            var markers = Object.FindObjectsByType<WorldEventMarker>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            var bossMarker = markers.SingleOrDefault(marker => Field<Transform>(marker, "target") == boss.transform);
+            Assert.That(bossMarker != null, Is.True, "Guardian must have its own direction marker.");
+            var label = Field<TextMeshProUGUI>(bossMarker, "labelText");
+            var camera = Camera.main;
+            var viewport = camera.WorldToViewportPoint(boss.transform.position);
+            Assert.That(viewport.x < 0f || viewport.x > 1f || viewport.y < 0f || viewport.y > 1f, Is.True, "Boss spawn is offscreen.");
+            Assert.That(MarkerVisible(bossMarker), Is.True);
+            Assert.That(markers.Where(marker => marker != bossMarker).All(marker => !MarkerVisible(marker)), Is.True, "Secondary event markers must not compete with the Guardian.");
+            var localization = LocalizationService.Instance;
+            var originalLanguage = localization.CurrentLanguage;
+            foreach (var language in new[] { GameLanguage.English, GameLanguage.Russian })
+            {
+                localization.SetLanguage(language);
+                Assert.That(label.text, Is.EqualTo(localization.Get(boss.BossName)));
+                yield return Capture($"boss-marker-{language}");
+            }
+            localization.SetLanguage(originalLanguage);
+            // Exercise the real viewport transition independently from rigidbody movement and camera follow.
+            var oldCameraPosition = camera.transform.position;
+            var updateMarker = typeof(WorldEventMarker).GetMethod("UpdateMarker", BindingFlags.NonPublic | BindingFlags.Instance);
+            camera.transform.position = new Vector3(boss.transform.position.x, boss.transform.position.y, oldCameraPosition.z);
+            updateMarker.Invoke(bossMarker, null);
+            Assert.That(MarkerVisible(bossMarker), Is.False, "No direction marker for a visible boss.");
+            Assert.That(bossMarker.gameObject.activeInHierarchy, Is.True, "Hidden marker must keep updating.");
+            camera.transform.position = oldCameraPosition;
+            updateMarker.Invoke(bossMarker, null);
+            Assert.That(MarkerVisible(bossMarker), Is.True, "Direction marker reappears when boss leaves the viewport.");
+            float oldScale = Time.timeScale;
+            Time.timeScale = 0f;
+            yield return null;
+            yield return null;
+            Assert.That(MarkerVisible(bossMarker), Is.False, "No boss marker while paused.");
+            Time.timeScale = oldScale;
             yield return Capture("boss");
             boss.TakeDamage(boss.CurrentHealth * 2f, boss.transform.position);
+            Assert.That(MarkerVisible(bossMarker), Is.False, "Defeated boss marker must hide immediately.");
             Assert.That(RunFlowController.Instance.IsVictoryConfirmed, Is.True);
             expectedGold = run.GetCurrentGoldReward(reason);
         }
@@ -648,6 +684,12 @@ public sealed class Subject42GoldenPathTests
     {
         Assert.That(button.isActiveAndEnabled && button.IsInteractable(), Is.True, button.name);
         button.onClick.Invoke();
+    }
+
+    private static bool MarkerVisible(WorldEventMarker marker)
+    {
+        var root = Field<RectTransform>(marker, "markerRoot");
+        return root.gameObject.activeInHierarchy && (!root.TryGetComponent<CanvasGroup>(out var group) || group.alpha > .001f);
     }
 
     private static T Field<T>(Object instance, string name) =>
