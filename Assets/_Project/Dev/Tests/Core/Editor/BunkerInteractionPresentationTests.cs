@@ -285,8 +285,8 @@ public sealed class BunkerInteractionPresentationTests
         var gate=All<BunkerGateVisual>().Single(g=>g.name=="Door_Football");
         Teleport(body,new Vector2(-17f,0f));
         yield return CoreTestSupport.Await(()=>gate.IsOpen);
-        var barrier=GameObject.Find("FootballMaintenanceBarrier").GetComponent<BoxCollider2D>();
-        Assert.That(barrier.enabled && !barrier.isTrigger,Is.True,"The field is closed with a visible physical wall.");
+        var barrier=GameObject.Find("TrialWallWest").GetComponent<BoxCollider2D>();
+        Assert.That(barrier.enabled && !barrier.isTrigger,Is.True,"Trial room has physical side walls.");
         var route=new[]{new Vector2(-17f,0f),new Vector2(-23f,0f),new Vector2(-32f,-5f),new Vector2(-32f,-14f)};
         var filter=new ContactFilter2D { useTriggers=false, useLayerMask=false };
         var hits=new RaycastHit2D[32];
@@ -296,8 +296,10 @@ public sealed class BunkerInteractionPresentationTests
             int count=Physics2D.CircleCast(route[i-1],.3f,delta.normalized,filter,hits,delta.magnitude);
             Assert.That(hits.Take(count).Where(h=>h.rigidbody!=body).Select(h=>h.collider.name),Is.Empty,"Keep the shared route to the arcade open: "+route[i-1]+" -> "+route[i]);
         }
-        Assert.That(Physics2D.CircleCast(new Vector2(-35f,0f),.3f,Vector2.up,filter,hits,4f),Is.GreaterThan(0));
-        Assert.That(hits.Any(h=>h.collider==barrier),Is.True,"The playing field cannot be entered from its transit strip.");
+        int wallHits=Physics2D.CircleCast(new Vector2(-44f,0f),.3f,Vector2.up,filter,hits,4f);
+        Assert.That(hits.Take(wallHits).Any(h=>h.collider==barrier),Is.True,"Side wall is solid.");
+        int entryHits=Physics2D.CircleCast(new Vector2(-35f,0f),.3f,Vector2.up,filter,hits,4f);
+        Assert.That(hits.Take(entryHits).Where(h=>h.rigidbody!=body).Select(h=>h.collider.name),Is.Empty,"Physical trial entry is open when idle.");
         Teleport(body,new Vector2(-31f,-1.6f)); yield return null; yield return null;
         var sign=GameObject.Find("TrialEntrance").GetComponentInChildren<TextMeshPro>();
         Assert.That(sign.GetComponentInParent<Canvas>(),Is.Null,"Physical world sign, not overlay UI.");

@@ -159,6 +159,8 @@ public static class BunkerInteractionAuthoring
         foreach(var root in scene.GetRootGameObjects().Where(r=>r.name=="FOOTBALL" || r.name=="ENEMY_GALLERY"))
             if(root.transform.Find("Labels") is Transform labels) labels.gameObject.SetActive(false);
 
+        if (All<BunkerTrialRoom>(scene).Any())
+            throw new InvalidOperationException("Preserve the authored seamless trial room; legacy football closure is obsolete.");
         var football=All<FootballMinigame>(scene).Single(); football.enabled=false;
         var arena=football.transform.parent;
         foreach(Transform child in arena)
@@ -186,6 +188,7 @@ public static class BunkerInteractionAuthoring
     {
         var scene = SceneManager.GetSceneByPath(ScenePath);
         if (!scene.IsValid() || !scene.isLoaded) throw new InvalidOperationException("Open MainMenu before authoring the trial entrance.");
+        if (All<BunkerTrialRoom>(scene).Any()) return; // seamless room already supersedes this prototype
         var football = All<FootballMinigame>(scene).Single(); football.enabled = false;
         var arena = football.transform.parent;
         foreach (Transform child in arena)

@@ -100,6 +100,70 @@ public sealed class TrialSessionTests
         }
     }
 
+    [UnityTest, Timeout(120000)] public IEnumerator PhysicalRoomUsesSharedCombatInSameBunker()
+    {
+        PlayerPrefs.BeginSandbox(true);
+        PlayerPrefs.SetInt(BunkerIntroController.ViewedPreferenceKey, 1);
+        yield return new EnterPlayMode();
+        yield return CoreTestSupport.LoadBunker();
+        yield return ExercisePhysicalRoom();
+        yield return new ExitPlayMode();
+    }
+
+    private static IEnumerator ExercisePhysicalRoom()
+    {
+        var room = Object.FindFirstObjectByType<BunkerTrialRoom>();
+        Assert.That(room != null, Is.True, "A physical trial room must be authored in MainMenu.");
+        var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+        var actor = PlayerRuntimeReference.CachedPlayer;
+        var wallet = CurrencyManager.Instance;
+        int gold = wallet.TotalGold, cores = wallet.TotalCores;
+        var body = actor.GetComponent<Rigidbody2D>();
+        var route = new[] { new Vector2(-17,0), new Vector2(-23,0), new Vector2(-32,-5), new Vector2(-32,-14) };
+        var gate = Object.FindObjectsByType<BunkerGateVisual>(FindObjectsSortMode.None).Single(g => g.name == "Door_Football");
+        body.constraints = RigidbodyConstraints2D.FreezeAll;
+        actor.transform.position = new Vector2(-17, 0); body.position = new Vector2(-17, 0); Physics2D.SyncTransforms();
+        yield return CoreTestSupport.Await(() => gate.IsOpen);
+        var filter = new ContactFilter2D { useTriggers = false, useLayerMask = false };
+        var hits = new RaycastHit2D[32];
+        for (int i = 1; i < route.Length; i++)
+        {
+            var delta = route[i] - route[i-1];
+            int count = Physics2D.CircleCast(route[i-1], .3f, delta.normalized, filter, hits, delta.magnitude);
+            Assert.That(hits.Take(count).Where(hit => hit.rigidbody != body).Select(hit => hit.collider.name), Is.Empty, "Arcade passage must remain open.");
+        }
+        actor.transform.position = new Vector3(-35, 0, actor.transform.position.z); body.position = new Vector2(-35, 0); Physics2D.SyncTransforms(); yield return null; yield return null;
+        Assert.That(room.EntryPhase, Is.EqualTo(TrialEntryPhase.Ready));
+        Assert.That(RunStateManager.Instance.IsTrialRun, Is.False);
+        actor.transform.position = room.EntryCenter; body.position = room.EntryCenter; Physics2D.SyncTransforms(); yield return null; yield return null;
+        Assert.That(room.EntryPhase, Is.EqualTo(TrialEntryPhase.Countdown), $"Entry center {room.EntryCenter}, actor {actor.transform.position}, timeScale {Time.timeScale}");
+        actor.transform.position = new Vector2(-35, 0); body.position = new Vector2(-35, 0); Physics2D.SyncTransforms(); yield return null; yield return null;
+        Assert.That(room.EntryPhase, Is.EqualTo(TrialEntryPhase.Ready), "Leaving before start cancels countdown");
+        actor.transform.position = room.EntryCenter; body.position = room.EntryCenter; Physics2D.SyncTransforms(); yield return null; yield return null;
+        Debug.Log($"[Trial room QA] Entry: {room.EntryPhase}, actor {actor.transform.position}, timeScale {Time.timeScale}, panel {BunkerContext.Instance.Panels.IsAnyPanelOpen}");
+        yield return CoreTestSupport.Await(() => room.IsCombatReady);
+        Assert.That(UnityEngine.SceneManagement.SceneManager.GetActiveScene(), Is.EqualTo(scene));
+        Assert.That(SceneTransitionOverlay.IsTransitioning, Is.False);
+        Assert.That(actor.activeInHierarchy, Is.False);
+        Assert.That(PlayerRuntimeReference.CachedPlayer != actor, Is.True);
+        var spawner = Object.FindFirstObjectByType<CharacterSpawner>();
+        Assert.That(spawner.Station.IsInitialized, Is.True);
+        Assert.That(Object.FindFirstObjectByType<UpgradeManager>(), Is.Not.Null);
+        Assert.That(Object.FindFirstObjectByType<HUDManager>(), Is.Not.Null);
+        Assert.That(RunStateManager.Instance.RouteGraph, Is.Null);
+        RunStateManager.Instance.Trial.Advance(90);
+        yield return CoreTestSupport.Await(() => room.EntryPhase == TrialEntryPhase.AwaitExit && actor.activeInHierarchy);
+        Assert.That(UnityEngine.SceneManagement.SceneManager.GetActiveScene(), Is.EqualTo(scene));
+        Assert.That(PlayerRuntimeReference.CachedPlayer, Is.SameAs(actor));
+        Assert.That(RunStateManager.Instance.IsTrialRun, Is.False);
+        Assert.That(wallet.TotalGold, Is.EqualTo(gold + 30));
+        Assert.That(wallet.TotalCores, Is.EqualTo(cores));
+        Assert.That(Object.FindFirstObjectByType<CharacterSpawner>(), Is.Null);
+        Assert.That(Object.FindFirstObjectByType<UpgradeManager>(), Is.Null);
+        actor.transform.position = new Vector2(-35, 0); body.position = new Vector2(-35, 0); Physics2D.SyncTransforms(); yield return null; yield return null;
+        Assert.That(room.EntryPhase, Is.EqualTo(TrialEntryPhase.Ready), "Exit resets room");
+    }
+
     [UnityTest] public IEnumerator TrialRunUsesPermanentFieldWithoutSurfaceProgress()
     {
         PlayerPrefs.BeginSandbox(true);
@@ -129,53 +193,20 @@ public sealed class TrialSessionTests
         var stage = AssetDatabase.LoadAssetAtPath<StageProfileData>("Assets/_Project/Data/Stages/StageProfiles/StageProfile_01.asset");
         var rule = AssetDatabase.LoadAssetAtPath<WorldRuleData>("Assets/_Project/Data/World/Rules/WorldRule_None.asset");
         var stasis = AssetDatabase.LoadAssetAtPath<LocalAnomalyData>("Assets/_Project/Data/Anomalies/LocalAnomaly_Stasis.asset");
-        // A real bunker pointer must reach the visible station, then open a
-        // confirmation panel without immediately consuming a run.
-        var bunkerBody = PlayerRuntimeReference.CachedPlayer.GetComponent<Rigidbody2D>();
-        bunkerBody.constraints = RigidbodyConstraints2D.FreezeAll;
-        bunkerBody.position = new Vector2(-17f,0f); Physics2D.SyncTransforms();
-        var gate = Object.FindObjectsByType<BunkerGateVisual>(FindObjectsSortMode.None).Single(g => g.name == "Door_Football");
-        yield return CoreTestSupport.Await(() => gate.IsOpen);
-        var route = new[] { new Vector2(-17,0), new Vector2(-23,0), new Vector2(-32,-5), new Vector2(-32,-14) };
-        var filter = new ContactFilter2D { useTriggers = false, useLayerMask = false };
-        var hits = new RaycastHit2D[32];
-        for (int i = 1; i < route.Length; i++)
-        {
-            var delta = route[i] - route[i-1];
-            int count = Physics2D.CircleCast(route[i-1], .3f, delta.normalized, filter, hits, delta.magnitude);
-            Assert.That(hits.Take(count).Where(hit => hit.rigidbody != bunkerBody).Select(hit => hit.collider.name + " @ " + hit.point), Is.Empty, "Arcade passage must stay open: " + route[i-1] + " to " + route[i]);
-        }
+        var room = Object.FindFirstObjectByType<BunkerTrialRoom>();
+        Assert.That(room, Is.Not.Null);
+        var bunkerActor = PlayerRuntimeReference.CachedPlayer;
         var sign = GameObject.Find("TrialEntrance").GetComponentInChildren<TMP_Text>();
+        System.IO.Directory.CreateDirectory("Artifacts/GeneratedQA/Trial");
         foreach (var language in new[] { GameLanguage.Russian, GameLanguage.English })
         {
             LocalizationService.Instance.SetLanguage(language); yield return null;
             sign.ForceMeshUpdate(); Assert.That(sign.isTextOverflowing, Is.False, "Trial station sign must fit");
         }
-        bunkerBody.position = new Vector2(-35,0); Physics2D.SyncTransforms(); yield return null;
-        BunkerInteractionArrow arrow = null;
-        foreach (var candidate in Object.FindObjectsByType<BunkerInteractionArrow>(FindObjectsSortMode.None))
-            if (candidate.Source != null && candidate.Source.GetType().Name == "BunkerTrialStation") arrow = candidate;
-        Assert.That(arrow, Is.Not.Null, "Bunker trial entrance is missing");
         RunSelectionManager.Instance.SelectCharacter(character);
-        var cursor = Object.FindFirstObjectByType<BunkerCursorInteractor>();
-        Assert.That(cursor.TryInteractAt(arrow.ClickPosition), Is.True);
-        Assert.That(run.IsTrialRun, Is.False, "A pointer click must only open the confirmation panel");
-        Assert.That(BunkerContext.Instance.Panels.IsAnyPanelOpen, Is.True);
-        var panel = GameObject.Find("TrialPanel");
-        Assert.That(panel, Is.Not.Null);
-        System.IO.Directory.CreateDirectory("Artifacts/GeneratedQA/Trial");
-        foreach (var language in new[] { GameLanguage.Russian, GameLanguage.English })
-        {
-            LocalizationService.Instance.SetLanguage(language); yield return null; yield return null;
-            foreach (var panelLabel in panel.GetComponentsInChildren<TMP_Text>())
-            { panelLabel.ForceMeshUpdate(); Assert.That(panelLabel.isTextOverflowing, Is.False, panelLabel.name + " must fit " + language); }
-            ScreenCapture.CaptureScreenshot("Artifacts/GeneratedQA/Trial/entrance-" + language + ".png");
-            yield return null;
-        }
-        var confirm = GameObject.Find("StartTrialButton").GetComponent<UnityEngine.UI.Button>();
-        Assert.That(confirm, Is.Not.Null);
-        confirm.onClick.Invoke();
-        yield return CoreTestSupport.Await(() => UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "MVP" && !SceneTransitionOverlay.IsTransitioning && Object.FindFirstObjectByType<Subject42.Combat.OrbitalStation.OrbitalStationRuntime>() is { IsInitialized: true });
+        TeleportIntoTrial(bunkerActor, room);
+        yield return CoreTestSupport.Await(() => room.IsCombatReady);
+        Assert.That(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name, Is.EqualTo("MainMenu"));
         var modifiers = Object.FindFirstObjectByType<LevelModifiersApplier>();
         Assert.That(modifiers.IsInitialized, Is.True, "trial must bypass the surface route picker");
         var player = Object.FindFirstObjectByType<CharacterSpawner>().SpawnedPlayer;
@@ -233,23 +264,15 @@ public sealed class TrialSessionTests
         Assert.That(goldPreview.text, Is.EqualTo("20"));
         Assert.That(run.GetCurrentGoldReward(RunEndReason.ReturnedToBunker), Is.Zero);
         run.Trial.Advance(99);
-        yield return CoreTestSupport.Await(() => UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "MainMenu" && !SceneTransitionOverlay.IsTransitioning);
+        yield return CoreTestSupport.Await(() => room.EntryPhase == TrialEntryPhase.AwaitExit && bunkerActor.activeInHierarchy);
         Assert.That(run.IsRunEnded, Is.True);
         Assert.That(wallet.TotalGold, Is.EqualTo(gold + 30));
         Assert.That(wallet.TotalCores, Is.EqualTo(cores));
         Assert.That(TrialProgression.BestSeconds, Is.EqualTo(90));
-        var presenter = Object.FindFirstObjectByType<BunkerRunSummaryPresenter>();
-        var title = CompactHudTestData.Get<TMP_Text>(presenter,"displayedTitle");
-        var detail = CompactHudTestData.Get<TMP_Text>(presenter,"displayedGold");
-        yield return CoreTestSupport.Await(() => title.gameObject.activeInHierarchy);
-        foreach (var language in new[] { GameLanguage.Russian, GameLanguage.English })
-        {
-            LocalizationService.Instance.SetLanguage(language); yield return null; yield return null;
-            Assert.That(title.text, Is.EqualTo(LocalizationService.Instance.Get("trial.summary.completed")));
-            Assert.That(detail.text, Does.Contain("90")); Assert.That(detail.text, Does.Contain("30"));
-            detail.ForceMeshUpdate(); Assert.That(detail.isTextOverflowing, Is.False);
-            ScreenCapture.CaptureScreenshot("Artifacts/GeneratedQA/Trial/result-" + language + ".png"); yield return null;
-        }
+        Assert.That(room.EntryPhase, Is.EqualTo(TrialEntryPhase.AwaitExit));
+        Assert.That(bunkerActor.activeInHierarchy, Is.True);
+        Assert.That(sign.text, Does.Contain("90")); Assert.That(sign.text, Does.Contain("30"));
+        ScreenCapture.CaptureScreenshot("Artifacts/GeneratedQA/Trial/local-result.png"); yield return null;
     }
 
     // Actual 90 game seconds with normal HP, standard speed, real movement,
@@ -271,8 +294,10 @@ public sealed class TrialSessionTests
         var wallet = CurrencyManager.Instance;
         int gold = wallet.TotalGold, cores = wallet.TotalCores;
         RunSelectionManager.Instance.SelectCharacter(AssetDatabase.LoadAssetAtPath<CharacterData>("Assets/_Project/Data/Characters/01_Gera.asset"));
-        Assert.That(Object.FindFirstObjectByType<BunkerRunStarter>().StartTrial(), Is.True);
-        yield return CoreTestSupport.Await(() => UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "MVP" && !SceneTransitionOverlay.IsTransitioning && Object.FindFirstObjectByType<Subject42.Combat.OrbitalStation.OrbitalStationRuntime>() is { IsInitialized: true });
+        var room = Object.FindFirstObjectByType<BunkerTrialRoom>();
+        var bunkerActor = PlayerRuntimeReference.CachedPlayer;
+        TeleportIntoTrial(bunkerActor, room);
+        yield return CoreTestSupport.Await(() => room.IsCombatReady);
         var run = RunStateManager.Instance; var trial = run.Trial;
         var player = Object.FindFirstObjectByType<CharacterSpawner>();
         var health = player.SpawnedPlayer.GetComponent<PlayerHealth>();
@@ -327,8 +352,8 @@ public sealed class TrialSessionTests
             }
             if (station != null) station.TestRigAimWorld = null;
         }
-        if (health != null && health.IsDead) { lastHp = 0; GameOverManager.Instance.MainMenu(); }
-        yield return CoreTestSupport.Await(() => UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "MainMenu" && !SceneTransitionOverlay.IsTransitioning);
+        if (health != null && health.IsDead) lastHp = 0;
+        yield return CoreTestSupport.Await(() => room.EntryPhase == TrialEntryPhase.AwaitExit && bunkerActor.activeInHierarchy);
         Assert.That(trial.Result.HasValue, Is.True);
         var result = trial.Result.Value;
         int expectedGold = (result.SurvivedSeconds / 30) * 10;
@@ -338,6 +363,13 @@ public sealed class TrialSessionTests
         Assert.That(TrialProgression.BestSeconds, Is.EqualTo(result.SurvivedSeconds));
         Debug.Log($"[TrialNatural] RESULT {result.Reason}, elapsed={result.SurvivedSeconds}, HP={lastHp:F1}, kills={kills}, upgrades={rewards}, gold={expectedGold}");
         GameplayRandom.End();
+    }
+
+    private static void TeleportIntoTrial(GameObject actor, BunkerTrialRoom room)
+    {
+        var body = actor.GetComponent<Rigidbody2D>();
+        body.constraints = RigidbodyConstraints2D.FreezeAll;
+        actor.transform.position = room.EntryCenter; body.position = room.EntryCenter; Physics2D.SyncTransforms();
     }
 
     [UnityTearDown] public IEnumerator CleanupSandbox()
