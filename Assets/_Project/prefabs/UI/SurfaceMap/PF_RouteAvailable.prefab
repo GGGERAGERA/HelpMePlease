@@ -427,6 +427,7 @@ GameObject:
   - component: {fileID: 3893744082597087475}
   - component: {fileID: 3260906616798989989}
   - component: {fileID: 49309807328297716}
+  - component: {fileID: 9000000000000000421}
   m_Layer: 5
   m_Name: Location
   m_TagString: Untagged
@@ -648,9 +649,23 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SurfaceRouteNode
   badge: {fileID: 3260906616798989989}
   station: {fileID: 4648270065206207998}
-  preview: {fileID: 0}
+  preview: {fileID: 9000000000000000421}
   button: {fileID: 49309807328297716}
   selection: {fileID: 1411667778552420724}
   face: {fileID: 6964766649671998362}
   duration: {fileID: 5482675882136647334}
   difficulty: {fileID: 1231073260005932942}
+--- !u!114 &9000000000000000421
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8760006682780783047}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 78e151065c7c5b34e9431aecd6fb8c7e, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::SurfaceMapNodeFeedback
+  Selected: 0
+  Available: 1

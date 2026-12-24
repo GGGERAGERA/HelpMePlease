@@ -65,6 +65,8 @@ namespace Subject42.Combat.Telekinetic
         {
             rig = owner;
             rotate.gameObject.SetActive(!owner.UsesDirectedAim);
+            size.gameObject.SetActive(!owner.UsesDirectedAim);
+            angle.gameObject.SetActive(!owner.UsesDirectedAim);
             portrait.sprite = owner.Character.GameplayIcon;
             Notice(null);
             Refresh();
@@ -130,7 +132,7 @@ namespace Subject42.Combat.Telekinetic
             {
                 displayedMask = mask;
                 gridDirty = false;
-                size.text = rig.Build.HasPermanentField
+                if (size.gameObject.activeSelf) size.text = rig.Build.HasPermanentField
                     ? string.Format(Text("bunker.grid.count"), PermanentGridProgression.UnlockedCount(mask), 80)
                     : $"{side} × {side}";
                 if (rig.Build.HasPermanentField)

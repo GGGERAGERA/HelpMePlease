@@ -15,9 +15,9 @@ public sealed class SurfaceRouteNode : MonoBehaviour
 
     internal void Refresh(RouteNode node, bool selected)
     {
+        chosen = selected;
         selection.gameObject.SetActive(selected);
-        face.color = selected ? new Color32(43, 39, 34, 255) : idleFace;
-        badge.color = selected ? SurfaceRoutePresentation.Signal : idleBadge;
+        ApplyFocus();
         difficulty.color = SurfaceRouteCard.SignalFor(node.Difficulty);
         duration.color = PrimaryText;
         if (node.Expedition != null)
@@ -35,6 +35,13 @@ public sealed class SurfaceRouteNode : MonoBehaviour
     }
 
     private Color idleFace, idleBadge;
+    private bool hovered, chosen;
+
+    private void ApplyFocus()
+    {
+        face.color = hovered ? new Color32(23, 57, 68, 255) : chosen ? new Color32(21, 43, 51, 255) : idleFace;
+        badge.color = hovered ? Cyan : chosen ? SurfaceRoutePresentation.Signal : idleBadge;
+    }
 
     internal void Bind(RouteNode node, Sprite artwork)
     {
@@ -43,5 +50,13 @@ public sealed class SurfaceRouteNode : MonoBehaviour
         if (button == null) return;
         idleBadge = badge.color;
         idleFace = face.color;
+        // The visible border uses the same semantic focus color as ordinary actions.
+        // Native Button still owns clicks; the existing node feedback handles pointing.
+        button.transition = Selectable.Transition.None;
+        if (preview != null)
+        {
+            preview.Available = true;
+            preview.HoverChanged = over => { hovered = over; ApplyFocus(); };
+        }
     }
 }

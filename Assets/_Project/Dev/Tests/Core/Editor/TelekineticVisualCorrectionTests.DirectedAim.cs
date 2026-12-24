@@ -20,6 +20,22 @@ public sealed partial class TelekineticVisualCorrectionTests
         starter.StartRun(starter.transform);
         yield return CoreTestSupport.Await(() => SceneManager.GetActiveScene().name == "MVP"
             && ProductionSceneComposition.Active is { IsReady: true } && !SceneTransitionOverlay.IsTransitioning);
+        yield return CoreTestSupport.Await(() => Object.FindObjectsByType<SurfaceRouteNode>(FindObjectsSortMode.None)
+            .Any(n => n.GetComponentInChildren<UnityEngine.UI.Button>() != null));
+        var routeNode = Object.FindObjectsByType<SurfaceRouteNode>(FindObjectsSortMode.None)
+            .First(n => n.GetComponentInChildren<UnityEngine.UI.Button>() != null);
+        var routeButton = routeNode.GetComponentInChildren<UnityEngine.UI.Button>();
+        var routeRim = (SurfaceMapPlate)typeof(SurfaceRouteNode).GetField("badge", Hidden).GetValue(routeNode);
+        Color normalRim = routeRim.color;
+        var pointer = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
+        UnityEngine.EventSystems.ExecuteEvents.Execute(routeButton.gameObject, pointer, UnityEngine.EventSystems.ExecuteEvents.pointerEnterHandler);
+        yield return null;
+        Assert.That((Color32)routeRim.color, Is.EqualTo(Subject42UITheme.Cyan), "Available route must visibly highlight on real pointer enter.");
+        System.IO.Directory.CreateDirectory("Artifacts/GeneratedQA/RouteUx");
+        ScreenCapture.CaptureScreenshot("Artifacts/GeneratedQA/RouteUx/route-hover.png"); yield return null;
+        UnityEngine.EventSystems.ExecuteEvents.Execute(routeButton.gameObject, pointer, UnityEngine.EventSystems.ExecuteEvents.pointerExitHandler);
+        yield return null;
+        Assert.That(routeRim.color, Is.EqualTo(normalRim), "Exit restores the available route, not a selection.");
         yield return CoreTestSupport.SelectInitialRouteNode();
         // Route selection can rebuild station state on the same frame.
         yield return null;
@@ -52,6 +68,13 @@ public sealed partial class TelekineticVisualCorrectionTests
             Assert.That(constructor, Is.Not.Null);
             var rotateButton = (UnityEngine.UI.Button)typeof(TelekineticConstructorPanel).GetField("rotate", Hidden).GetValue(constructor);
             Assert.That(rotateButton.gameObject.activeSelf, Is.False, "F auto-rotation must not be offered.");
+            var sizeLabel = (TMPro.TMP_Text)typeof(TelekineticConstructorPanel).GetField("size", Hidden).GetValue(constructor);
+            Assert.That(sizeLabel.gameObject.activeSelf, Is.False, "Permanent field progress belongs only in bunker upgrades.");
+            Assert.That(constructor.GetComponentsInChildren<Transform>(false).Any(t => t.name == "Controls"), Is.False);
+            var stock = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/prefabs/UI/Constructor/PF_StockItem.prefab");
+            Assert.That(stock.GetComponent<UnityEngine.UI.Image>().sprite, Is.Not.Null, "Stock rows share an authored frame.");
+            ScreenCapture.CaptureScreenshot("Artifacts/GeneratedQA/RouteUx/constructor.png"); yield return null;
+
             aim.SetValue(station, (Vector2)station.Owner.Transform.position + Vector2.left * 10);
             yield return new WaitForSecondsRealtime(.1f);
             Assert.That(Mathf.Abs(Mathf.DeltaAngle(rig.Angle, 90)), Is.LessThan(1f), "Aim must freeze while editing.");

@@ -526,7 +526,7 @@ namespace Subject42.Combat.Telekinetic
             if (previewValid)
             {
                 var item = preview.At(previewAnchor);
-                if (item.IsWeapon && item.Kind != TelekineticPart.Saw)
+                if (!UsesDirectedAim && item.IsWeapon && item.Kind != TelekineticPart.Saw)
                 {
                     float angle = ConstructorHeading(item) * Mathf.Deg2Rad;
                     Vector2 axis = new(Mathf.Cos(angle), -Mathf.Sin(angle));
