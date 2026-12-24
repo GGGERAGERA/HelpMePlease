@@ -11,6 +11,7 @@ public sealed class BunkerTrialRoom : MonoBehaviour
     [SerializeField] private CameraFollow cameraFollow;
     [SerializeField] private BunkerCursorInteractor bunkerCursor;
     [SerializeField] private GameObject bunkerHud;
+    [SerializeField] private BunkerRunSummaryPresenter summaryPresenter;
     [SerializeField] private TMP_Text roomLabel;
     [SerializeField] private StageProfileData stage;
     [SerializeField] private WorldRuleData worldRule;
@@ -58,8 +59,8 @@ public sealed class BunkerTrialRoom : MonoBehaviour
             pendingResult = null;
             RunStateManager.Instance?.TryConsumeLastRunSummary(out _); // already presented by this room; no stale summary on next bunker load
             RestoreBunker();
-            if (roomLabel != null)
-                roomLabel.text = $"{LocalizationService.EnsureExists().Get("trial.title")}  {result.RunTime:0}s  +{result.GoldEarned}";
+            if (roomLabel != null) roomLabel.text = $"{result.RunTime:0}/90  +{result.GoldEarned}";
+            summaryPresenter?.PresentLocalTrial(result);
             return;
         }
         if (combat != null) return;
@@ -134,6 +135,7 @@ public sealed class BunkerTrialRoom : MonoBehaviour
     private void BindCombatPlayer(GameObject player)
     {
         cameraFollow.target = player.transform;
+        cameraFollow.BeginTemporaryFocus(this, player.transform, .60f, 0f, .25f);
         characters.Station?.Interaction?.BindCamera(cameraFollow.ControlledCamera);
         hud.SetTacticalMapVisible(false);
     }
@@ -152,7 +154,11 @@ public sealed class BunkerTrialRoom : MonoBehaviour
             bunkerActor.SetActive(true);
             PlayerRuntimeReference.Bind(bunkerActor);
         }
-        if (cameraFollow != null) cameraFollow.target = savedCameraTarget;
+        if (cameraFollow != null)
+        {
+            cameraFollow.EndTemporaryFocus(this, .2f);
+            cameraFollow.target = savedCameraTarget;
+        }
         if (bunkerHud != null) bunkerHud.SetActive(savedHud);
         if (bunkerCursor != null) bunkerCursor.enabled = savedCursor;
         Time.timeScale = savedScale > 0f ? savedScale : 1f;

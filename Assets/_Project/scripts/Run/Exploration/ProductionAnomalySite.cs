@@ -747,7 +747,7 @@ public sealed class ProductionAnomalySite : MonoBehaviour
         if (!preserveEnvironment) CollapseEnvironment();
     }
 
-    private static Color TerritoryColor(LocalAnomalyData anomaly)
+    internal static Color TerritoryColor(LocalAnomalyData anomaly)
     {
         if (anomaly == null) return new Color(0.25f, 0.8f, 0.9f, 0.9f);
         return anomaly.AnomalyType switch

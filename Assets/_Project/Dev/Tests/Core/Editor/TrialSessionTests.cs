@@ -132,6 +132,8 @@ public sealed class TrialSessionTests
             int count = Physics2D.CircleCast(route[i-1], .3f, delta.normalized, filter, hits, delta.magnitude);
             Assert.That(hits.Take(count).Where(hit => hit.rigidbody != body).Select(hit => hit.collider.name), Is.Empty, "Arcade passage must remain open.");
         }
+        int entryHits = Physics2D.CircleCast(new Vector2(-35,0), .3f, Vector2.up, filter, hits, 6f);
+        Assert.That(hits.Take(entryHits).Where(hit=>hit.rigidbody!=body).Select(hit=>hit.collider.name), Is.Empty, "Player can walk through the actual entrance, not just teleport inside.");
         actor.transform.position = new Vector3(-35, 0, actor.transform.position.z); body.position = new Vector2(-35, 0); Physics2D.SyncTransforms(); yield return null; yield return null;
         Assert.That(room.EntryPhase, Is.EqualTo(TrialEntryPhase.Ready));
         Assert.That(RunStateManager.Instance.IsTrialRun, Is.False);
@@ -195,6 +197,9 @@ public sealed class TrialSessionTests
         var stasis = AssetDatabase.LoadAssetAtPath<LocalAnomalyData>("Assets/_Project/Data/Anomalies/LocalAnomaly_Stasis.asset");
         var room = Object.FindFirstObjectByType<BunkerTrialRoom>();
         Assert.That(room, Is.Not.Null);
+        var floor = GameObject.Find("Trial - Floor")?.GetComponent<UnityEngine.Tilemaps.Tilemap>();
+        Assert.That(floor != null && floor.HasTile(floor.WorldToCell(room.EntryCenter)), Is.True, "Use the existing bunker tile palette instead of the black archived football sprite.");
+        Assert.That(GameObject.Find("FOOTBALL - Floor")?.GetComponent<SpriteRenderer>().enabled, Is.False);
         var bunkerActor = PlayerRuntimeReference.CachedPlayer;
         var baselineEnemies = EnemyHealth.ActiveInstances.ToArray();
         var sign = GameObject.Find("TrialEntrance").GetComponentInChildren<TMP_Text>();
@@ -222,6 +227,20 @@ public sealed class TrialSessionTests
         Assert.That(localZones.All(z => z.Type == LocalAnomalyType.Stasis), Is.True);
         var initialCenters = localZones.Select(z => z.Center).ToArray();
         var area = GameplayAreaService.Instance;
+        var contours = Object.FindObjectsByType<LineRenderer>(FindObjectsSortMode.None).Where(line => line.name == "Trial Zone Boundary").ToArray();
+        Assert.That(contours.Length, Is.EqualTo(2), "Physical local zones need exact readable boundaries.");
+        foreach (var line in contours)
+        {
+            var box = line.GetComponentInParent<LocalAnomalyZone>().FocusArea as BoxCollider2D;
+            Assert.That(box, Is.Not.Null);
+            Assert.That(line.loop && !line.useWorldSpace && line.positionCount == 4, Is.True);
+            for (int i = 0; i < line.positionCount; i++)
+            {
+                var corner = (Vector2)line.GetPosition(i) - box.offset;
+                Assert.That(Mathf.Abs(corner.x), Is.EqualTo(box.size.x*.5f).Within(.001f));
+                Assert.That(Mathf.Abs(corner.y), Is.EqualTo(box.size.y*.5f).Within(.001f));
+            }
+        }
         var hud = HUDManager.Instance;
         var objective = hud.GetComponentInChildren<RunRouteProgressView>(true);
         var label = CompactHudTestData.Get<TMP_Text>(objective, "objectiveText");
@@ -265,6 +284,37 @@ public sealed class TrialSessionTests
             Assert.That(area.IsInsidePlayableArea(mines[i].transform.position), Is.True);
         }
         Assert.That(hazard.AttacksStarted, Is.Zero, "Surface attacks must not run inside the bunker.");
+        // Force one authored XP threshold only; the actual production level-up and reward screen run unchanged.
+        var xp = ExperienceManager.Instance;
+        var manager = UpgradeManager.Instance;
+        xp.AddExperience(xp.ExpToNextLevel);
+        yield return CoreTestSupport.Await(() => manager.IsChoosingUpgrade);
+        yield return new WaitForSecondsRealtime(.8f);
+        var buttons = Object.FindObjectsByType<RewardCardButton>(FindObjectsSortMode.None).Where(card => card.interactable).ToArray();
+        Assert.That(buttons.Length, Is.GreaterThanOrEqualTo(2), "No replacement reward panel; original cards with frames are visible.");
+        foreach (var card in buttons)
+        {
+            Assert.That(card.targetGraphic is UnityEngine.UI.Image img && img.sprite != null && img.enabled && img.gameObject.activeInHierarchy, Is.True);
+            var frame = CompactHudTestData.Get<UnityEngine.UI.Image>(card.GetComponent<UpgradeCardView>(), "categoryFrameImage");
+            Assert.That(frame != null && frame.sprite != null && frame.enabled && frame.gameObject.activeInHierarchy, Is.True,
+                $"Authored reward outline is visible: {card.name}, {frame?.name}, active={frame != null && frame.gameObject.activeInHierarchy}");
+        }
+        foreach (var language in new[] { GameLanguage.Russian, GameLanguage.English })
+        {
+            LocalizationService.Instance.SetLanguage(language); yield return null; yield return null;
+            ScreenCapture.CaptureScreenshot("Artifacts/GeneratedQA/Trial/local-reward-" + language + ".png"); yield return null;
+        }
+        var hover = buttons[0].GetComponent<UICardHoverAnimation>();
+        Assert.That(hover, Is.Not.Null);
+        var visual = CompactHudTestData.Get<RectTransform>(hover, "target");
+        float restingScale = visual.localScale.x;
+        hover.OnPointerEnter(null);
+        yield return new WaitForSecondsRealtime(.18f);
+        Assert.That(visual.localScale.x, Is.GreaterThan(restingScale), "Existing authored hover makes the clickable card stand out.");
+        ScreenCapture.CaptureScreenshot("Artifacts/GeneratedQA/Trial/local-reward-hover.png"); yield return null;
+        hover.OnPointerExit(null);
+        Assert.That(manager.DebugSelectCurrentChoice(0), Is.True);
+        yield return CoreTestSupport.Await(() => manager.IsRewardQueueIdle);
         run.Trial.Advance(Mathf.Max(0, 30.1f - run.Trial.Elapsed));
         yield return null; yield return null;
         anomaly.CollectActiveLocalZones(localZones);

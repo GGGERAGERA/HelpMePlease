@@ -8,6 +8,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.Rendering.Universal;
+using UnityEngine.Tilemaps;
 using Object = UnityEngine.Object;
 
 // Makes an inactive scene-local composition of existing nested production prefabs.
@@ -117,6 +118,7 @@ public static class BunkerTrialRoomAuthoring
             Set(controller,"worldRule",AssetDatabase.LoadAssetAtPath<WorldRuleData>("Assets/_Project/Data/World/Rules/WorldRule_None.asset"));
             Set(controller,"anomaly",AssetDatabase.LoadAssetAtPath<LocalAnomalyData>("Assets/_Project/Data/Anomalies/LocalAnomaly_Stasis.asset"));
             BindMine(controller);
+            PolishRoom(bunker, controller);
             EditorSceneManager.MarkSceneDirty(bunker);
             EditorSceneManager.SaveScene(bunker);
         }
@@ -144,6 +146,132 @@ public static class BunkerTrialRoomAuthoring
         var mine = prefab != null ? prefab.GetComponent<EnemyBomberMovement>() : null;
         if (mine == null) throw new InvalidOperationException("Existing LandMine game prefab missing its bomber component.");
         Set(room, "minePrefab", mine);
+    }
+
+    [MenuItem("Tools/Subject42/Polish trial room with bunker art")]
+    public static void PolishExistingRoom()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode || Enumerable.Range(0, SceneManager.sceneCount).Any(i => SceneManager.GetSceneAt(i).isDirty))
+            throw new InvalidOperationException("Finish play and save authored scene edits first.");
+        var setup = EditorSceneManager.GetSceneManagerSetup();
+        try
+        {
+            var bunker = EditorSceneManager.OpenScene(Bunker, OpenSceneMode.Single);
+            PolishRoom(bunker, All<BunkerTrialRoom>(bunker).Single());
+            EditorSceneManager.MarkSceneDirty(bunker); EditorSceneManager.SaveScene(bunker);
+        }
+        finally { EditorSceneManager.RestoreSceneManagerSetup(setup); }
+    }
+
+    private static void PolishRoom(Scene scene, BunkerTrialRoom room)
+    {
+        var walls = All<Tilemap>(scene).Single(t => t.name == "FOOTBALL - Walls");
+        var referenceFloor = All<Tilemap>(scene).Single(t => t.name == "TilemapFloor1");
+        var referenceRenderer = referenceFloor.GetComponent<TilemapRenderer>();
+        var old = All<SpriteRenderer>(scene).Single(r => r.name == "FOOTBALL - Floor");
+        var floor = All<Tilemap>(scene).SingleOrDefault(t => t.name == "Trial - Floor");
+        if (floor == null)
+        {
+            var go = new GameObject("Trial - Floor", typeof(Tilemap), typeof(TilemapRenderer));
+            go.transform.SetParent(walls.transform.parent, false);
+            go.transform.localPosition = walls.transform.localPosition;
+            go.transform.localRotation = walls.transform.localRotation;
+            go.transform.localScale = walls.transform.localScale;
+            floor = go.GetComponent<Tilemap>();
+        }
+        floor.ClearAllTiles(); floor.color = Color.white;
+        floor.tileAnchor = referenceFloor.tileAnchor;
+        var renderer = floor.GetComponent<TilemapRenderer>();
+        renderer.sharedMaterial = referenceRenderer.sharedMaterial;
+        renderer.sortingLayerID = referenceRenderer.sortingLayerID;
+        renderer.sortingOrder = referenceRenderer.sortingOrder;
+        const string tileRoot = "Assets/_Project/art/Sprites/newLowBunker/BunkerLowTilemap/floor/newLowBunker1_";
+        int[] paletteIds = { 54,55,56,37,38,39,18,19,20 };
+        var palette = paletteIds.Select(id => AssetDatabase.LoadAssetAtPath<TileBase>(tileRoot+id+".asset")).ToArray();
+        if (palette.Any(tile => tile == null)) throw new InvalidOperationException("Authored hub floor palette missing.");
+        // The actual authored wall rows are y=2..4 and y=25..27. The old black sprite overran the northern wall.
+        // Clear only the six-cell entrance from the southern transit strip; the existing side/top walls remain intact.
+        for (int y=2;y<=4;y++) for (int x=-38;x<=-33;x++) walls.SetTile(walls.WorldToCell(new Vector3(x+.5f,y+.5f,0)), null);
+        var minimum = floor.WorldToCell(new Vector3(-50.5f,5.5f,0));
+        var maximum = floor.WorldToCell(new Vector3(-20.5f,24.5f,0));
+        minimum.z = maximum.z = 0;
+        var fill = new BoundsInt(minimum, new Vector3Int(maximum.x-minimum.x+1,maximum.y-minimum.y+1,1));
+        var tiles = new TileBase[fill.size.x*fill.size.y];
+        for (int y=0;y<fill.size.y;y++) for (int x=0;x<fill.size.x;x++) tiles[y*fill.size.x+x] = palette[(y%3)*3+x%3];
+        floor.SetTilesBlock(fill,tiles);
+        for (int y=2;y<=4;y++) for (int x=-38;x<=-33;x++)
+            floor.SetTile(floor.WorldToCell(new Vector3(x+.5f,y+.5f,0)),palette[((y-2)%3)*3+((x+38)%3)]);
+        floor.CompressBounds();
+        // Actual room geometry, not the oversized football sprite, owns spawn and anomaly bounds.
+        var entryArea=room.GetComponentsInChildren<BoxCollider2D>(true).Single(box=>box.name=="TrialEntryArea");
+        entryArea.transform.position=new Vector2(-35,14.65f); entryArea.size=new Vector2(26,18.7f);
+        var playable=room.GetComponentsInChildren<BoxCollider2D>(true).Single(box=>box.name=="Playable");
+        playable.transform.position=new Vector2(-35,14.75f); playable.size=new Vector2(26,18.5f);
+        var spawns=room.GetComponentsInChildren<BoxCollider2D>(true).Single(box=>box.name=="Spawn");
+        spawns.transform.position=new Vector2(-35,14.75f); spawns.size=new Vector2(24,16.5f);
+        old.enabled = false; // archive the old black panel, do not delete the authored source.
+        var legacy = All<FootballMinigame>(scene).Single().transform.parent;
+        foreach (Transform child in legacy) if (child.name is "Pixel Field" or "Field Markings") child.gameObject.SetActive(false);
+        var entryStrip = room.transform.Find("Trial entry line");
+        if (entryStrip == null) { entryStrip = new GameObject("Trial entry line").transform; entryStrip.SetParent(room.transform,false); }
+        entryStrip.position = new Vector3(-35,5.3f,0f);
+        var strip = entryStrip.GetComponent<SpriteRenderer>();
+        if (strip == null) strip = entryStrip.gameObject.AddComponent<SpriteRenderer>();
+        var wallArt = All<SpriteRenderer>(scene).Single(x=>x.name=="TrialWallWest");
+        strip.sprite = wallArt.sprite; strip.sharedMaterial = wallArt.sharedMaterial; strip.drawMode = SpriteDrawMode.Tiled;
+        strip.size = new Vector2(6f,.12f); strip.color = new Color(.25f,.9f,.95f,1f);
+        strip.sortingLayerID = renderer.sortingLayerID; strip.sortingOrder = renderer.sortingOrder+2;
+        Set(room,"summaryPresenter",All<BunkerRunSummaryPresenter>(scene).Single());
+    }
+
+    [MenuItem("Tools/Subject42/Restore shared framed reward choices")]
+    public static void RestoreRewardFrames()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("Finish play first.");
+        string path = Prefabs + "UI/Rewards/PF_RewardChoices.prefab";
+        var contents = PrefabUtility.LoadPrefabContents(path);
+        try
+        {
+            var panel = contents.GetComponent<UpgradePanelView>();
+            var oldCards = panel.CardViews.ToArray();
+            if (oldCards.All(card => card.GetComponent<RewardCardButton>() != null))
+            {
+                foreach (var card in oldCards) EnableAuthoredFrame(card);
+                PrefabUtility.SaveAsPrefabAsset(contents,path);
+                return;
+            }
+            var template = AssetDatabase.LoadAssetAtPath<GameObject>(Prefabs + "UI/_UpdateUI/PF_UpgradeCard.prefab");
+            var row = (RectTransform)oldCards[0].transform.parent;
+            var content = (RectTransform)row.parent;
+            var cards = new UpgradeCardView[oldCards.Length];
+            for (int i=0;i<oldCards.Length;i++)
+            {
+                var oldCard = oldCards[i].gameObject;
+                var replacement = (GameObject)PrefabUtility.InstantiatePrefab(template,row);
+                replacement.name = template.name + " " + (i+1);
+                replacement.transform.SetSiblingIndex(oldCard.transform.GetSiblingIndex());
+                replacement.transform.localScale = Vector3.one;
+                cards[i] = replacement.GetComponent<UpgradeCardView>();
+                EnableAuthoredFrame(cards[i]);
+                Object.DestroyImmediate(oldCard);
+            }
+            var so = new SerializedObject(panel); var list = so.FindProperty("cardViews"); list.arraySize = cards.Length;
+            for (int i=0;i<cards.Length;i++) list.GetArrayElementAtIndex(i).objectReferenceValue = cards[i];
+            so.ApplyModifiedPropertiesWithoutUndo();
+            // Preserve the original 300x500 framed cards and make room for their full height.
+            row.sizeDelta = new Vector2(row.sizeDelta.x,500f); content.sizeDelta = new Vector2(content.sizeDelta.x,636f);
+            foreach (Transform child in content)
+                if (child.name is "Title" or "Choice" && child is RectTransform rect) rect.anchoredPosition += Vector2.up*52f;
+            PrefabUtility.SaveAsPrefabAsset(contents,path);
+        }
+        finally { PrefabUtility.UnloadPrefabContents(contents); }
+    }
+
+    private static void EnableAuthoredFrame(UpgradeCardView card)
+    {
+        var frameRoot = card.GetComponentsInChildren<Transform>(true).Single(t=>t.name=="OutlineMask");
+        frameRoot.gameObject.SetActive(true);
+        PrefabUtility.RecordPrefabInstancePropertyModifications(frameRoot.gameObject);
     }
 
     private static void Resize(GameObject wall, string name, float x, float width)

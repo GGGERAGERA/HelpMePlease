@@ -132,6 +132,30 @@ public sealed class BunkerRunSummaryPresenter : MonoBehaviour
         coreRewards.Show(summary?.Cores);
         if (protocolCompleted) meta.AcknowledgeEscapeProtocolCompletion();
 
+        yield return FadeSummary();
+        if (summary?.IsTrial != true) BunkerAmbientBarks.Instance?.TryPlayEvent("return_from_run");
+    }
+
+    public void PresentLocalTrial(RunSummary summary)
+    {
+        if (summary?.IsTrial != true || !isActiveAndEnabled) return;
+        StopAllCoroutines();
+        displayedSummary = summary;
+        displayedEscapeUpdate = displayedProtocolCompletion = false;
+        if (displayedDiscovery != null) { Destroy(displayedDiscovery.gameObject); displayedDiscovery = null; }
+        notification.gameObject.SetActive(true);
+        notificationGroup.alpha = 1f;
+        notification.sizeDelta = new Vector2(520f, 100f);
+        displayedGold.gameObject.SetActive(true);
+        displayedExtraGold.gameObject.SetActive(false);
+        SetLine(displayedTitle, LocalizationService.Instance.Get(TrialTitle(summary)), .7f);
+        SetLine(displayedGold, TrialDetail(summary), .3f);
+        coreRewards.Show(null);
+        StartCoroutine(FadeSummary());
+    }
+
+    private IEnumerator FadeSummary()
+    {
         yield return new WaitForSecondsRealtime(VisibleDuration);
         float elapsed = 0f;
         while (elapsed < FadeDuration)
@@ -141,7 +165,6 @@ public sealed class BunkerRunSummaryPresenter : MonoBehaviour
             yield return null;
         }
         Hide();
-        BunkerAmbientBarks.Instance?.TryPlayEvent("return_from_run");
     }
 
     private static string TrialTitle(RunSummary summary) => summary.EndReason switch

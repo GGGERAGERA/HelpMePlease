@@ -13,6 +13,8 @@ public sealed class BunkerTrialArenaDynamics : MonoBehaviour
     private Vector2 zoneSize;
     private float elapsed;
     private bool minesPlaced;
+    private Material boundaryMaterial;
+    private readonly LineRenderer[] boundaries = new LineRenderer[2];
 
     internal void Configure(GameplayAreaService room, LevelAnomalyController controller, EnemySpawner spawner, EnemyBomberMovement mine, Vector2 start)
     { area = room; anomalies = controller; enemies = spawner; minePrefab = mine; playerStart = start; }
@@ -26,12 +28,30 @@ public sealed class BunkerTrialArenaDynamics : MonoBehaviour
         zoneSize = new Vector2(Mathf.Min(8f, bounds.size.x * .35f), Mathf.Min(6f, bounds.size.y * .28f));
         elapsed = 0f;
         for (int i = 0; i < zones.Length; i++)
+        {
             zones[i] = anomalies.SpawnSiteZone(data, Position(i), zoneSize, transform);
+            if (zones[i] != null) AddExactBoundary(i, zones[i], data);
+        }
         if (!minesPlaced)
         {
             minesPlaced = true;
             PlaceMines();
         }
+    }
+
+    private void AddExactBoundary(int index, LocalAnomalyZone zone, LocalAnomalyData data)
+    {
+        if (zone.FocusArea is not BoxCollider2D box) return;
+        if (boundaryMaterial == null) boundaryMaterial = AnomalyPowerVisuals.CreateMaterial("Trial Zone Boundary");
+        var line = AnomalyPowerVisuals.CreateLine(zone.transform, "Trial Zone Boundary", ProductionAnomalySite.TerritoryColor(data), .075f, 4, boundaryMaterial);
+        line.useWorldSpace = false; line.loop = true; line.numCapVertices = 0;
+        Vector2 half = box.size * .5f;
+        line.SetPosition(0, box.offset + new Vector2(-half.x, -half.y));
+        line.SetPosition(1, box.offset + new Vector2(half.x, -half.y));
+        line.SetPosition(2, box.offset + new Vector2(half.x, half.y));
+        line.SetPosition(3, box.offset + new Vector2(-half.x, half.y));
+        anomalies.ConfigureZoneBoundaryRenderer(line);
+        boundaries[index] = line;
     }
 
     private Vector2 Position(int lane)
@@ -71,9 +91,12 @@ public sealed class BunkerTrialArenaDynamics : MonoBehaviour
     {
         for (int i = 0; i < zones.Length; i++)
         {
+            if (boundaries[i] != null) boundaries[i].enabled = false;
+            boundaries[i] = null;
             if (zones[i] != null && anomalies != null) anomalies.CollapseSiteZone(zones[i]);
             zones[i] = null;
         }
     }
     private void OnDisable() => ClearZones();
+    private void OnDestroy() { if (boundaryMaterial != null) Destroy(boundaryMaterial); }
 }
