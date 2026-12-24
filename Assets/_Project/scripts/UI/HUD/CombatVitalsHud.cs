@@ -12,6 +12,10 @@ internal sealed class CombatVitalsHud : MonoBehaviour
     [SerializeField] private RectTransform relayRow, energyStat, coreStat;
     [SerializeField] private TMP_Text energy, cores, relayCaption, relayTime;
     [SerializeField] private float relayHeight = 106f;
+    [SerializeField] private TMP_Text conditionText;
+    internal RectTransform ConditionStrip => conditionText != null ? (RectTransform)conditionText.transform.parent : null;
+    private WorldRuleData shownRule;
+    private GameLanguage shownRuleLanguage;
 
     private RectTransform panel;
     private float compactHeight;
@@ -34,6 +38,8 @@ internal sealed class CombatVitalsHud : MonoBehaviour
             panel = (RectTransform)transform;
             compactHeight = panel.sizeDelta.y;
         }
+
+        RefreshCondition(WorldRuleController.Instance != null ? WorldRuleController.Instance.ActiveRule : null);
 
         var rig = station != null && station.IsInitialized ? station.Rig : null;
         bool legacyEnergy = rig != null && !rig.UsesDirectedAim;
@@ -97,5 +103,19 @@ internal sealed class CombatVitalsHud : MonoBehaviour
             relayFormat = format;
             relayTime.SetText(format, remaining, total);
         }
+    }
+
+    private void RefreshCondition(WorldRuleData rule)
+    {
+        if (conditionText == null) return;
+        bool show = rule != null && rule.RuleType != WorldRuleType.None;
+        var row = conditionText.transform.parent.gameObject;
+        if (row.activeSelf != show) row.SetActive(show);
+        if (!show) { shownRule = null; return; }
+        var language = LocalizationService.EnsureExists();
+        if (shownRule == rule && shownRuleLanguage == language.CurrentLanguage) return;
+        shownRule = rule;
+        shownRuleLanguage = language.CurrentLanguage;
+        conditionText.text = language.Get("hud.condition") + " · " + rule.DisplayName;
     }
 }

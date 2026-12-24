@@ -80,6 +80,63 @@ public sealed class CombatReadabilityTests
         Assert.That(rect.sizeDelta.y, Is.EqualTo(fullHeight));
         Assert.That(description.gameObject.activeSelf, Is.True);
         visual.Hide();
+
+        // The global sector rule and the local zone are distinct, even when both are active.
+        var hud = Object.FindFirstObjectByType<HUDManager>();
+        Assert.That(hud, Is.Not.Null);
+        var vitals = Read<Component>(hud, "combatVitals");
+        var condition = vitals.transform.Find("Sector condition");
+        Assert.That(condition, Is.Not.Null);
+        var conditionText = condition.GetComponentInChildren<TMPro.TextMeshProUGUI>(true);
+        var controller = WorldRuleController.Instance;
+        Assert.That(controller, Is.Not.Null);
+        WorldRuleData Rule(string name) => AssetDatabase.LoadAssetAtPath<WorldRuleData>(
+            "Assets/_Project/Data/World/Rules/WorldRule_" + name + ".asset");
+        var rain = Rule("Rain");
+        var golden = Rule("Golden");
+        Assert.That(rain, Is.Not.Null);
+        Assert.That(golden, Is.Not.Null);
+        language.SetLanguage(GameLanguage.English);
+        controller.Apply(rain);
+        visual.Show(anomaly);
+        yield return null;
+        Assert.That(condition.gameObject.activeSelf, Is.True);
+        Assert.That(conditionText.text, Is.EqualTo("CONDITION " + (char)183 + " " + rain.DisplayName));
+        Assert.That(title.text, Does.Contain("STASIS"));
+        conditionText.ForceMeshUpdate();
+        Assert.That(conditionText.isTextOverflowing, Is.False);
+        var corners = new Vector3[4];
+        var conditionRect = (RectTransform)condition;
+        conditionRect.GetWorldCorners(corners);
+        float top = corners[2].y, bottom = corners[0].y;
+        float x = (corners[0].x + corners[2].x) * .5f;
+        var limiter = typeof(HUDManager).GetMethod("LimitEventMarkerY", BindingFlags.Instance | BindingFlags.NonPublic);
+        Assert.That(limiter, Is.Not.Null);
+        float safeY = (float)limiter.Invoke(hud, new object[] { x, top, 18f, 4f, 0f });
+        Assert.That(safeY, Is.LessThanOrEqualTo(bottom - 4f), "A world event marker must avoid the active condition strip.");
+        var hint = Read<Component>(hud, "constructorHint");
+        ((RectTransform)hint.transform).GetWorldCorners(corners);
+        Assert.That(top, Is.LessThanOrEqualTo(corners[0].y), "Condition must not cover the constructor button.");
+        rect.GetWorldCorners(corners);
+        Assert.That(bottom, Is.GreaterThanOrEqualTo(corners[2].y), "Condition must not cover the local anomaly card.");
+        yield return new WaitForEndOfFrame();
+        ScreenCapture.CaptureScreenshot(output + "/condition-and-anomaly-en.png");
+        yield return null;
+        language.SetLanguage(GameLanguage.Russian);
+        yield return null;
+        Assert.That(conditionText.text, Is.EqualTo(language.Get("hud.condition") + " " + (char)183 + " " + rain.DisplayName));
+        controller.Apply(golden);
+        yield return null;
+        Assert.That(conditionText.text, Does.Contain(golden.DisplayName));
+        conditionText.ForceMeshUpdate();
+        Assert.That(conditionText.isTextOverflowing, Is.False);
+        yield return new WaitForEndOfFrame();
+        ScreenCapture.CaptureScreenshot(output + "/condition-and-anomaly-ru.png");
+        yield return null;
+        controller.Apply(Rule("None"));
+        yield return null;
+        Assert.That(condition.gameObject.activeSelf, Is.False);
+        visual.Hide();
     }
 
     [UnityTest, Timeout(120000)]

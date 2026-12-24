@@ -537,6 +537,7 @@ public class HUDManager : MonoBehaviour
                 y = Mathf.Min(y, framingCorners[0].y - clearance);
             }
         }
+        if (combatVitals != null) Avoid(combatVitals.ConditionStrip);
         Avoid((RectTransform)routeProgressView.transform);
         Avoid(routeProgressView.RewardStrip);
         if (IsTacticalMapVisible) Avoid(tacticalMap.LayoutRoot);

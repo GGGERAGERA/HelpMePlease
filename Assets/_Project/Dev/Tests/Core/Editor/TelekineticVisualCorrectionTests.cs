@@ -74,6 +74,20 @@ public sealed partial class TelekineticVisualCorrectionTests
         finally { EditorSceneManager.ClosePreviewScene(scene); }
     }
 
+    [Test] public void SectorConditionIsAuthoredAndNonInteractive()
+    {
+        var prefab=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/prefabs/UI/HUD/GameplayHUD.prefab");
+        var hud=prefab.GetComponentInChildren<HUDManager>(true);
+        var vitals=(Component)new SerializedObject(hud).FindProperty("combatVitals").objectReferenceValue;
+        var row=vitals.transform.Find("Sector condition");
+        Assert.That(row, Is.Not.Null, "Active sector condition needs its own compact authored readout.");
+        Assert.That(row.gameObject.activeSelf, Is.False, "Neutral sectors should have no empty label.");
+        var text=row.GetComponentInChildren<TMPro.TextMeshProUGUI>(true);
+        Assert.That(text, Is.Not.Null);
+        Assert.That(new SerializedObject(vitals).FindProperty("conditionText").objectReferenceValue, Is.SameAs(text));
+        Assert.That(row.GetComponentsInChildren<UnityEngine.UI.Graphic>(true).Any(graphic=>graphic.raycastTarget), Is.False);
+    }
+
     [SetUp] public void PreserveEditor()
     {
         if(EditorApplication.isPlayingOrWillChangePlaymode) return; // NUnit repeats setup after EnterPlayMode's domain reload.
