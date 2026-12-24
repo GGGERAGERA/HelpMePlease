@@ -334,14 +334,14 @@ public sealed class Subject42GoldenPathTests
         finally { field.SetValue(rig, active); }
     }
 
-    private static int PartScore(TelekineticBuild build, UpgradeData card)
+    internal static int PartScore(TelekineticBuild build, UpgradeData card)
     {
         if (card is not OrbitalRewardData orbital || OrbitalRewardProvider.GetRigPart(orbital.RewardKind) is not TelekineticPart kind)
             return -1;
         return PartPreference(build, kind) + (FindPlacement(build, kind).HasValue ? 1000 : 0);
     }
 
-    private static (Vector2Int cell, int turns)? FindPlacement(TelekineticBuild build, TelekineticPart kind)
+    internal static (Vector2Int cell, int turns)? FindPlacement(TelekineticBuild build, TelekineticPart kind)
     {
         int best = int.MinValue;
         (Vector2Int cell, int turns)? result = null;

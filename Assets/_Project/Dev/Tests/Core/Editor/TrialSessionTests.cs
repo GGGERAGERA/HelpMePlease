@@ -161,9 +161,97 @@ public sealed class TrialSessionTests
         }
     }
 
+    // Actual 90 game seconds with normal HP, standard speed, real movement,
+    // station shots, damage, pickups and player-equivalent placement choices.
+    [UnityTest, Timeout(240000)] public IEnumerator NaturalTrialBotSurvivalSettlesActualRecord()
+    {
+        PlayerPrefs.BeginSandbox(true);
+        PlayerPrefs.SetInt(BunkerIntroController.ViewedPreferenceKey, 1);
+        PlayerPrefs.SetInt(TutorialController.CompletionKey, 1);
+        yield return new EnterPlayMode();
+        yield return CoreTestSupport.LoadBunker();
+        yield return ExerciseNaturalTrial();
+        yield return new ExitPlayMode();
+    }
+
+    private static IEnumerator ExerciseNaturalTrial()
+    {
+        GameplayRandom.Begin(49);
+        var wallet = CurrencyManager.Instance;
+        int gold = wallet.TotalGold, cores = wallet.TotalCores;
+        RunSelectionManager.Instance.SelectCharacter(AssetDatabase.LoadAssetAtPath<CharacterData>("Assets/_Project/Data/Characters/01_Gera.asset"));
+        Assert.That(Object.FindFirstObjectByType<BunkerRunStarter>().StartTrial(), Is.True);
+        yield return CoreTestSupport.Await(() => UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "MVP" && !SceneTransitionOverlay.IsTransitioning && Object.FindFirstObjectByType<Subject42.Combat.OrbitalStation.OrbitalStationRuntime>() is { IsInitialized: true });
+        var run = RunStateManager.Instance; var trial = run.Trial;
+        var player = Object.FindFirstObjectByType<CharacterSpawner>();
+        var health = player.SpawnedPlayer.GetComponent<PlayerHealth>();
+        var station = player.Station; var rig = station.Rig;
+        Assert.That(health.MaxHealth, Is.EqualTo(100));
+        int rewards = 0, kills = 0, nextWaveLogged = 0;
+        float lastHp = health.CurrentHealth, nextThink = 0;
+        using (var bot = new BotController(player.SpawnedPlayer.GetComponent<CharacterMovement2D>(), GameplayAreaService.Instance))
+        {
+            float deadline = Time.realtimeSinceStartup + 170f;
+            while (Time.realtimeSinceStartup < deadline && !run.IsRunEnded && health != null && !health.IsDead && !trial.Result.HasValue)
+            {
+                lastHp = health.CurrentHealth; kills = run.GetCurrentRunKills();
+                if (trial.Wave >= nextWaveLogged)
+                {
+                    Debug.Log($"[TrialNatural] wave={trial.Wave+1}, elapsed={trial.Elapsed:F1}, HP={lastHp:F1}, kills={kills}, parts={rig.Build.Items.Count}");
+                    nextWaveLogged = trial.Wave + 1;
+                }
+                var manager = UpgradeManager.Instance;
+                if (manager.IsChoosingUpgrade && manager.DebugCurrentChoices.Count > 0)
+                {
+                    bot.Pause("Choosing upgrade");
+                    var cards = manager.DebugCurrentChoices.ToArray();
+                    int selected = Enumerable.Range(0,cards.Length).OrderByDescending(i => Subject42GoldenPathTests.PartScore(rig.Build,cards[i])).First();
+                    if (manager.DebugSelectCurrentChoice(selected))
+                    {
+                        rewards++; yield return null;
+                        if (rig.Build.Reserve.Any(p => Subject42GoldenPathTests.FindPlacement(rig.Build,p.Kind).HasValue) && station.InputOwner.TryToggleConstructor())
+                        {
+                            foreach (var part in rig.Build.Reserve.ToArray())
+                            {
+                                var place = Subject42GoldenPathTests.FindPlacement(rig.Build,part.Kind);
+                                if (place.HasValue) Assert.That(rig.Place(part.Kind,place.Value.cell,place.Value.turns), Is.True);
+                            }
+                            Assert.That(station.InputOwner.TryToggleConstructor(),Is.True);
+                        }
+                    }
+                }
+                if (Time.timeScale > 0f && manager.IsRewardQueueIdle)
+                {
+                    var target = EnemyHealth.ActiveInstances.Where(e => e != null && !e.IsDead).OrderBy(e => (e.transform.position - player.SpawnedPlayer.transform.position).sqrMagnitude).FirstOrDefault();
+                    if (target != null) station.TestRigAimWorld = target.transform.position;
+                    if (Time.time >= nextThink)
+                    {
+                        nextThink = Time.time + .12f;
+                        bot.ObserveGoldenProjectiles();
+                        bot.TickDirectedSurvival(trial.Elapsed);
+                    }
+                }
+                else bot.Pause("Waiting for UI");
+                yield return null;
+            }
+            if (station != null) station.TestRigAimWorld = null;
+        }
+        if (health != null && health.IsDead) { lastHp = 0; GameOverManager.Instance.MainMenu(); }
+        yield return CoreTestSupport.Await(() => UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "MainMenu" && !SceneTransitionOverlay.IsTransitioning);
+        Assert.That(trial.Result.HasValue, Is.True);
+        var result = trial.Result.Value;
+        int expectedGold = (result.SurvivedSeconds / 30) * 10;
+        Assert.That(result.Reason, Is.Not.EqualTo(TrialEndReason.Cancelled));
+        Assert.That(wallet.TotalGold, Is.EqualTo(gold + expectedGold));
+        Assert.That(wallet.TotalCores, Is.EqualTo(cores));
+        Assert.That(TrialProgression.BestSeconds, Is.EqualTo(result.SurvivedSeconds));
+        Debug.Log($"[TrialNatural] RESULT {result.Reason}, elapsed={result.SurvivedSeconds}, HP={lastHp:F1}, kills={kills}, upgrades={rewards}, gold={expectedGold}");
+        GameplayRandom.End();
+    }
+
     [UnityTearDown] public IEnumerator CleanupSandbox()
     {
-        if (Application.isPlaying) yield return new ExitPlayMode();
+        if (Application.isPlaying) { Time.timeScale = 1f; GameplayRandom.End(); yield return new ExitPlayMode(); }
         if (PlayerPrefs.IsSandboxActive) PlayerPrefs.EndSandbox();
     }
 

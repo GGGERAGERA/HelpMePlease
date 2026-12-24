@@ -24,9 +24,9 @@ Production visibility distance is 5.5 world units from the closest point on the 
 
 Dice Poker remains unavailable as authored and has no visible arrow. The cat keeps its original E interaction and localized prompt. Keyboard E compatibility remains for other providers without world hints. World Canvas station labels, arcade headings and generated station badges are suppressed in MainMenu; window headings and gallery display content remain.
 
-## Temporary football closure
+## Trial entrance (football closure retained)
 
-The production scene disables the existing football controller, start station, HUD, goals, feedback and runtime gameplay roots. The room, floor, field decoration, scripts, prefab references and assets remain. Its existing wall art closes the playing field with a solid maintenance barrier. The southern transit strip and `Door_Football` proximity opening remain available: this is the only existing route to the arcade. A physical pixel plate uses the existing localization service for `В РАЗРАБОТКЕ` / `COMING SOON`. Disabled football is omitted from its F1 debug section.
+The production scene disables the existing football controller, start station, HUD, goals, feedback and runtime gameplay roots. The room, floor, field decoration, scripts, prefab references and assets remain. Its existing wall art closes the playing field with a solid maintenance barrier. The southern transit strip and `Door_Football` proximity opening remain available: this is the only existing route to the arcade. The physical pixel plate is now `TrialEntrance` (`ИСПЫТАНИЕ` / `TRIAL CHAMBER`), with the original arrow and a separate confirmation panel. See [Trial Chamber](TrialChamber.md). Disabled football is omitted from its F1 debug section.
 
 To restore football deliberately, re-enable its scene gameplay roots and controller, remove the plate and maintenance barrier, then remove the explicit football exclusion in the shared adapter after the feature is ready. Other games, expedition logic, save services and Deploy are unchanged.
 
