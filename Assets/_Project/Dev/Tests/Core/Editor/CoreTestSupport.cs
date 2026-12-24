@@ -24,7 +24,7 @@ public static class CoreTestSupport
         if (!string.IsNullOrEmpty(SessionState.GetString(BackupKey, ""))) return;
         var keys = new List<string> { "TOTAL_GOLD", CurrencyManager.CoresKey, "ORBITAL_SLOT_PENDING", TutorialController.CompletionKey,
             LocalizationService.LanguagePreferenceKey, BunkerIntroController.ViewedPreferenceKey,
-            MetaProgressionManager.EscapeAccessKey, MetaProgressionManager.EscapeAnnouncedAccessKey };
+            MetaProgressionManager.EscapeAccessKey, MetaProgressionManager.EscapeAnnouncedAccessKey, MetaProgressionManager.FirstSurfaceReturnKey };
         foreach (string guid in AssetDatabase.FindAssets("t:OnboardingStepDefinition"))
         {
             var step = AssetDatabase.LoadAssetAtPath<OnboardingStepDefinition>(AssetDatabase.GUIDToAssetPath(guid));
@@ -51,6 +51,7 @@ public static class CoreTestSupport
             isText = true, text = PlayerPrefs.GetString(MetaProgressionManager.EscapeProtocolKey) });
         SessionState.SetString(BackupKey, JsonUtility.ToJson(saved));
         PlayerPrefs.SetInt(BunkerIntroController.ViewedPreferenceKey, 1);
+        PlayerPrefs.SetInt(MetaProgressionManager.FirstSurfaceReturnKey, 1);
         PlayerPrefs.SetInt(TutorialController.CompletionKey, 1);
         PlayerPrefs.DeleteKey("ORBITAL_SLOT_PENDING");
     }

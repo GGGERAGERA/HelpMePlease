@@ -11,6 +11,9 @@ public sealed class BunkerRoomAccess : MonoBehaviour
     [SerializeField] private GameObject closedFog;
     [SerializeField] private BunkerStation[] stations;
     [SerializeField] private bool defaultUnlocked;
+    [SerializeField] private BunkerGateVisual gate;
+    [SerializeField] private MonoBehaviour[] optionalInteractions;
+    [SerializeField] private bool unlockAfterSurfaceAttempt;
 
     [SerializeField, HideInInspector] private GameObject legacyStationsRoot;
 
@@ -25,6 +28,13 @@ public sealed class BunkerRoomAccess : MonoBehaviour
     {
         CacheLegacyStations();
         ResetToDefault();
+    }
+
+    private void Start()
+    {
+        if (unlockAfterSurfaceAttempt)
+            SetUnlocked(defaultUnlocked || MetaProgressionManager.Instance?.HasExploredSurface == true ||
+                PlayerPrefs.GetInt(MetaProgressionManager.FirstSurfaceReturnKey, 0) != 0);
     }
 
     private void OnEnable()
@@ -59,6 +69,10 @@ public sealed class BunkerRoomAccess : MonoBehaviour
         SetActive(openDoorVisual, unlocked);
         SetActive(closedDoorVisual, !unlocked);
         SetActive(closedFog, !unlocked);
+        if (gate != null) gate.SetUnlocked(unlocked);
+        if (optionalInteractions != null)
+            foreach (var behaviour in optionalInteractions)
+                if (behaviour != null) behaviour.enabled = unlocked;
 
         if (stations == null)
             return;

@@ -55,6 +55,7 @@ public sealed class TrialSessionTests
     [UnityTest] public IEnumerator LocalTrialEndsInSameBunkerAndSettlesOnce()
     {
         PlayerPrefs.BeginSandbox(true);
+        PlayerPrefs.SetInt(MetaProgressionManager.FirstSurfaceReturnKey, 1);
         PlayerPrefs.SetInt(BunkerIntroController.ViewedPreferenceKey, 1);
         yield return new EnterPlayMode();
         yield return CoreTestSupport.LoadBunker();
@@ -68,7 +69,7 @@ public sealed class TrialSessionTests
         var wallet = CurrencyManager.Instance;
         int gold = wallet.TotalGold, cores = wallet.TotalCores;
         var actor = PlayerRuntimeReference.CachedPlayer;
-        var scene = actor.scene;
+        var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
         var character = AssetDatabase.LoadAssetAtPath<CharacterData>("Assets/_Project/Data/Characters/01_Gera.asset");
         var stage = AssetDatabase.LoadAssetAtPath<StageProfileData>("Assets/_Project/Data/Stages/StageProfiles/StageProfile_01.asset");
         var rule = AssetDatabase.LoadAssetAtPath<WorldRuleData>("Assets/_Project/Data/World/Rules/WorldRule_None.asset");
@@ -103,6 +104,7 @@ public sealed class TrialSessionTests
     [UnityTest, Timeout(120000)] public IEnumerator PhysicalRoomUsesSharedCombatInSameBunker()
     {
         PlayerPrefs.BeginSandbox(true);
+        PlayerPrefs.SetInt(MetaProgressionManager.FirstSurfaceReturnKey, 1);
         PlayerPrefs.SetInt(BunkerIntroController.ViewedPreferenceKey, 1);
         yield return new EnterPlayMode();
         yield return CoreTestSupport.LoadBunker();
@@ -169,6 +171,7 @@ public sealed class TrialSessionTests
     [UnityTest] public IEnumerator TrialRunUsesPermanentFieldWithoutSurfaceProgress()
     {
         PlayerPrefs.BeginSandbox(true);
+        PlayerPrefs.SetInt(MetaProgressionManager.FirstSurfaceReturnKey, 1);
         PlayerPrefs.SetInt(BunkerIntroController.ViewedPreferenceKey, 1);
         yield return new EnterPlayMode();
         yield return CoreTestSupport.LoadBunker();
@@ -179,6 +182,7 @@ public sealed class TrialSessionTests
     [UnityTest] public IEnumerator TrialArenaUsesRealWavesWithoutSurfaceRouteAndReturnsAtCompletion()
     {
         PlayerPrefs.BeginSandbox(true);
+        PlayerPrefs.SetInt(MetaProgressionManager.FirstSurfaceReturnKey, 1);
         PlayerPrefs.SetInt(BunkerIntroController.ViewedPreferenceKey, 1);
         yield return new EnterPlayMode();
         yield return CoreTestSupport.LoadBunker();
@@ -358,6 +362,7 @@ public sealed class TrialSessionTests
     [UnityTest, Timeout(240000)] public IEnumerator NaturalTrialBotSurvivalSettlesActualRecord()
     {
         PlayerPrefs.BeginSandbox(true);
+        PlayerPrefs.SetInt(MetaProgressionManager.FirstSurfaceReturnKey, 1);
         PlayerPrefs.SetInt(BunkerIntroController.ViewedPreferenceKey, 1);
         PlayerPrefs.SetInt(TutorialController.CompletionKey, 1);
         yield return new EnterPlayMode();
@@ -532,6 +537,7 @@ public sealed class TrialSessionTests
     [Test] public void DeathPaysOnlyNewMilestonesAndCancelCannotFarmWallet()
     {
         PlayerPrefs.BeginSandbox(true);
+        PlayerPrefs.SetInt(MetaProgressionManager.FirstSurfaceReturnKey, 1);
         var root = new GameObject("Trial wallet fixture");
         try
         {
@@ -562,6 +568,7 @@ public sealed class TrialSessionTests
     [Test] public void OverflowDoesNotCommitBestTimeWithoutItsGold()
     {
         PlayerPrefs.BeginSandbox(true);
+        PlayerPrefs.SetInt(MetaProgressionManager.FirstSurfaceReturnKey, 1);
         var root = new GameObject("Trial overflow fixture");
         try
         {

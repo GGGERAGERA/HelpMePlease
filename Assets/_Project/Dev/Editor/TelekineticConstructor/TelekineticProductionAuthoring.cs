@@ -43,6 +43,7 @@ public static class TelekineticProductionAuthoring
             else if (command=="trial-polish") BunkerTrialRoomAuthoring.PolishExistingRoom();
             else if (command=="trial-reward-frames") BunkerTrialRoomAuthoring.RestoreRewardFrames();
             else if (command=="bunker-residents") BunkerResidentAuthoring.Author();
+            else if (command=="bunker-room-access") BunkerRoomAccessAuthoring.Author();
             File.WriteAllText(Output+"/command-result.txt",command+": OK "+DateTime.UtcNow.ToString("O"));
         }
         catch (Exception error) { Debug.LogException(error); File.WriteAllText(Output+"/command-result.txt",error.ToString()); }

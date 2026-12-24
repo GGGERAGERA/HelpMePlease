@@ -127,6 +127,51 @@ public sealed class ExpeditionCoreFlowTests
         flow.FinalBoss.TakeDamage(flow.FinalBoss.CurrentHealth * 2, flow.FinalBoss.transform.position);
         yield return BunkerReady();
     }
+    [UnityTest] public IEnumerator FirstSurfaceReturnRevealsOptionalBunkerRooms()
+    {
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);
+        yield return new EnterPlayMode();
+        PlayerPrefs.DeleteKey("META_FIRST_SURFACE_RETURN");
+        yield return CoreTestSupport.LoadBunker();
+        AssertOptionalRooms(false);
+        var actor = PlayerRuntimeReference.PlayerTransform;
+        Vector3 start = actor.position;
+        actor.position = new Vector3(-9, 2.2f, start.z);
+        yield return new WaitForSecondsRealtime(.8f);
+        yield return Capture("bunker-locked-character-room");
+        actor.position = start;
+        yield return Deploy(false);
+        RunEndService.Instance.ReturnToBunker();
+        yield return BunkerReady();
+        Assert.That(PlayerPrefs.GetInt("META_FIRST_SURFACE_RETURN"), Is.EqualTo(1));
+        AssertOptionalRooms(true);
+        var returnedActor = PlayerRuntimeReference.PlayerTransform;
+        returnedActor.position = new Vector3(5, -17.5f, returnedActor.position.z);
+        yield return new WaitForSecondsRealtime(.8f);
+        yield return Capture("bunker-restored-upgrade-table");
+    }
+
+    private static void AssertOptionalRooms(bool open)
+    {
+        var rooms = Object.FindObjectsByType<BunkerRoomAccess>(FindObjectsSortMode.None);
+        Assert.That(rooms.Length, Is.EqualTo(6), "Six optional rooms reveal after the first real surface return.");
+        foreach (var room in rooms)
+        {
+            Assert.That(room.Unlocked, Is.EqualTo(open), room.name);
+            Assert.That(Read<GameObject>(room, "closedFog").activeSelf, Is.EqualTo(!open), room.name);
+            Assert.That(Read<BunkerGateVisual>(room, "gate").IsUnlocked, Is.EqualTo(open), room.name);
+        }
+        Assert.That(Object.FindFirstObjectByType<BunkerTrialRoom>().enabled, Is.EqualTo(open), "Physical trial is also gated.");
+        var stations = Object.FindObjectsByType<BunkerStation>(FindObjectsSortMode.None);
+        foreach (var kind in new[] { BunkerStationType.Upgrade, BunkerStationType.AnomalyStabilizer })
+        {
+            var table = stations.Single(s => Read<BunkerStationType>(s, "stationType") == kind);
+            Assert.That(table.name, Does.Contain(kind == BunkerStationType.Upgrade ? "p_bunkerUpgrade1" : "p_AnomalyTable1"));
+            Assert.That(table.CanInteract, Is.EqualTo(open));
+        }
+        Assert.That(stations.Single(s => Read<BunkerStationType>(s, "stationType") == BunkerStationType.StartRun).CanInteract, Is.True);
+    }
+
     [UnityTest] public IEnumerator SelectedTaskPaysBeforeRealDeathRepeatsOnVictoryAndReloadsInNewSession()
     {
         EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);

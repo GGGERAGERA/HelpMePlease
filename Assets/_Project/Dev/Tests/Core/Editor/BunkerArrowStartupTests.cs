@@ -12,6 +12,7 @@ using Object = UnityEngine.Object;
 // Direct production startup, without preference overrides, teleporting or camera framing.
 public sealed class BunkerArrowStartupTests
 {
+    [SetUp] public void Preserve() => CoreTestSupport.PreservePreferences();
     private const string Output = "Artifacts/GeneratedQA/BunkerInteraction";
 
     [UnityTest]
@@ -177,7 +178,7 @@ public sealed class BunkerArrowStartupTests
     [UnityTearDown]
     public IEnumerator ExitProductionPlayMode()
     {
-        if (EditorApplication.isPlaying) yield return new ExitPlayMode();
+        yield return CoreTestSupport.CleanupPlayMode();
     }
 
     [UnityTest]

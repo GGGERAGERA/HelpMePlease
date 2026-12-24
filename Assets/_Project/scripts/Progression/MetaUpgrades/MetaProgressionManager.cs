@@ -27,6 +27,8 @@ public sealed partial class MetaProgressionManager : MonoBehaviour
         TutorialCompleted?.Invoke(id);
         return true;
     }
+    public const string FirstSurfaceReturnKey = "META_FIRST_SURFACE_RETURN";
+    public bool HasExploredSurface => PlayerPrefs.GetInt(FirstSurfaceReturnKey, 0) != 0 || SurfaceMap?.HasCompletedSector == true;
     public SurfaceMapService SurfaceMap { get; private set; }
     public MissionService Missions { get; private set; }
     public void ConfigureMissions(MissionCatalog catalog)
@@ -54,6 +56,14 @@ public sealed partial class MetaProgressionManager : MonoBehaviour
     }
     private void HandleRunFinished(RunConfig config, RunEndReason reason, bool productionVictory)
     {
+        // The first real return reveals optional hub rooms; trial, tutorial and debug do not.
+        if (RunStateManager.Instance is { IsDevelopmentRun: false } && config != null &&
+            SurfaceMap != null && config.MapId == SurfaceMap.Definition.Id &&
+            SurfaceMap.Definition.Find(config.SectorId) != null && !HasExploredSurface)
+        {
+            PlayerPrefs.SetInt(FirstSurfaceReturnKey, 1);
+            PlayerPrefs.Save();
+        }
         Missions?.FinishRun(config, RunStateManager.Instance.RunId, reason, productionVictory);
         SurfaceMap?.Content.FinishRun(config, RunStateManager.Instance.RunId, reason, productionVictory);
         if (SurfaceMap != null && SurfaceMap.CompleteVictory(config, reason, productionVictory, out var opened) && opened.Length > 0)

@@ -7,6 +7,7 @@ public sealed class SurfaceMapService
     public event Action Changed;
     public SurfaceMapDefinition Definition { get; }
     public SurfaceContentService Content { get; }
+    public bool HasCompletedSector => state.completed.Count > 0;
     public string SelectedSectorId { get; private set; }
     public ExpeditionTaskDefinition SelectedTask { get; private set; }
     private readonly ISurfaceMapStorage storage;
