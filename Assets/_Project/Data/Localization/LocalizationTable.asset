@@ -1885,6 +1885,15 @@ MonoBehaviour:
   - key: common.closeEsc
     ru: "ЗАКРЫТЬ  [ESC]"
     en: "CLOSE  [ESC]"
+  - key: world.storm.start
+    ru: "[E] \u041d\u0430\u0447\u0430\u0442\u044c \u043e\u0431\u0441\u0442\u0440\u0435\u043b"
+    en: "[E] Start storm"
+  - key: world.storm.survive
+    ru: "\u041f\u0435\u0440\u0435\u0436\u0438\u0432\u0438 \u043e\u0431\u0441\u0442\u0440\u0435\u043b \u00b7 {0} \u0441"
+    en: "Survive the storm \u00b7 {0}s"
+  - key: world.storm.last
+    ru: "\u041f\u0435\u0440\u0435\u0436\u0438\u0432\u0438 \u043f\u043e\u0441\u043b\u0435\u0434\u043d\u0438\u0435 \u0432\u0437\u0440\u044b\u0432\u044b"
+    en: "Survive the final blasts"
   - key: world.wind.label
     ru: "ВЕТЕР"
     en: "WIND"

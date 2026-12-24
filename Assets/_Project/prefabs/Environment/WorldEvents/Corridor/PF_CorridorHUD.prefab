@@ -374,7 +374,7 @@ MonoBehaviour:
   title: {fileID: 8236269444223798908}
   progress: {fileID: 841184618521109399}
   canvas: {fileID: 9094738593340356077}
-  normalColor: {r: 0.36, g: 0.94, b: 1, a: 1}
+  normalColor: {r: 1, g: 0.7, b: 0.29, a: 1}
   pressureColor: {r: 1, g: 0.35, b: 0.48, a: 1}
 --- !u!1 &8875223922949723267
 GameObject:

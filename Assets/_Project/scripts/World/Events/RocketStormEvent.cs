@@ -26,6 +26,9 @@ public sealed class RocketStormEvent : WorldEvent, IWorldEventObjectiveProvider
     [SerializeField] private ParticleSystem explosionPrefab;
     [Header("Authored zone and launch beacon")]
     [SerializeField] private CircleCollider2D startArea;
+    [SerializeField] private SpriteRenderer activationCircle;
+    private LineRenderer activationOutline;
+    private Material activationMaterial;
     [SerializeField] private Transform arenaVisual;
     [SerializeField] private SpriteRenderer floor;
     [SerializeField] private SpriteRenderer[] borders;
@@ -57,7 +60,7 @@ public sealed class RocketStormEvent : WorldEvent, IWorldEventObjectiveProvider
     public override bool TryValidateConfiguration(out string error)
     {
         error = "Rocket Storm requires rocket FX, an authored zone, beacon, prompt and positive finite timing/size settings.";
-        if (rocketPrefab == null || markerPrefab == null || explosionPrefab == null || startArea == null ||
+        if (rocketPrefab == null || markerPrefab == null || explosionPrefab == null || startArea == null || activationCircle == null ||
             arenaVisual == null || floor == null || interactionArrow == null || launchArea == null || prompt == null ||
             borders == null || borders.Length != 4 || walls == null || walls.Length != 4 ||
             settings == null || !Valid(settings.zoneSize.x, 12) || !Valid(settings.zoneSize.y, 12) ||
@@ -139,6 +142,7 @@ public sealed class RocketStormEvent : WorldEvent, IWorldEventObjectiveProvider
         foreach (var collider in player.GetComponentsInChildren<Collider2D>())
             if (!collider.isTrigger) clearance = Mathf.Max(clearance, ((Vector2)collider.bounds.extents).magnitude);
         PrepareRocketPools();
+        BuildActivationOutline();
         RenderZone(false);
     }
 
@@ -226,7 +230,7 @@ public sealed class RocketStormEvent : WorldEvent, IWorldEventObjectiveProvider
         if (second != displayedSecond)
         {
             displayedSecond = second;
-            prompt.text = second > 0 ? $"Переживите обстрел · {second} с" : "Переживите последние взрывы";
+            prompt.text = second > 0 ? string.Format(StormText("world.storm.survive", "Survive the storm · {0}s"), second) : StormText("world.storm.last", "Survive the final blasts");
         }
         if (phase == Phase.Draining && runner.PendingCount == 0) Finish(true, "Обстрел пережит!");
     }
@@ -282,8 +286,8 @@ public sealed class RocketStormEvent : WorldEvent, IWorldEventObjectiveProvider
     {
         arenaVisual.localPosition = Vector3.zero;
         SetSize(floor, arena.size);
-        floor.color = active ? new Color(.4f, .1f, .08f, .12f) : new Color(.1f, .4f, .45f, .09f);
-        Color color = active ? new Color(1f, .4f, .2f, .9f) : new Color(.65f, .9f, 1f, .8f);
+        floor.color = active ? new Color(.4f, .1f, .08f, .08f) : new Color(.4f, .23f, .1f, .045f);
+        Color color = active ? new Color(1f, .32f, .19f, .86f) : new Color(1f, .39f, .32f, .48f);
         for (int i = 0; i < 4; i++)
         {
             bool horizontal = i < 2;
@@ -291,12 +295,36 @@ public sealed class RocketStormEvent : WorldEvent, IWorldEventObjectiveProvider
             float length = (horizontal ? arena.width : arena.height) + .32f;
             borders[i].transform.localPosition = position;
             borders[i].transform.localRotation = Quaternion.Euler(0, 0, horizontal ? 0 : 90);
-            borders[i].size = new Vector2(length, .6f);
+            borders[i].size = new Vector2(length, .14f);
             walls[i].size = new Vector2(length, .32f);
             borders[i].color = color;
         }
         interactionArrow.SetActive(!active); launchArea.SetActive(!active);
-        prompt.text = active ? $"Переживите обстрел · {Mathf.CeilToInt(settings.duration)} с" : "[E] Начать обстрел";
+        prompt.text = active ? string.Format(StormText("world.storm.survive", "Survive the storm · {0}s"), Mathf.CeilToInt(settings.duration)) : StormText("world.storm.start", "[E] Start storm");
+        prompt.color = new Color(1f, .86f, .82f, 1f);
+    }
+
+    private static string StormText(string key, string fallback) => LocalizationService.Instance != null ? LocalizationService.Instance.Get(key) : fallback;
+
+    private void BuildActivationOutline()
+    {
+        if (activationOutline != null) return;
+        const int segments = 48;
+        activationMaterial = AnomalyPowerVisuals.CreateMaterial("Storm activation outline");
+        activationOutline = AnomalyPowerVisuals.CreateLine(activationCircle.transform, "Storm activation outline",
+            new Color(1f,.43f,.36f,.9f), .075f, segments, activationMaterial);
+        activationOutline.loop = true;
+        activationOutline.useWorldSpace = false;
+        activationOutline.numCapVertices = 0;
+        activationOutline.sortingLayerID = activationCircle.sortingLayerID;
+        activationOutline.sortingOrder = activationCircle.sortingOrder;
+        activationCircle.enabled = false;
+        for (int i = 0; i < segments; i++)
+        {
+            float angle = 2f * Mathf.PI * i / segments;
+            Vector2 point = startArea.offset + startArea.radius * new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+            activationOutline.SetPosition(i, activationCircle.transform.InverseTransformPoint(startArea.transform.TransformPoint(point)));
+        }
     }
 
     private static void SetSize(SpriteRenderer sprite, Vector2 size) => sprite.transform.localScale =
@@ -319,6 +347,9 @@ public sealed class RocketStormEvent : WorldEvent, IWorldEventObjectiveProvider
         phaseAt = chaseUntil = nextChaseShot = 0;
         runner?.Dispose(); runner = null;
         interactionArrow.SetActive(false);
+        if (activationOutline != null) activationOutline.enabled = false;
+        if (activationMaterial != null) Destroy(activationMaterial);
+        activationMaterial = null;
         Finished = null;
     }
     private void OnDisable() { if (!IsCompleted) DisposeForOwnerReset(); }

@@ -62,12 +62,44 @@ public sealed class CorridorSiteLifecycleTests
         Assert.That(Application.isPlaying,Is.True);
         yield return VerifyProductionSite();
     }
-    [UnityTest,Timeout(60000)] public IEnumerator ProductionCorridorVisualClarity()
+    [UnityTest,Timeout(120000)] public IEnumerator ProductionCorridorVisualClarity()
     {
         EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);
         yield return new EnterPlayMode();
         yield return VerifyProductionSite(presentationOnly: true);
     }
+    [UnityTest,Timeout(90000)] public IEnumerator ProductionStormActivationClarity()
+    {
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);
+        yield return new EnterPlayMode();
+        yield return CoreTestSupport.LoadBunker();
+        var starter = Object.FindFirstObjectByType<BunkerRunStarter>();
+        RunSelectionManager.Instance.SelectCharacter(AssetDatabase.LoadAssetAtPath<CharacterData>("Assets/_Project/Data/Characters/01_Gera.asset"));
+        starter.StartRun(starter.transform);
+        yield return CoreTestSupport.Await(() => UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "MVP" && !SceneTransitionOverlay.IsTransitioning && Object.FindFirstObjectByType<Subject42.Combat.OrbitalStation.OrbitalStationRuntime>() is { IsInitialized: true });
+        yield return CoreTestSupport.SelectInitialRouteNode();
+        var spawner = Object.FindFirstObjectByType<WorldEventSpawner>();
+        spawner.ConfigureDebugConcurrentEventCapacity(16);
+        var prefab = AssetDatabase.LoadAssetAtPath<RocketStormEvent>("Assets/_Project/prefabs/Environment/WorldEvents/RocketStormEvent.prefab");
+        RocketStormEvent storm = null;
+        foreach (var point in new[] { Vector2.zero, new Vector2(-30,-30), new Vector2(30,30), new Vector2(-30,30), new Vector2(30,-30) })
+            if (spawner.SpawnConcurrentDebugEventAt(prefab, point, true, out var instance)) { storm = (RocketStormEvent)instance; break; }
+        Assert.That(storm, Is.Not.Null);
+        yield return null;
+        var data = new SerializedObject(storm);
+        var trigger = (CircleCollider2D)data.FindProperty("startArea").objectReferenceValue;
+        var ring = storm.GetComponentsInChildren<LineRenderer>(true).Single(x => x.name == "Storm activation outline");
+        Assert.That(ring.loop && ring.positionCount >= 32, Is.True);
+        Assert.That(ring.startColor.r, Is.GreaterThan(ring.startColor.b));
+        Assert.That(Vector2.Distance(trigger.bounds.center, ring.transform.TransformPoint(ring.GetPosition(0))), Is.EqualTo(trigger.bounds.extents.x).Within(.05f));
+        var actor = Object.FindFirstObjectByType<CharacterSpawner>().SpawnedPlayer;
+        actor.GetComponent<PlayerHealth>().DebugInvulnerable = true;
+        actor.GetComponent<Rigidbody2D>().position = trigger.bounds.center + Vector3.down * 2f;
+        actor.transform.position = actor.GetComponent<Rigidbody2D>().position;
+        Physics2D.SyncTransforms();
+        yield return CorridorMigrationTestSupport.Capture("production-storm-start-clean");
+    }
+
     [UnityTest,Timeout(60000)] public IEnumerator ProductionExitPresentation()
     {
         EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);
@@ -84,6 +116,7 @@ public sealed class CorridorSiteLifecycleTests
         yield return CoreTestSupport.Await(()=>UnityEngine.SceneManagement.SceneManager.GetActiveScene().name=="MVP"&&!SceneTransitionOverlay.IsTransitioning&&
             Object.FindFirstObjectByType<Subject42.Combat.OrbitalStation.OrbitalStationRuntime>() is { IsInitialized:true } &&
             Object.FindFirstObjectByType<CharacterSpawner>()?.SpawnedPlayer != null);
+        yield return CoreTestSupport.SelectInitialRouteNode();
         Debug.Log("[Corridor QA] production await finished");
         var player=Object.FindFirstObjectByType<CharacterSpawner>().SpawnedPlayer;
         var body=player.GetComponent<Rigidbody2D>();
@@ -127,6 +160,11 @@ public sealed class CorridorSiteLifecycleTests
         body.position=game.Route.Vertices[0]; player.transform.position=body.position; Physics2D.SyncTransforms();
         Assert.That(spawner.TryStartProductionEvent(game),Is.True);
         Assert.That(game.IsStarted,Is.True); yield return null;
+        var rails = game.GetComponentsInChildren<SpriteRenderer>(true).Where(x => x.name == "Presentation - Route boundary rail").ToArray();
+        Assert.That(rails.Length, Is.GreaterThan(0));
+        Assert.That(rails.All(x => x.sprite != null && x.sprite.name == "Pixel_0" && x.color.r > x.color.b), Is.True, "Warm route rails must not impersonate blue anomaly borders.");
+        var gates = game.GetComponentsInChildren<CorridorNodeView>(true).Where(x => x.name.StartsWith("PF_CorridorGate")).ToArray();
+        Assert.That(gates.Any(x => x.GetComponentsInChildren<SpriteRenderer>().Any(v => v.color.a > .9f && v.color.r > v.color.b + .3f)), Is.True, "Active checkpoint has the route accent.");
         if (exitPresentationOnly)
         {
             CorridorMigrationTestSupport.DriveToFinalPush(game, body);

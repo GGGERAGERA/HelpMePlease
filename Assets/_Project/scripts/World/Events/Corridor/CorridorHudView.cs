@@ -5,7 +5,7 @@ public sealed class CorridorHudView : MonoBehaviour
 {
     [SerializeField] private TMP_Text title, progress;
     [SerializeField] private Canvas canvas;
-    [SerializeField] private Color normalColor = new Color(.36f, .94f, 1f), pressureColor = new Color(1f, .35f, .48f);
+    [SerializeField] private Color normalColor = new Color(1f, .7f, .29f), pressureColor = new Color(1f, .35f, .48f);
     public void Set(int completed, int count, bool final, bool open, bool pressure)
     {
         if (canvas != null) canvas.enabled = true;

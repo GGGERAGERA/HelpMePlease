@@ -10,13 +10,15 @@ public sealed class CorridorNodeView : MonoBehaviour
     [SerializeField] private Color inactiveTint = new(.3f, .45f, .5f, .28f);
     [SerializeField] private Color activeTint = Color.white;
     [SerializeField] private Color completedTint = new(.35f, .7f, .4f, .45f);
-    private int state;
+    private int state = -1;
     private float phase, burst;
     private Vector3 restScale = Vector3.one;
     private void Awake() { if (pulseVisual != null) restScale = pulseVisual.localScale; }
     public void SetState(int value)
     {
-        state = Mathf.Clamp(value, 0, 2);
+        value = Mathf.Clamp(value, 0, 2);
+        if (state == value) return;
+        state = value;
         if (inactive != null) inactive.SetActive(state == 0);
         if (active != null) active.SetActive(state == 1);
         if (completed != null) completed.SetActive(state == 2);
