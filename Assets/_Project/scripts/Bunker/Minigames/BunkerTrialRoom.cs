@@ -15,6 +15,7 @@ public sealed class BunkerTrialRoom : MonoBehaviour
     [SerializeField] private StageProfileData stage;
     [SerializeField] private WorldRuleData worldRule;
     [SerializeField] private LocalAnomalyData anomaly;
+    [SerializeField] private EnemyBomberMovement minePrefab;
 
     private readonly TrialEntryState entry = new();
     private GameObject bunkerActor, combat;
@@ -116,6 +117,9 @@ public sealed class BunkerTrialRoom : MonoBehaviour
         characters.BindScene(hud, rewards);
         enemies.BindScene(characters, area);
         modifiers.BindScene(characters, enemies);
+        var dynamics = combat.AddComponent<BunkerTrialArenaDynamics>();
+        dynamics.Configure(area, combat.GetComponentInChildren<LevelAnomalyController>(true), enemies, minePrefab, savedPosition);
+        modifiers.ConfigureLocalTrialArena(dynamics);
         end.ConfigureLocalTrial(result => pendingResult = result);
         characters.CharacterSpawned += BindCombatPlayer;
         BunkerContext.Instance?.Panels?.CloseAll(false);

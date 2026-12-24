@@ -32,6 +32,13 @@ public class EnemyBomberMovement : EnemyMovement
     private Rigidbody2D rb;
     private Transform player;
     private bool isExploding;
+    private bool stationaryTrialMine;
+    internal void ConfigureStationaryTrialMine()
+    {
+        if (RunStateManager.Instance?.LocalTrialRuntimeRoot == null) return;
+        stationaryTrialMine = true;
+        rb.constraints |= RigidbodyConstraints2D.FreezePosition;
+    }
     private float speedMultiplier = 1f;
     private float anomalySpeedMultiplier = 1f;
     private float worldRuleSpeedMultiplier = 1f;
@@ -181,6 +188,12 @@ public class EnemyBomberMovement : EnemyMovement
         }
 
         Vector2 offset = (Vector2)player.position - rb.position;
+        if (stationaryTrialMine)
+        {
+            // Reuse the authored game warning and detonation sequence without chasing the player.
+            if (offset.sqrMagnitude <= triggerRadius * triggerRadius) StartExplosionSequence();
+            return;
+        }
         UpdateVisualFacing(visualRoot, offset.normalized);
         Vector2 target = player.position;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD

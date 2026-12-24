@@ -20501,6 +20501,7 @@ MonoBehaviour:
   stage: {fileID: 11400000, guid: d387815bd32a4a639c4ac0f811ee3251, type: 2}
   worldRule: {fileID: 11400000, guid: f1012da158e24a20bb764c93aeee5266, type: 2}
   anomaly: {fileID: 11400000, guid: 3e7a23f4bc9f4e65a021dd9d286ca002, type: 2}
+  minePrefab: {fileID: -6494804802012898765, guid: ce0c854ecd86acb48b0f2a3bc73717f4, type: 3}
 --- !u!1 &1296144224
 GameObject:
   m_ObjectHideFlags: 0

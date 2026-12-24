@@ -57,7 +57,9 @@ public sealed class RunFlowController : MonoBehaviour
 
     public void BindEnemySpawner(EnemySpawner spawner) => enemySpawner = spawner;
 
-    public void InitializeSector(StageProfileData profile)
+    public void InitializeSector(StageProfileData profile) => InitializeSector(profile, true);
+
+    private void InitializeSector(StageProfileData profile, bool includeWorldHazards)
     {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         DebugResetFilmingBoss();
@@ -73,13 +75,13 @@ public sealed class RunFlowController : MonoBehaviour
         SectorElapsedTime = 0f;
         IsExitUnlocked = false;
         TutorialController.Prepare(this);
-        worldHazardDirector?.Initialize(profile != null ? profile.WorldHazards : null,
+        worldHazardDirector?.Initialize(includeWorldHazards && profile != null ? profile.WorldHazards : null,
             this, characterSpawner, GameplayAreaService.Instance);
     }
 
-    public void InitializeTrial(StageProfileData profile, System.Action<int> waveChanged)
+    public void InitializeTrial(StageProfileData profile, System.Action<int> waveChanged, bool includeWorldHazards = true)
     {
-        InitializeSector(profile);
+        InitializeSector(profile, includeWorldHazards);
         sectorDuration = TrialSession.Duration;
         trialWaveChanged = waveChanged;
         ApplyTrialWave(0);

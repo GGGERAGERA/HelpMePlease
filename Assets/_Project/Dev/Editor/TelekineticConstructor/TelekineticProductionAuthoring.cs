@@ -39,6 +39,7 @@ public static class TelekineticProductionAuthoring
             else if (command=="release-check") PlayerScriptCompilationCheck.Run();
             else if (command=="hud-hint") AuthorHudHint();
             else if (command=="trial-room") BunkerTrialRoomAuthoring.Author();
+            else if (command=="trial-hazards") BunkerTrialRoomAuthoring.BindMineInExistingRoom();
             File.WriteAllText(Output+"/command-result.txt",command+": OK "+DateTime.UtcNow.ToString("O"));
         }
         catch (Exception error) { Debug.LogException(error); File.WriteAllText(Output+"/command-result.txt",error.ToString()); }

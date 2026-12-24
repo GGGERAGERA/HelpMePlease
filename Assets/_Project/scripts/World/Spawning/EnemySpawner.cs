@@ -1669,6 +1669,15 @@ public partial class EnemySpawner : MonoBehaviour
         bool countTowardSpawnLimits = true)
         => SpawnEnemyAtInternal(selectedPrefab, spawnPosition, countTowardSpawnLimits, countTowardSpawnLimits);
 
+    internal EnemyBomberMovement SpawnLocalTrialMine(EnemyBomberMovement prefab, Vector2 position)
+    {
+        if (prefab == null || RunStateManager.Instance?.LocalTrialRuntimeRoot == null || gameplayArea == null || !gameplayArea.IsInsidePlayableArea(position)) return null;
+        var mine = SpawnEnemyAtInternal(prefab.gameObject, position, false, false, false).GetComponent<EnemyBomberMovement>();
+        mine.ConfigureStationaryTrialMine();
+        mine.name = "TrialMine";
+        return mine;
+    }
+
     private GameObject SpawnEnemyAtInternal(
         GameObject selectedPrefab,
         Vector3 spawnPosition,

@@ -22,6 +22,8 @@ public sealed class LevelModifiersApplier : MonoBehaviour
     [SerializeField] private WorldEventSpawner eventSpawner;
     [SerializeField] private ProductionExplorationSectorController exploration;
     private CharacterSpawner characters;
+    private BunkerTrialArenaDynamics localTrialArena;
+    internal void ConfigureLocalTrialArena(BunkerTrialArenaDynamics arena) => localTrialArena = arena;
     public bool IsInitialized { get; private set; }
     internal bool IsAwaitingFirstRoute { get; private set; }
 
@@ -140,8 +142,9 @@ public sealed class LevelModifiersApplier : MonoBehaviour
             float pressure = 1f + .35f * wave;
             enemySpawner.SetLevelScaling(sector.EnemyHealthMultiplier, sector.EnemySpeedMultiplier,
                 sector.SpawnPressureMultiplier * pressure);
-            anomalyController.Apply(waves[wave], false);
-        });
+            if (localTrialArena != null) localTrialArena.ApplyWave(waves[wave], wave);
+            else anomalyController.Apply(waves[wave], false);
+        }, includeWorldHazards: localTrialArena == null);
         ExperienceManager.Instance?.SetLevelXpGainMultiplier(sector.ExperienceGainMultiplier);
         enemySpawner.ResumeSpawning();
         return true;

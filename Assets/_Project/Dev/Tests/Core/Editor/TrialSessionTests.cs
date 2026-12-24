@@ -215,7 +215,13 @@ public sealed class TrialSessionTests
         var anomaly = Object.FindFirstObjectByType<LevelAnomalyController>();
         Assert.That(run.RouteGraph, Is.Null);
         Assert.That(Object.FindFirstObjectByType<LevelChoiceManager>().IsChoosing, Is.False);
-        Assert.That(anomaly.ActiveAnomaly.AnomalyType, Is.EqualTo(LocalAnomalyType.Stasis));
+        var localZones = new System.Collections.Generic.List<LevelAnomalyController.LocalAnomalyZoneGeometry>();
+        Assert.That(anomaly.ActiveAnomaly, Is.Null, "A bunker trial must use moving site-local zones, not the surface-wide anomaly.");
+        anomaly.CollectActiveLocalZones(localZones);
+        Assert.That(localZones.Count, Is.EqualTo(2));
+        Assert.That(localZones.All(z => z.Type == LocalAnomalyType.Stasis), Is.True);
+        var initialCenters = localZones.Select(z => z.Center).ToArray();
+        var area = GameplayAreaService.Instance;
         var hud = HUDManager.Instance;
         var objective = hud.GetComponentInChildren<RunRouteProgressView>(true);
         var label = CompactHudTestData.Get<TMP_Text>(objective, "objectiveText");
@@ -240,17 +246,30 @@ public sealed class TrialSessionTests
         var realLoot = realEnemy.SpawnLootPickup(realEnemy.transform.position);
         Assert.That(realLoot, Is.Not.Null, "Use the existing authored combat pickup.");
         var hazard = Object.FindFirstObjectByType<WorldHazardDirector>();
-        float deadline = Time.realtimeSinceStartup + 35;
-        while (hazard.AttacksStarted == 0 && Time.realtimeSinceStartup < deadline)
+        var mines = Object.FindObjectsByType<EnemyBomberMovement>(FindObjectsSortMode.None)
+            .Where(mine => mine.gameObject.name.Contains("TrialMine")).ToArray();
+        Assert.That(mines.Length, Is.GreaterThanOrEqualTo(4), "Use actual mine-prefab obstacles distributed around the room.");
+        var minePositions = mines.Select(mine => mine.transform.position).ToArray();
+        yield return new WaitForSeconds(1f);
+        anomaly.CollectActiveLocalZones(localZones);
+        Assert.That(localZones.Count, Is.EqualTo(2));
+        for (int i = 0; i < localZones.Count; i++)
         {
-            if (UpgradeManager.Instance?.IsChoosingUpgrade == true)
-                Assert.That(UpgradeManager.Instance.DebugSelectCurrentChoice(0), Is.True);
-            yield return null;
+            Assert.That(Vector2.Distance(initialCenters[i],localZones[i].Center), Is.GreaterThan(.3f).And.LessThan(5f));
+            Assert.That(area.IsInsidePlayableArea(localZones[i].Center, Mathf.Min(localZones[i].Size.x, localZones[i].Size.y)*.5f), Is.True);
         }
-        Assert.That(hazard.AttacksStarted, Is.GreaterThan(0), $"hazard after elapsed {run.Trial.Elapsed}, timeScale {Time.timeScale}");
+        for (int i = 0; i < mines.Length; i++)
+        {
+            if (mines[i] == null) continue;
+            Assert.That(Vector3.Distance(minePositions[i],mines[i].transform.position), Is.LessThan(.05f), "Existing mines remain at their scattered positions.");
+            Assert.That(area.IsInsidePlayableArea(mines[i].transform.position), Is.True);
+        }
+        Assert.That(hazard.AttacksStarted, Is.Zero, "Surface attacks must not run inside the bunker.");
         run.Trial.Advance(Mathf.Max(0, 30.1f - run.Trial.Elapsed));
         yield return null; yield return null;
-        Assert.That(anomaly.ActiveAnomaly.AnomalyType, Is.EqualTo(LocalAnomalyType.Gravity));
+        anomaly.CollectActiveLocalZones(localZones);
+        Assert.That(localZones.Count, Is.EqualTo(2));
+        Assert.That(localZones.All(z => z.Type == LocalAnomalyType.Gravity), Is.True);
         Assert.That(waveLabel.text, Is.EqualTo("2/3"));
         Assert.That(label.text, Is.EqualTo(LocalizationService.Instance.Get("trial.wave.gravity")));
         Assert.That(goldPreview.text, Is.EqualTo("10"));
@@ -262,7 +281,9 @@ public sealed class TrialSessionTests
         Assert.That(flow.IsExitUnlocked, Is.False); Assert.That(flow.HandleExitReached(), Is.False);
         run.Trial.Advance(Mathf.Max(0, 60.1f - run.Trial.Elapsed));
         yield return null; yield return null;
-        Assert.That(anomaly.ActiveAnomaly.AnomalyType, Is.EqualTo(LocalAnomalyType.Berserk));
+        anomaly.CollectActiveLocalZones(localZones);
+        Assert.That(localZones.Count, Is.EqualTo(2));
+        Assert.That(localZones.All(z => z.Type == LocalAnomalyType.Berserk), Is.True);
         Assert.That(waveLabel.text, Is.EqualTo("3/3"));
         Assert.That(label.text, Is.EqualTo(LocalizationService.Instance.Get("trial.wave.berserk")));
         Assert.That(goldPreview.text, Is.EqualTo("20"));

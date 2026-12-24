@@ -116,10 +116,34 @@ public static class BunkerTrialRoomAuthoring
             Set(controller,"stage",AssetDatabase.LoadAssetAtPath<StageProfileData>("Assets/_Project/Data/Stages/StageProfiles/StageProfile_01.asset"));
             Set(controller,"worldRule",AssetDatabase.LoadAssetAtPath<WorldRuleData>("Assets/_Project/Data/World/Rules/WorldRule_None.asset"));
             Set(controller,"anomaly",AssetDatabase.LoadAssetAtPath<LocalAnomalyData>("Assets/_Project/Data/Anomalies/LocalAnomaly_Stasis.asset"));
+            BindMine(controller);
             EditorSceneManager.MarkSceneDirty(bunker);
             EditorSceneManager.SaveScene(bunker);
         }
         finally { EditorSceneManager.RestoreSceneManagerSetup(setup); }
+    }
+
+    [MenuItem("Tools/Subject42/Bind trial mine prefab")]
+    public static void BindMineInExistingRoom()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode || Enumerable.Range(0, SceneManager.sceneCount).Any(i => SceneManager.GetSceneAt(i).isDirty))
+            throw new InvalidOperationException("Finish play and save authored scene edits first.");
+        var setup = EditorSceneManager.GetSceneManagerSetup();
+        try
+        {
+            var bunker = EditorSceneManager.OpenScene(Bunker, OpenSceneMode.Single);
+            BindMine(All<BunkerTrialRoom>(bunker).Single());
+            EditorSceneManager.MarkSceneDirty(bunker);
+            EditorSceneManager.SaveScene(bunker);
+        }
+        finally { EditorSceneManager.RestoreSceneManagerSetup(setup); }
+    }
+    private static void BindMine(BunkerTrialRoom room)
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Prefabs + "Enemies/p_Enemy_LandMine1.prefab");
+        var mine = prefab != null ? prefab.GetComponent<EnemyBomberMovement>() : null;
+        if (mine == null) throw new InvalidOperationException("Existing LandMine game prefab missing its bomber component.");
+        Set(room, "minePrefab", mine);
     }
 
     private static void Resize(GameObject wall, string name, float x, float width)
