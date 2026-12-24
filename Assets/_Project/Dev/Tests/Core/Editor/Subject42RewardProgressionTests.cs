@@ -57,6 +57,16 @@ public sealed class Subject42RewardProgressionTests
         Assert.That(reel, Is.Not.Null);
         var stop = reel.GetComponentsInChildren<Button>(true).Single();
         yield return CoreTestSupport.Await(() => stop.isActiveAndEnabled && stop.interactable);
+        Assert.That(WorldLootRewardReel.IsActive, Is.True);
+        Assert.That(manager.IsRewardQueueIdle, Is.False);
+        Assert.That(Time.timeScale, Is.GreaterThan(0f), "The reel is nonmodal.");
+        station.TestRigAimWorld = (Vector2)station.Owner.Transform.position + Vector2.right * 10;
+        var gun = station.Rig.Build.Items.First(i => i.Kind == TelekineticPart.Pistol);
+        int beforeSpin = station.Rig.ShotsFired;
+        gun.ShotRemaining = 0;
+        yield return new WaitForSecondsRealtime(.35f);
+        Assert.That(station.Rig.ShotsFired, Is.GreaterThan(beforeSpin), "Chest reel must not stop automatic fire.");
+        station.TestRigAimWorld = null;
         Directory.CreateDirectory("Artifacts/GeneratedQA/FirstCleanup");
         ScreenCapture.CaptureScreenshot("Artifacts/GeneratedQA/FirstCleanup/chest-reel.png");
         yield return null;

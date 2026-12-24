@@ -75,7 +75,7 @@ namespace Subject42.Combat.OrbitalStation
         public event Action Shifted;
         public bool CanControl => isActiveAndEnabled && station != null && station.IsInitialized &&
             station.Owner.CanControl && !station.IsRunEnded && station.InputOwner.IsIdle && !station.InputOwner.IsGameplayInputBlocked &&
-            station.InputOwner.IsRewardQueueIdle &&
+            !station.InputOwner.IsChoosingReward &&
             movement != null && movement.isActiveAndEnabled && movement.MovementIntent == null &&
             Application.isFocused && Time.timeScale > 0f;
 

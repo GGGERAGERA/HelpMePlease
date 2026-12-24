@@ -361,7 +361,9 @@ namespace Subject42.Combat.OrbitalStation
                 if (TestRigAimWorld is Vector2 aim) cursor = aim;
 #endif
                 Rig.TickDirected(Time.deltaTime,cursor,
-                    Owner.CanControl && !IsRunEnded && Time.timeScale>0 && InputOwner.IsIdle && !InputOwner.IsGameplayInputBlocked && InputOwner.IsRewardQueueIdle);
+                    // Queued nonmodal loot is not a pause; only an active modal interaction stops combat.
+                    Owner.CanControl && !IsRunEnded && Time.timeScale>0 && InputOwner.IsIdle &&
+                    !InputOwner.IsGameplayInputBlocked && !InputOwner.IsChoosingReward);
                 UpdateRightMouse(Time.unscaledDeltaTime);
                 UpdateFlashes(); return;
             }
