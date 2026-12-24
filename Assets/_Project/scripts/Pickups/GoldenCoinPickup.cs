@@ -211,7 +211,7 @@ public sealed class GoldenCoinPickup : MonoBehaviour, IAnomalySpeedPickup,
             this
         );
 #endif
-        if (RunStateManager.Instance?.IsDevelopmentRun != true)
+        if (RunStateManager.Instance?.SuppressPersistentProgress != true)
             CurrencyManager.Instance.AddGold(value);
         AudioService.Instance?.PlayAt(AudioCueId.GoldPickup, transform.position);
         DestroyForReason(DestructionReason.Collected);

@@ -81,7 +81,7 @@ public sealed class ResourceNode : MonoBehaviour
         openedVisual.SetActive(false);
         closedVisual.SetActive(true);
         int before = CurrencyManager.Instance.TotalGold;
-        if (RunStateManager.Instance?.IsDevelopmentRun != true)
+        if (RunStateManager.Instance?.SuppressPersistentProgress != true)
             CurrencyManager.Instance.AddGold(gold);
         PlayCollectionFeedback(CurrencyManager.Instance.TotalGold - before);
         AudioService.Instance?.PlayAt(AudioCueId.UIConfirm, transform.position);

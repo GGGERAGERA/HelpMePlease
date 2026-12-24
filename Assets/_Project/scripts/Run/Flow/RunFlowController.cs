@@ -335,7 +335,7 @@ public sealed class RunFlowController : MonoBehaviour
         }
 
         WorldRuleData completedRule = runState.CurrentSector.WorldRule;
-        if (runState.IsDevelopmentRun) return;
+        if (runState.SuppressPersistentProgress) return;
 
         if (completedRule == null)
         {

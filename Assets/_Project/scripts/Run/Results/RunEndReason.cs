@@ -2,5 +2,6 @@ public enum RunEndReason
 {
     ReturnedToBunker,
     PlayerDied,
-    Victory
+    Victory,
+    TrialCompleted
 }

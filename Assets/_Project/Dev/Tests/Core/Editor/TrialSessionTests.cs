@@ -1,9 +1,82 @@
 #if UNITY_EDITOR
 using NUnit.Framework;
 using UnityEngine;
+using UnityEditor;
+using UnityEngine.TestTools;
+using System.Collections;
 
 public sealed class TrialSessionTests
 {
+    [UnityTest] public IEnumerator TrialRunUsesPermanentFieldWithoutSurfaceProgress()
+    {
+        PlayerPrefs.BeginSandbox(true);
+        PlayerPrefs.SetInt(BunkerIntroController.ViewedPreferenceKey, 1);
+        yield return new EnterPlayMode();
+        yield return CoreTestSupport.LoadBunker();
+        yield return ExerciseTrialBoundary();
+        yield return new ExitPlayMode();
+    }
+
+    [UnityTearDown] public IEnumerator CleanupSandbox()
+    {
+        if (Application.isPlaying) yield return new ExitPlayMode();
+        if (PlayerPrefs.IsSandboxActive) PlayerPrefs.EndSandbox();
+    }
+
+    private static IEnumerator ExerciseTrialBoundary()
+    {
+        var run = RunStateManager.EnsureExists();
+        var wallet = CurrencyManager.Instance;
+        Assert.That(wallet, Is.Not.Null);
+        var character = AssetDatabase.LoadAssetAtPath<CharacterData>("Assets/_Project/Data/Characters/01_Gera.asset");
+        var stage = AssetDatabase.LoadAssetAtPath<StageProfileData>("Assets/_Project/Data/Stages/StageProfiles/StageProfile_01.asset");
+        var rule = AssetDatabase.LoadAssetAtPath<WorldRuleData>("Assets/_Project/Data/World/Rules/WorldRule_None.asset");
+        var anomaly = AssetDatabase.LoadAssetAtPath<LocalAnomalyData>("Assets/_Project/Data/Anomalies/LocalAnomaly_Stasis.asset");
+        Assert.That(character != null && stage != null && rule != null && anomaly != null, Is.True);
+        int gold = wallet.TotalGold, cores = wallet.TotalCores;
+        PlayerPrefs.SetInt("ORBITAL_SLOT_PENDING", (int)OrbitalSlotSymbol.Gun);
+        int finishes = 0, content = 0;
+        System.Action<RunConfig,RunEndReason,bool> onFinish = (_,__,___) => finishes++;
+        System.Action<RunConfig,int,WorldEvent,string> onContent = (_,__,___,____) => content++;
+        RunStateManager.RunFinished += onFinish; RunStateManager.ContentEventCompleted += onContent;
+        try
+        {
+            run.BeginTrialRun(character, stage, rule, anomaly);
+            Assert.That(run.IsTrialRun, Is.True);
+            Assert.That(run.SuppressPersistentProgress, Is.True);
+            Assert.That(run.IsDevelopmentRun, Is.False);
+            Assert.That(run.OrbitalStationState.UsesTelekineticRig, Is.True);
+            Assert.That(run.OrbitalStationState.Telekinetic.HasPermanentField, Is.True);
+            Assert.That(run.Expedition, Is.Null);
+            Assert.That(run.RouteGraph, Is.Null);
+            Assert.That(TutorialController.IsTutorialSector, Is.False);
+            Assert.That(OrbitalSlotMachine.Pending, Is.EqualTo(OrbitalSlotSymbol.Gun));
+            run.Trial.Advance(37);
+            run.ReportCompletedEvent(null,"fake");
+            var summary = run.EndRun(RunEndReason.PlayerDied);
+            Assert.That(summary.GoldEarned, Is.EqualTo(10));
+            Assert.That(summary.RunTime, Is.EqualTo(37));
+            Assert.That(wallet.TotalGold, Is.EqualTo(gold + 10));
+            Assert.That(wallet.TotalCores, Is.EqualTo(cores));
+            Assert.That(finishes, Is.Zero); Assert.That(content, Is.Zero);
+            Assert.That(run.EndRun(RunEndReason.PlayerDied), Is.SameAs(summary));
+            Assert.That(wallet.TotalGold, Is.EqualTo(gold + 10));
+            Assert.That(run.Trial, Is.Null);
+            run.BeginTrialRun(character, stage, rule, anomaly); run.Trial.Advance(70);
+            Assert.That(run.EndRun(RunEndReason.ReturnedToBunker).GoldEarned, Is.Zero);
+            Assert.That(TrialProgression.BestSeconds, Is.EqualTo(37));
+            Assert.That(OrbitalSlotMachine.Pending, Is.EqualTo(OrbitalSlotSymbol.Gun));
+            run.BeginNewRun(character, null, stage, rule, anomaly);
+            Assert.That(run.IsTrialRun, Is.False);
+            Assert.That(run.SuppressPersistentProgress, Is.False);
+            Assert.That(OrbitalSlotMachine.Pending, Is.EqualTo(OrbitalSlotSymbol.None));
+            run.EndRun(RunEndReason.ReturnedToBunker);
+            Assert.That(finishes, Is.EqualTo(1));
+        }
+        finally { RunStateManager.RunFinished -= onFinish; RunStateManager.ContentEventCompleted -= onContent; }
+        yield break;
+    }
+
     [Test] public void WavesAndFinishRespectElapsedTimeAndLatchOnce()
     {
         var trial = new TrialSession();

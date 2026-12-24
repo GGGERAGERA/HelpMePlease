@@ -867,7 +867,7 @@ public class WorldEventSpawner : MonoBehaviour
                 Debug.LogError("[WorldEventSpawner] Required completion reward owners are unavailable.", this);
                 return;
             }
-            if (result.Gold > 0 && RunStateManager.Instance?.IsDevelopmentRun != true)
+            if (result.Gold > 0 && RunStateManager.Instance?.SuppressPersistentProgress != true)
                 currency.AddGoldExact(result.Gold);
             for (int i = 0; i < result.UpgradeSelections; i++)
                 upgrades.ShowChestRewardChoices(3, false, null);

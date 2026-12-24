@@ -152,7 +152,7 @@ public class EnemyHealth : MonoBehaviour
             identity != null &&
             !string.IsNullOrWhiteSpace(identity.EnemyId))
         {
-            if (RunStateManager.Instance?.IsDevelopmentRun != true)
+            if (RunStateManager.Instance?.SuppressPersistentProgress != true)
                 UnlockProgressService.Instance.AddProgressByCondition(
                 UnlockConditionType.KillEnemyType,
                 identity.EnemyId,

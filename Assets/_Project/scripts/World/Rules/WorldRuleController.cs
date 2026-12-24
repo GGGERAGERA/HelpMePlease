@@ -656,7 +656,7 @@ public sealed class WorldRuleController : MonoBehaviour
             activeRule.GoldenCoinValue;
 
         if (overflowValue > 0)
-            if (RunStateManager.Instance?.IsDevelopmentRun != true)
+            if (RunStateManager.Instance?.SuppressPersistentProgress != true)
                 CurrencyManager.Instance?.AddGold(overflowValue);
     }
 
