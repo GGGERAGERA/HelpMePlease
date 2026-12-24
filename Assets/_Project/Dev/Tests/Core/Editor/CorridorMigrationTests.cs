@@ -165,6 +165,8 @@ public sealed class CorridorSiteLifecycleTests
         Assert.That(rails.All(x => x.sprite != null && x.sprite.name == "Pixel_0" && x.color.r > x.color.b), Is.True, "Warm route rails must not impersonate blue anomaly borders.");
         var gates = game.GetComponentsInChildren<CorridorNodeView>(true).Where(x => x.name.StartsWith("PF_CorridorGate")).ToArray();
         Assert.That(gates.Any(x => x.GetComponentsInChildren<SpriteRenderer>().Any(v => v.color.a > .9f && v.color.r > v.color.b + .3f)), Is.True, "Active checkpoint has the route accent.");
+        var arrow = gates.SelectMany(x => x.GetComponentsInChildren<SpriteRenderer>()).Single(renderer => renderer.name == "DirectionArrow");
+        Assert.That(arrow.color.r, Is.GreaterThan(arrow.color.b + .3f), "The direction arrow must not resemble cyan weapon fire.");
         if (exitPresentationOnly)
         {
             CorridorMigrationTestSupport.DriveToFinalPush(game, body);
