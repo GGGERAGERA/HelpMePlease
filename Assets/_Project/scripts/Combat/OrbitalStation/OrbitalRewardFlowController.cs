@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using Subject42.Combat.Telekinetic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -77,13 +78,22 @@ namespace Subject42.Combat.OrbitalStation
             firstRingId = 0;
             if (station.UsesTelekineticRig && (OrbitalRewardProvider.GetRigPart(selected.RewardKind).HasValue || selected.RewardKind==OrbitalRewardKind.RigExpansion))
             {
-                if (OrbitalRewardProvider.GetRigPart(selected.RewardKind) is Subject42.Combat.Telekinetic.TelekineticPart part)
-                    station.State.Telekinetic.Grant(part);
+                bool firstModule = false;
+                if (OrbitalRewardProvider.GetRigPart(selected.RewardKind) is TelekineticPart part)
+                {
+                    var build = station.State.Telekinetic;
+                    firstModule = build.HasPermanentField && !TelekineticRig.WeaponKind(part) && part != TelekineticPart.Frame &&
+                        !build.Items.Concat(build.Reserve).Any(item => !item.IsWeapon && item.Kind != TelekineticPart.Frame);
+                    build.Grant(part);
+                }
                 else if (!station.State.Telekinetic.Expand()) { Clear(false); return false; }
                 committed=true;
                 if (GrantsPartToReserveImmediately(selected))
                 {
                     CompleteReward();
+                    if (firstModule && LocalizationService.Instance != null)
+                        RunMessageService.Instance?.ShowCustom(LocalizationService.Instance.Get("reward.firstModule.title"),
+                            LocalizationService.Instance.Get("reward.firstModule.connect"), 3f);
                     return true;
                 }
                 State=OrbitalRewardFlowState.Construction;

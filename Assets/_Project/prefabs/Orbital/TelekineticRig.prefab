@@ -141,7 +141,7 @@ MonoBehaviour:
     BodyPierces: 1
     ChargeSeconds: 0
     Knockback: 0
-    Recoil: 0.06
+    Recoil: 0.105
     Color: {r: 0.1, g: 0.95, b: 1, a: 1}
     ShotSound: 20
     ContactRadius: 0.65

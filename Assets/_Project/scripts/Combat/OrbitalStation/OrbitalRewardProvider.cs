@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using RewardRandom = GameplayRandom.RewardRandom;
 using System.Linq;
+using Subject42.Combat.Telekinetic;
 using UnityEngine;
 
 namespace Subject42.Combat.OrbitalStation
@@ -99,6 +100,19 @@ namespace Subject42.Combat.OrbitalStation
                         var missing = candidates.Where(card => !build.Items.Concat(build.Reserve)
                             .Any(item => item.Kind == GetRigPart(card.RewardKind))).ToList();
                         if (missing.Count > 0) candidates = missing;
+                    }
+                    // The first two useful modules should teach a visibly stronger gun,
+                    // without granting anything outside the original eligible pool.
+                    if (type == RigRewardCardType.Module && build.HasPermanentField && sector <= 2)
+                    {
+                        var owned = build.Items.Concat(build.Reserve)
+                            .Where(item => !item.IsWeapon && item.Kind != TelekineticPart.Frame).Select(item => item.Kind).ToArray();
+                        if (owned.Length < 2)
+                        {
+                            var missingAmplifiers = candidates.Where(card => GetRigPart(card.RewardKind) is TelekineticPart part &&
+                                part is TelekineticPart.DMG or TelekineticPart.FR && !owned.Contains(part)).ToList();
+                            if (missingAmplifiers.Count > 0) candidates = missingAmplifiers;
+                        }
                     }
                     var selected = Draw(candidates);
                     result.Add(selected);

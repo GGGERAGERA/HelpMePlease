@@ -1333,6 +1333,12 @@ MonoBehaviour:
   - key: reward.unlockOrbit
     ru: "ОТКРЫТЬ ОРБИТУ"
     en: "UNLOCK ORBIT"
+  - key: reward.firstModule.title
+    ru: "\u041c\u041e\u0414\u0423\u041b\u042c \u0412 \u0420\u0415\u0417\u0415\u0420\u0412\u0415"
+    en: "MODULE IN RESERVE"
+  - key: reward.firstModule.connect
+    ru: "TAB: \u043f\u043e\u0434\u043a\u043b\u044e\u0447\u0438 \u043c\u043e\u0434\u0443\u043b\u044c \u0440\u044f\u0434\u043e\u043c \u0441 \u043e\u0440\u0443\u0436\u0438\u0435\u043c."
+    en: "TAB: connect it next to a weapon."
   - key: reward.linkDamage
     ru: "УРОН (DMG)"
     en: "DAMAGE (DMG)"

@@ -32,6 +32,67 @@ public sealed class Subject42RewardProgressionTests
     }
 
     [UnityTest]
+    public IEnumerator EarlyModuleOfferAndConnectedCadence()
+    {
+        var station = Object.FindFirstObjectByType<OrbitalStationRuntime>();
+        var build = station.State.Telekinetic;
+        Assert.That(build.HasPermanentField, Is.True);
+        var manager = UpgradeManager.Instance;
+        var provider = (OrbitalRewardProvider)typeof(UpgradeManager).GetField("orbitalRewardProvider", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(manager);
+        for (int i = 0; i < 12; i++)
+        {
+            var offer = provider.BuildChoices(3, station.State, RunStateManager.Instance.ItemSlots, false, 1).OfType<OrbitalRewardData>();
+            Assert.That(offer.Any(o => o.RewardKind is OrbitalRewardKind.DamageLink or OrbitalRewardKind.FireRateLink), Is.True, "The early offer must contain an immediate meaningful amplifier from the legal pool.");
+        }
+        // Acquire the actual booster through the real level-up card(s), not a debug grant.
+        IEnumerator PickAmplifier(int level, bool first)
+        {
+            manager.ShowLevelUpChoices(level);
+            yield return CoreTestSupport.Await(() => manager.DebugCurrentChoices.Count == 3);
+            var selected = manager.DebugCurrentChoices.OfType<OrbitalRewardData>().Single(o => first ?
+                o.RewardKind is OrbitalRewardKind.DamageLink or OrbitalRewardKind.FireRateLink : o.RewardKind == OrbitalRewardKind.FireRateLink);
+            var panel = Object.FindFirstObjectByType<UpgradePanelView>();
+            var card = panel.GetComponentsInChildren<UpgradeCardView>().Single(view => view.GetComponentsInChildren<TMP_Text>().Any(label => label.text == LocalizationService.Instance.Get(selected.upgradeName)));
+            yield return CoreTestSupport.Await(() => card.GetComponent<Button>().IsInteractable());
+            card.GetComponent<Button>().onClick.Invoke();
+            yield return RewardScenarioAssertions.FinishReward();
+            Assert.That(build.Reserve.Any(i => i.Kind == OrbitalRewardProvider.GetRigPart(selected.RewardKind)), Is.True);
+        }
+        yield return PickAmplifier(3, true);
+        Assert.That(RunMessageService.Instance.View.GetComponentsInChildren<TMP_Text>(true).Any(label => label.text == LocalizationService.Instance.Get("reward.firstModule.title")), Is.True, "Give the TAB connection hint on the first module, without forcing a constructor.");
+        if (!build.Reserve.Any(i => i.Kind == TelekineticPart.FR)) yield return PickAmplifier(4, false);
+        Assert.That(build.Reserve.Any(i=>i.Kind==TelekineticPart.FR), Is.True);
+        var gun = build.Items.Single(i => i.Kind == TelekineticPart.Pistol);
+        var combat = (ProductionOrbitalCombatAdapter)station.Combat;
+        int CountShots()
+        {
+            station.enabled = false;
+            int fired = 0;
+            void Count(long id, int weapon, Vector2 direction) { if (weapon == gun.Id) fired++; }
+            combat.DebugClearProjectiles();
+            combat.ProjectileSpawned += Count;
+            try
+            {
+                gun.ShotRemaining = 0;
+                Vector2 target = (Vector2)PlayerRuntimeReference.PlayerTransform.position + Vector2.right * 6f;
+                for (int tick = 0; tick < 88; tick++) station.Rig.TickDirected(.05f, target, true);
+                return fired;
+            }
+            finally { combat.ProjectileSpawned -= Count; combat.DebugClearProjectiles(); station.enabled = true; }
+        }
+        int before = CountShots();
+        Assert.That(before, Is.GreaterThan(0));
+        Assert.That(station.InputOwner.TryToggleConstructor(), Is.True);
+        var cell = new[] { Vector2Int.left,Vector2Int.right,Vector2Int.up,Vector2Int.down }.Select(d=>gun.Position+d).First(p => build.CanPlace(TelekineticPart.FR,p));
+        Assert.That(station.Rig.Place(TelekineticPart.FR,cell), Is.True);
+        Assert.That(TelekineticBuild.Adjacent(gun,build.At(cell)), Is.True);
+        Assert.That(station.InputOwner.TryToggleConstructor(), Is.True);
+        int after = CountShots();
+        Assert.That(after, Is.GreaterThanOrEqualTo(Mathf.CeilToInt(before*1.3f)), "Actual production projectile cadence must visibly change on connection.");
+        Debug.Log($"[Early module QA] same pistol, same aim, 4.4s: {before} projectiles before, {after} after adjacent FR.");
+    }
+
+    [UnityTest]
     public IEnumerator WorldLootChestReelGrantsExactlyTheStoppedReward() => CheckChest();
 
     internal static IEnumerator CheckChest()

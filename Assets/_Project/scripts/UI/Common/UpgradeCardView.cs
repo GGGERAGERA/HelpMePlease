@@ -86,6 +86,7 @@ public class UpgradeCardView : MonoBehaviour
         if (iconImage != null && orbitalIconInset > 0f)
         {
             float inset = orbitalReward != null || rank != null ? orbitalIconInset : 0f;
+            if (orbitalReward?.CardType is RigRewardCardType.Module or RigRewardCardType.Upgrade) inset += 10f;
             iconImage.rectTransform.offsetMin = defaultIconOffsetMin + Vector2.one * inset;
             iconImage.rectTransform.offsetMax = defaultIconOffsetMax - Vector2.one * inset;
         }

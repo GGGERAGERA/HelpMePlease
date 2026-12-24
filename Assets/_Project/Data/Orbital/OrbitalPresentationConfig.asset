@@ -38,7 +38,7 @@ MonoBehaviour:
   ShotHaloScale: 1.16
   ProjectileMuzzleDuration: 0.1
   ProjectileImpactDuration: 0.2
-  ProjectileImpactSize: 0.25
+  ProjectileImpactSize: 0.30
   FlashPoolCapacity: 128
   ProjectilePrewarmCount: 96
   PistolProjectilePrefab: {fileID: 5000, guid: 2dcd05dc20a6443ca8c86af9ee4679df, type: 3}
