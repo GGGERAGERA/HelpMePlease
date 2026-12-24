@@ -13,6 +13,7 @@ public sealed class BunkerPanelManager : MonoBehaviour
     [SerializeField] private AudioSettingsPanel audioSettingsPanel;
     [SerializeField] private BunkerOrbitalSlotPanel orbitalSlotPanel;
     [SerializeField] private BunkerMissionPanel missionPanel;
+    [SerializeField] private BunkerTrialPanel trialPanel;
 
     private ArcadeMinigame activeArcade;
 
@@ -22,6 +23,7 @@ public sealed class BunkerPanelManager : MonoBehaviour
     public bool IsAnyPanelOpen =>
         (activeArcade != null && activeArcade.IsOpen) ||
         (missionPanel != null && missionPanel.IsOpen) ||
+        (trialPanel != null && trialPanel.IsOpen) ||
         (surfaceMapPanel != null && surfaceMapPanel.gameObject.activeInHierarchy) ||
         (escapeProtocolPanel != null && escapeProtocolPanel.gameObject.activeInHierarchy) ||
         (orbitalSlotPanel != null && orbitalSlotPanel.IsOpen) ||
@@ -38,6 +40,7 @@ public sealed class BunkerPanelManager : MonoBehaviour
         escapeProtocolPanel?.gameObject.SetActive(false);
         surfaceMapPanel?.gameObject.SetActive(false);
         missionPanel?.Hide();
+        trialPanel?.Hide();
     }
 
     public bool TryCloseForEscape()
@@ -132,6 +135,7 @@ public sealed class BunkerPanelManager : MonoBehaviour
         escapeProtocolPanel?.gameObject.SetActive(false);
         surfaceMapPanel?.gameObject.SetActive(false);
         missionPanel?.Hide();
+        trialPanel?.Hide();
 
         if (mapPanel != null)
             mapPanel.SetActive(false);
@@ -154,6 +158,12 @@ public sealed class BunkerPanelManager : MonoBehaviour
     }
 
     public void CloseArcadeForTransition() => activeArcade?.Close();
+
+    public void OpenTrial()
+    {
+        if (trialPanel == null) return;
+        CloseAll(false); trialPanel.Show();
+    }
 
     public void OpenMission(MissionProvider provider)
     {

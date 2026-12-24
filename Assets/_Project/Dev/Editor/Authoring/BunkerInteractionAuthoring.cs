@@ -65,7 +65,7 @@ public static class BunkerInteractionAuthoring
         { SessionState.SetString("BunkerInteraction.AuthorStamp",stamp); SessionState.SetFloat("BunkerInteraction.RefreshAt",(float)EditorApplication.timeSinceStartup); AssetDatabase.Refresh(); return; }
         if(EditorApplication.timeSinceStartup-SessionState.GetFloat("BunkerInteraction.RefreshAt",0)<3) return;
         string command=File.ReadAllText(path).Trim(); File.Delete(path); Directory.CreateDirectory(Output);
-        try { if(command=="audit") Audit(); else if(command=="migrate") Migrate(); else if(command=="repair-arrows") RepairArrows(); else if(command=="restore-original") RestoreOriginal(); else if(command=="reset-idle-qa") { if(TestRunnerActive()) throw new InvalidOperationException("A Unity test is still active."); SessionState.EraseBool("Subject42.Verification.AnyRunActive"); SessionState.EraseBool("TutorialVerification.Running"); } File.WriteAllText(Output+"/author-result.txt",command+" SUCCESS"); }
+        try { if(command=="audit") Audit(); else if(command=="migrate") Migrate(); else if(command=="trial-entrance") PrepareTrialEntrance(); else if(command=="repair-arrows") RepairArrows(); else if(command=="restore-original") RestoreOriginal(); else if(command=="reset-idle-qa") { if(TestRunnerActive()) throw new InvalidOperationException("A Unity test is still active."); SessionState.EraseBool("Subject42.Verification.AnyRunActive"); SessionState.EraseBool("TutorialVerification.Running"); } File.WriteAllText(Output+"/author-result.txt",command+" SUCCESS"); }
         catch(Exception ex) { File.WriteAllText(Output+"/author.error",ex.ToString()); Debug.LogException(ex); }
     }
     public static string PathOf(Transform t) => t.parent!=null ? PathOf(t.parent)+"/"+t.name : t.name;
@@ -171,9 +171,72 @@ public static class BunkerInteractionAuthoring
         // This doorway is also the only route to the arcade. Close the field itself,
         // leaving the existing southern transit strip available to those cabinets.
         Set(gate,"startOpen",false); Set(gate,"openOnPlayerProximity",true); gate.Close();
-        if(!All<Transform>(scene).Any(t=>t.name=="FootballComingSoon")) BuildSign(scene);
-        All<Transform>(scene).Single(t=>t.name=="FootballComingSoon").position=new Vector3(-35f,3.4f,-1f);
+        if (!All<BunkerTrialStation>(scene).Any())
+        {
+            if(!All<Transform>(scene).Any(t=>t.name=="FootballComingSoon")) BuildSign(scene);
+            All<Transform>(scene).Single(t=>t.name=="FootballComingSoon").position=new Vector3(-35f,3.4f,-1f);
+        }
         BuildFieldClosure(scene);
+        EditorSceneManager.MarkSceneDirty(scene); EditorSceneManager.SaveScene(scene);
+        Audit();
+    }
+
+    [MenuItem("Tools/Subject42/Bunker/Prepare Trial Entrance")]
+    public static void PrepareTrialEntrance()
+    {
+        var scene = SceneManager.GetSceneByPath(ScenePath);
+        if (!scene.IsValid() || !scene.isLoaded) throw new InvalidOperationException("Open MainMenu before authoring the trial entrance.");
+        var football = All<FootballMinigame>(scene).Single(); football.enabled = false;
+        var arena = football.transform.parent;
+        foreach (Transform child in arena)
+            if (child.name != "Pixel Field" && child.name != "Field Markings") child.gameObject.SetActive(false);
+        foreach (Transform child in arena.parent) if (child != arena) child.gameObject.SetActive(false);
+        foreach (var station in All<FootballStartStation>(scene)) { station.enabled = false; station.gameObject.SetActive(false); }
+        foreach (var hud in All<FootballMinigameHUD>(scene)) hud.gameObject.SetActive(false);
+        var gate = All<BunkerGateVisual>(scene).Single(g => g.name == "Door_Football");
+        Set(gate, "startOpen", false); Set(gate, "openOnPlayerProximity", true); gate.Close();
+        // Reapply the original arcade prototype's open entrance; the current
+        // merged bunker scene had reverted this door to closed. Do not touch
+        // the other locked rooms or change unlock rules.
+        var arcadeGate = All<BunkerGateVisual>(scene).Single(g => g.name == "Door_Arcade_Locked");
+        Set(arcadeGate, "startOpen", true); Set(arcadeGate, "openOnPlayerProximity", false); arcadeGate.SetOpen(true);
+        foreach (var target in arcadeGate.GetComponentsInChildren<Transform>(true))
+            if (PrefabUtility.IsPartOfPrefabInstance(target)) PrefabUtility.RecordPrefabInstancePropertyModifications(target.gameObject);
+        BuildFieldClosure(scene);
+        var sign = All<BunkerTrialStation>(scene).SingleOrDefault()?.gameObject;
+        if (sign == null)
+        {
+            sign = All<Transform>(scene).SingleOrDefault(t => t.name == "FootballComingSoon")?.gameObject;
+            if (sign == null) { BuildSign(scene); sign = All<Transform>(scene).Single(t => t.name == "FootballComingSoon").gameObject; }
+            sign.name = "TrialEntrance";
+            sign.transform.position = new Vector3(-35f, 3.4f, -1f);
+            var station = sign.AddComponent<BunkerTrialStation>();
+            Set(station, "plate", sign.GetComponent<SpriteRenderer>());
+            sign.layer = LayerMask.NameToLayer("BunkerInteractable");
+            var collider = sign.AddComponent<BoxCollider2D>(); collider.isTrigger = true; collider.size = new Vector2(4.5f, 1.4f);
+            Set(sign.AddComponent<BunkerInteractableCollider>(), "sourceRoot", sign);
+            var text = sign.GetComponentInChildren<TMP_Text>(); text.fontSize = 2.5f; text.text = "TRIAL CHAMBER";
+            Set(text.GetComponent<LocalizedText>(), "localizationKey", "trial.title");
+        }
+        var old = All<BunkerMissionPanel>(scene).Single();
+        var panel = All<BunkerTrialPanel>(scene).SingleOrDefault();
+        if (panel == null)
+        {
+            var go = Object.Instantiate(old.gameObject, old.transform.parent); go.name = "TrialPanel";
+            var clone = go.GetComponent<BunkerMissionPanel>(); var so = new SerializedObject(clone);
+            var title = (TMP_Text)so.FindProperty("speaker").objectReferenceValue;
+            var body = (TMP_Text)so.FindProperty("body").objectReferenceValue;
+            var start = (UnityEngine.UI.Button)so.FindProperty("actionButton").objectReferenceValue;
+            var leave = (UnityEngine.UI.Button)so.FindProperty("leaveButton").objectReferenceValue;
+            Object.DestroyImmediate(clone);
+            start.name = "StartTrialButton"; start.onClick = new UnityEngine.UI.Button.ButtonClickedEvent();
+            leave.onClick = new UnityEngine.UI.Button.ButtonClickedEvent();
+            panel = go.AddComponent<BunkerTrialPanel>();
+            Set(panel, "title", title); Set(panel, "body", body); Set(panel, "startButton", start); Set(panel, "leaveButton", leave);
+            Set(panel, "starter", All<BunkerRunStarter>(scene).Single()); go.SetActive(false);
+        }
+        Set(All<BunkerPanelManager>(scene).Single(), "trialPanel", panel);
+        All<BunkerInteractionIndicators>(scene).Single().RefreshBindings();
         EditorSceneManager.MarkSceneDirty(scene); EditorSceneManager.SaveScene(scene);
         Audit();
     }
@@ -192,11 +255,11 @@ public static class BunkerInteractionAuthoring
         var existing=All<Transform>(scene).SingleOrDefault(t=>t.name=="FootballMaintenanceBarrier");
         var root=existing!=null ? existing.gameObject : new GameObject("FootballMaintenanceBarrier");
         root.transform.SetParent(walls.transform.parent,false); root.transform.position=new Vector3(-35f,2f,0);
-        var renderer=root.GetComponent<SpriteRenderer>() ?? root.AddComponent<SpriteRenderer>(); renderer.sprite=tile;
+        var renderer=root.GetComponent<SpriteRenderer>(); if (renderer == null) renderer=root.AddComponent<SpriteRenderer>(); renderer.sprite=tile;
         renderer.sharedMaterial=walls.GetComponent<TilemapRenderer>().sharedMaterial; renderer.color=tint;
         renderer.sortingLayerName="Foreground"; renderer.sortingOrder=20;
         renderer.drawMode=SpriteDrawMode.Tiled; renderer.size=new Vector2(30f,1f);
-        var collider=root.GetComponent<BoxCollider2D>() ?? root.AddComponent<BoxCollider2D>(); collider.size=new Vector2(30f,1f);
+        var collider=root.GetComponent<BoxCollider2D>(); if(collider == null) collider=root.AddComponent<BoxCollider2D>(); collider.size=new Vector2(30f,1f);
     }
 
     private static void BuildSign(Scene scene)

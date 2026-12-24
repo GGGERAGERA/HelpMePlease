@@ -115,6 +115,18 @@ MonoBehaviour:
   - key: bunker.football_coming_soon
     ru: "В РАЗРАБОТКЕ"
     en: "COMING SOON"
+  - key: trial.title
+    ru: "ИСПЫТАНИЕ"
+    en: "TRIAL CHAMBER"
+  - key: trial.best
+    ru: "Рекорд: {0} / 90 сек."
+    en: "Best: {0} / 90 sec."
+  - key: trial.brief
+    ru: "Выживи 90 секунд. Три волны, меняющиеся аномалии и ловушки. За новые рубежи 30 / 60 / 90 сек. — по 10 золота. Выход без награды; сюжет и ядра не меняются."
+    en: "Survive 90 seconds. Three waves, shifting anomalies and traps. Earn 10 gold for each new 30 / 60 / 90 sec milestone. Leaving cancels rewards; no story or cores."
+  - key: trial.start
+    ru: "НАЧАТЬ"
+    en: "BEGIN TRIAL"
   - key: bunker.cat.pet
     ru: "Погладить"
     en: "Pet"

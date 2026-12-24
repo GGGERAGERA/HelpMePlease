@@ -169,7 +169,7 @@ public sealed class BunkerInteractionPresentationTests
             Assert.That(all.OfType<FootballStartStation>().All(s=>!s.isActiveAndEnabled),Is.True);
             Assert.That(all.OfType<FootballMinigameHUD>().All(h=>!h.gameObject.activeInHierarchy),Is.True);
             Assert.That(scene.GetRootGameObjects().SelectMany(r=>r.GetComponentsInChildren<Transform>(true))
-                .Count(t=>t.name=="FootballComingSoon"),Is.EqualTo(1));
+                .Count(t=>t.name=="TrialEntrance"),Is.EqualTo(1));
         }
         finally { EditorSceneManager.ClosePreviewScene(scene); }
     }
@@ -299,12 +299,12 @@ public sealed class BunkerInteractionPresentationTests
         Assert.That(Physics2D.CircleCast(new Vector2(-35f,0f),.3f,Vector2.up,filter,hits,4f),Is.GreaterThan(0));
         Assert.That(hits.Any(h=>h.collider==barrier),Is.True,"The playing field cannot be entered from its transit strip.");
         Teleport(body,new Vector2(-31f,-1.6f)); yield return null; yield return null;
-        var sign=GameObject.Find("FootballComingSoon").GetComponentInChildren<TextMeshPro>();
+        var sign=GameObject.Find("TrialEntrance").GetComponentInChildren<TextMeshPro>();
         Assert.That(sign.GetComponentInParent<Canvas>(),Is.Null,"Physical world sign, not overlay UI.");
         foreach(var language in new[]{GameLanguage.Russian,GameLanguage.English})
         {
             LocalizationService.Instance.SetLanguage(language); yield return null; yield return null;
-            Assert.That(sign.text,Is.EqualTo(language==GameLanguage.Russian?"В РАЗРАБОТКЕ":"COMING SOON"));
+            Assert.That(sign.text,Is.EqualTo(language==GameLanguage.Russian?"ИСПЫТАНИЕ":"TRIAL CHAMBER"));
             sign.ForceMeshUpdate(); Assert.That(sign.isTextOverflowing,Is.False);
             yield return Capture("04-football-"+language,new Vector2(-31f,3.8f),10f);
         }

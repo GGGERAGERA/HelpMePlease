@@ -4,6 +4,8 @@ using UnityEngine;
 using UnityEditor;
 using UnityEngine.TestTools;
 using System.Collections;
+using System.Linq;
+using TMPro;
 
 public sealed class TrialSessionTests
 {
@@ -36,7 +38,52 @@ public sealed class TrialSessionTests
         var stage = AssetDatabase.LoadAssetAtPath<StageProfileData>("Assets/_Project/Data/Stages/StageProfiles/StageProfile_01.asset");
         var rule = AssetDatabase.LoadAssetAtPath<WorldRuleData>("Assets/_Project/Data/World/Rules/WorldRule_None.asset");
         var stasis = AssetDatabase.LoadAssetAtPath<LocalAnomalyData>("Assets/_Project/Data/Anomalies/LocalAnomaly_Stasis.asset");
-        SceneTransitionOverlay.Load("MVP", () => run.BeginTrialRun(character, stage, rule, stasis));
+        // A real bunker pointer must reach the visible station, then open a
+        // confirmation panel without immediately consuming a run.
+        var bunkerBody = PlayerRuntimeReference.CachedPlayer.GetComponent<Rigidbody2D>();
+        bunkerBody.constraints = RigidbodyConstraints2D.FreezeAll;
+        bunkerBody.position = new Vector2(-17f,0f); Physics2D.SyncTransforms();
+        var gate = Object.FindObjectsByType<BunkerGateVisual>(FindObjectsSortMode.None).Single(g => g.name == "Door_Football");
+        yield return CoreTestSupport.Await(() => gate.IsOpen);
+        var route = new[] { new Vector2(-17,0), new Vector2(-23,0), new Vector2(-32,-5), new Vector2(-32,-14) };
+        var filter = new ContactFilter2D { useTriggers = false, useLayerMask = false };
+        var hits = new RaycastHit2D[32];
+        for (int i = 1; i < route.Length; i++)
+        {
+            var delta = route[i] - route[i-1];
+            int count = Physics2D.CircleCast(route[i-1], .3f, delta.normalized, filter, hits, delta.magnitude);
+            Assert.That(hits.Take(count).Where(hit => hit.rigidbody != bunkerBody).Select(hit => hit.collider.name + " @ " + hit.point), Is.Empty, "Arcade passage must stay open: " + route[i-1] + " to " + route[i]);
+        }
+        var sign = GameObject.Find("TrialEntrance").GetComponentInChildren<TMP_Text>();
+        foreach (var language in new[] { GameLanguage.Russian, GameLanguage.English })
+        {
+            LocalizationService.Instance.SetLanguage(language); yield return null;
+            sign.ForceMeshUpdate(); Assert.That(sign.isTextOverflowing, Is.False, "Trial station sign must fit");
+        }
+        bunkerBody.position = new Vector2(-35,0); Physics2D.SyncTransforms(); yield return null;
+        BunkerInteractionArrow arrow = null;
+        foreach (var candidate in Object.FindObjectsByType<BunkerInteractionArrow>(FindObjectsSortMode.None))
+            if (candidate.Source != null && candidate.Source.GetType().Name == "BunkerTrialStation") arrow = candidate;
+        Assert.That(arrow, Is.Not.Null, "Bunker trial entrance is missing");
+        RunSelectionManager.Instance.SelectCharacter(character);
+        var cursor = Object.FindFirstObjectByType<BunkerCursorInteractor>();
+        Assert.That(cursor.TryInteractAt(arrow.ClickPosition), Is.True);
+        Assert.That(run.IsTrialRun, Is.False, "A pointer click must only open the confirmation panel");
+        Assert.That(BunkerContext.Instance.Panels.IsAnyPanelOpen, Is.True);
+        var panel = GameObject.Find("TrialPanel");
+        Assert.That(panel, Is.Not.Null);
+        System.IO.Directory.CreateDirectory("Artifacts/GeneratedQA/Trial");
+        foreach (var language in new[] { GameLanguage.Russian, GameLanguage.English })
+        {
+            LocalizationService.Instance.SetLanguage(language); yield return null; yield return null;
+            foreach (var label in panel.GetComponentsInChildren<TMP_Text>())
+            { label.ForceMeshUpdate(); Assert.That(label.isTextOverflowing, Is.False, label.name + " must fit " + language); }
+            ScreenCapture.CaptureScreenshot("Artifacts/GeneratedQA/Trial/entrance-" + language + ".png");
+            yield return null;
+        }
+        var confirm = GameObject.Find("StartTrialButton").GetComponent<UnityEngine.UI.Button>();
+        Assert.That(confirm, Is.Not.Null);
+        confirm.onClick.Invoke();
         yield return CoreTestSupport.Await(() => UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "MVP" && !SceneTransitionOverlay.IsTransitioning && Object.FindFirstObjectByType<Subject42.Combat.OrbitalStation.OrbitalStationRuntime>() is { IsInitialized: true });
         var modifiers = Object.FindFirstObjectByType<LevelModifiersApplier>();
         Assert.That(modifiers.IsInitialized, Is.True, "trial must bypass the surface route picker");
