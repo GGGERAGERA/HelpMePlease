@@ -78,6 +78,7 @@ public sealed class WorldRuleController : MonoBehaviour
 
     public WorldRuleData ActiveRule => activeRule;
     public Vector2 ActiveWindDirection => activeWindDirection;
+    public Vector2 PendingWindDirection => windWarningVisible ? pendingWindDirection : Vector2.zero;
     public Vector2 ActiveWindVelocity => activeWindVelocity;
     public Vector2 ProjectileWindVelocity { get; private set; }
     public bool IsIntroComplete => true;

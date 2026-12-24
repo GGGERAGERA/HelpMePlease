@@ -16,6 +16,8 @@ internal sealed class CombatVitalsHud : MonoBehaviour
     internal RectTransform ConditionStrip => conditionText != null ? (RectTransform)conditionText.transform.parent : null;
     private WorldRuleData shownRule;
     private GameLanguage shownRuleLanguage;
+    private Vector2 shownWind, shownNextWind;
+    private static readonly string[] WindDirections = { "right", "upRight", "up", "upLeft", "left", "downLeft", "down", "downRight" };
 
     private RectTransform panel;
     private float compactHeight;
@@ -39,7 +41,7 @@ internal sealed class CombatVitalsHud : MonoBehaviour
             compactHeight = panel.sizeDelta.y;
         }
 
-        RefreshCondition(WorldRuleController.Instance != null ? WorldRuleController.Instance.ActiveRule : null);
+        RefreshCondition(WorldRuleController.Instance);
 
         var rig = station != null && station.IsInitialized ? station.Rig : null;
         bool legacyEnergy = rig != null && !rig.UsesDirectedAim;
@@ -105,17 +107,31 @@ internal sealed class CombatVitalsHud : MonoBehaviour
         }
     }
 
-    private void RefreshCondition(WorldRuleData rule)
+    private void RefreshCondition(WorldRuleController controller)
     {
         if (conditionText == null) return;
+        var rule = controller != null ? controller.ActiveRule : null;
         bool show = rule != null && rule.RuleType != WorldRuleType.None;
         var row = conditionText.transform.parent.gameObject;
         if (row.activeSelf != show) row.SetActive(show);
         if (!show) { shownRule = null; return; }
         var language = LocalizationService.EnsureExists();
-        if (shownRule == rule && shownRuleLanguage == language.CurrentLanguage) return;
+        Vector2 wind = rule.RuleType == WorldRuleType.Wind ? controller.ActiveWindDirection : Vector2.zero;
+        Vector2 next = rule.RuleType == WorldRuleType.Wind ? controller.PendingWindDirection : Vector2.zero;
+        if (shownRule == rule && shownRuleLanguage == language.CurrentLanguage && shownWind == wind && shownNextWind == next) return;
         shownRule = rule;
         shownRuleLanguage = language.CurrentLanguage;
-        conditionText.text = language.Get("hud.condition") + " · " + rule.DisplayName;
+        shownWind = wind;
+        shownNextWind = next;
+        string label = language.Get("hud.condition") + " · " + rule.DisplayName;
+        if (wind.sqrMagnitude > .0001f) label += " " + WindDirectionName(language, wind);
+        if (next.sqrMagnitude > .0001f) label += " · " + language.Get("hud.wind.next") + " " + WindDirectionName(language, next);
+        conditionText.text = label;
+    }
+
+    private static string WindDirectionName(LocalizationService language, Vector2 direction)
+    {
+        int octant = Mathf.RoundToInt(Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg / 45f);
+        return language.Get("hud.wind." + WindDirections[(octant + 8) % 8]);
     }
 }

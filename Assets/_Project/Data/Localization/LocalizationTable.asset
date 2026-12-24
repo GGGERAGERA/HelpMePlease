@@ -1138,6 +1138,33 @@ MonoBehaviour:
   - key: run.message.boss.description
     ru: "Подготовьтесь к бою."
     en: "Prepare for combat."
+  - key: hud.wind.right
+    ru: "ВПРАВО"
+    en: "RIGHT"
+  - key: hud.wind.upRight
+    ru: "ВВЕРХ-ВПРАВО"
+    en: "UP-RIGHT"
+  - key: hud.wind.up
+    ru: "ВВЕРХ"
+    en: "UP"
+  - key: hud.wind.upLeft
+    ru: "ВВЕРХ-ВЛЕВО"
+    en: "UP-LEFT"
+  - key: hud.wind.left
+    ru: "ВЛЕВО"
+    en: "LEFT"
+  - key: hud.wind.downLeft
+    ru: "ВНИЗ-ВЛЕВО"
+    en: "DOWN-LEFT"
+  - key: hud.wind.down
+    ru: "ВНИЗ"
+    en: "DOWN"
+  - key: hud.wind.downRight
+    ru: "ВНИЗ-ВПРАВО"
+    en: "DOWN-RIGHT"
+  - key: hud.wind.next
+    ru: "ДАЛЕЕ"
+    en: "NEXT"
   - key: hud.condition
     ru: "УСЛОВИЕ"
     en: "CONDITION"
