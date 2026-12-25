@@ -92,6 +92,7 @@ public class BunkerProgressionModel
     public string ButtonText = LocalizationService.Instance.Get("bunker.upgrade");
     public bool Locked;
     public bool SupportsPartialInvestment;
+    public bool CompactDisplay;
     public Func<bool> CanUpgrade;
     public Action Upgrade;
     public Action<int> Invest;

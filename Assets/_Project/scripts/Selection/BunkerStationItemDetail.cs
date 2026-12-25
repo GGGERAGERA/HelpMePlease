@@ -21,7 +21,7 @@ public sealed class BunkerStationItemDetail : MonoBehaviour
         preview.enabled = preview.sprite != null;
         preview.preserveAspect = true;
         preview.color = entry.IconColor;
-        accent.color = entry.AccentColor;
+        if (accent != null) accent.gameObject.SetActive(false);
         var text = new StringBuilder();
         foreach (var stat in entry.Stats)
         {

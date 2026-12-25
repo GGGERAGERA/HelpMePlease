@@ -497,7 +497,7 @@ namespace Subject42.Combat.OrbitalStation
             OrbitalModuleKind kind) => kind switch
         {
             OrbitalModuleKind.Saw => 2,
-            OrbitalModuleKind.Shotgun => 3,
+            OrbitalModuleKind.Sniper => 3,
             _ => 1
         };
     }

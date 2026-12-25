@@ -350,10 +350,6 @@ public sealed class BunkerSelectionSourceHub : MonoBehaviour
             Icon = presentation.Icon,
             IconColor = presentation.IconColor,
             AccentColor = presentation.AccentColor,
-            // The shared progression panel already presents the meta-damage
-            // bonus. Keeping the generic feature block empty leaves the same
-            // vertical space for stats and description as the other
-            // progression stations.
             Feature = string.Empty,
             Description = LocalizationService.Instance.Get(presentation.DescriptionKey),
             Locked = !unlocked,
@@ -393,8 +389,7 @@ public sealed class BunkerSelectionSourceHub : MonoBehaviour
             RequiredProgress = cost,
             AvailableCurrency = CurrencyManager.Instance != null
                 ? CurrencyManager.Instance.TotalGold : 0,
-            BonusText = GetOrbitalModuleBonus(kind, progression) + (level >= progression.MaxLevel
-                ? string.Empty : $"  →  ×{MetaProgressionManager.GetOrbitalModuleDamageMultiplier(level + 1):0.0}"),
+            CompactDisplay = true,
             Locked = capped || unavailable,
             SupportsPartialInvestment = true,
             LockReason = capped
@@ -410,14 +405,6 @@ public sealed class BunkerSelectionSourceHub : MonoBehaviour
                     AudioService.Instance?.Play(AudioCueId.Purchase);
             }
         };
-    }
-
-    private static string GetOrbitalModuleBonus(
-        OrbitalModuleKind kind,
-        MetaProgressionManager progression)
-    {
-        int level = progression.GetOrbitalModuleLevel(kind);
-        return string.Format(LocalizationService.Instance.Get("station.damage_bonus"), MetaProgressionManager.GetOrbitalModuleDamageMultiplier(level));
     }
 
     private static void AddOrbitalModuleStats(
@@ -559,6 +546,7 @@ public sealed class BunkerSelectionSourceHub : MonoBehaviour
         return new BunkerStationProgressModel
         {
             TargetId = $"station:{stationId}",
+            CompactDisplay = stationId == BunkerStationId.Weapon,
             Title = data.DisplayName,
             LevelPrefix = LocalizationService.Instance.Get("bunker.station_level"),
             Level = level,

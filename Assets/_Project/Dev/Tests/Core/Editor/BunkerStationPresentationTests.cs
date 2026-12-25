@@ -27,6 +27,56 @@ public sealed class BunkerStationPresentationTests
     }
 
     [Test]
+    public void OptionalRoomFogCoversWholeWallsWithoutOverlapping()
+    {
+        // Inspect the authored scene without changing any open or unsaved editor scenes.
+        var scene = EditorSceneManager.OpenPreviewScene("Assets/_Project/Scenes/MainBuild/MainMenu.unity");
+        try
+        {
+            var rooms = scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<BunkerRoomAccess>(true)).ToArray();
+            Assert.That(rooms.Length, Is.EqualTo(6));
+            var expected = new Dictionary<string, Rect[]>
+            {
+                ["CharacterSelection"] = new[] { new Rect(-17,4,13,16) },
+                ["UpgradeStation"] = new[] { new Rect(-17,-34,34,21) },
+                ["AnomalyStation"] = new[] { new Rect(21,-31,26,18) },
+                ["Gallery"] = new[] { new Rect(19,-13,29,35) },
+                ["Arcade"] = new[] { new Rect(-45,-31,26,18) },
+                ["Trial"] = new[] { new Rect(-51,-13,33,18), new Rect(-51,5,33,23) }
+            };
+            var all = new List<Rect>();
+            foreach (var room in rooms)
+            {
+                var shades = Read<GameObject>(room, "closedFog").GetComponentsInChildren<SpriteRenderer>(true);
+                var actual = shades.Select(shade => new Rect((Vector2)shade.bounds.min,(Vector2)shade.bounds.size)).ToArray();
+                CollectionAssert.AreEquivalent(expected[room.name], actual, room.name);
+                foreach (var shade in shades)
+                {
+                    Assert.That(shade.color.a, Is.EqualTo(.92f).Within(.0001f));
+                    Assert.That(shade.sortingOrder, Is.EqualTo(500));
+                    Assert.That(shade.maskInteraction, Is.EqualTo(SpriteMaskInteraction.VisibleOutsideMask));
+                }
+                var recess = Read<BunkerGateVisual>(room, "gate").GetComponentsInChildren<SpriteRenderer>(true).Single(r => r.name == "Recess");
+                var cutout = Read<GameObject>(room, "closedFog").GetComponentsInChildren<SpriteMask>(true).Single();
+                Assert.That(cutout.sprite, Is.SameAs(recess.sprite));
+                Assert.That(cutout.maskSource, Is.EqualTo(SpriteMask.MaskSource.Sprite));
+                Assert.That(Vector3.Distance(cutout.transform.position,recess.transform.position), Is.LessThan(.001f));
+                Assert.That(Vector3.Distance(cutout.transform.lossyScale,recess.transform.lossyScale), Is.LessThan(.001f));
+                Assert.That(cutout.isCustomRangeActive, Is.True);
+                Assert.That(cutout.frontSortingLayerID, Is.EqualTo(SortingLayer.NameToID("Foreground")));
+                Assert.That(cutout.backSortingLayerID, Is.EqualTo(SortingLayer.NameToID("Foreground")));
+                Assert.That(cutout.frontSortingOrder, Is.EqualTo(501));
+                Assert.That(cutout.backSortingOrder, Is.EqualTo(499));
+                all.AddRange(actual);
+            }
+            for (int a = 0; a < all.Count; a++)
+                for (int b = a + 1; b < all.Count; b++)
+                    Assert.That(all[a].Overlaps(all[b]), Is.False, "Masks must never double-darken shared walls.");
+        }
+        finally { EditorSceneManager.ClosePreviewScene(scene); }
+    }
+
+    [Test]
     public void ModuleCatalogContainsProductionOrbitalArt()
     {
         var catalog = AssetDatabase.LoadAssetAtPath<BunkerSelectionCatalog>(
@@ -191,6 +241,14 @@ public sealed class BunkerStationPresentationTests
         var window = Object.FindObjectsByType<BunkerSelectionWindow>(FindObjectsSortMode.None).Single(w => w.IsOpen);
         var displayed = Read<BunkerSelectionWindowModel>(window,"model");
         Assert.That(displayed, Is.Not.Null);
+        CollectionAssert.AreEqual(new[] { "Pistol", "Shotgun", "Sniper" }, displayed.Entries.Select(e => e.Id));
+        Assert.That(displayed.Entries.Single(e => e.Id == "Shotgun").Locked, Is.False);
+        Assert.That(displayed.Entries.Single(e => e.Id == "Sniper").Locked, Is.True);
+        Assert.That(displayed.Entries.First().Progression.CompactDisplay, Is.True);
+        Assert.That(displayed.Entries.First().Progression.BonusText, Is.Null.Or.Empty);
+        var itemDetail = window.GetComponentInChildren<BunkerStationItemDetail>();
+        Assert.That(itemDetail.transform.Find("ItemInformationFrame").GetComponent<Image>().raycastTarget, Is.False);
+        Assert.That(Read<Image>(itemDetail,"accent").gameObject.activeSelf, Is.False);
         File.WriteAllText(BunkerStationPresentationAuthoring.Output+"/interaction-trace.txt", "model entries="+displayed.Entries.Count+"\n");
         var locked = displayed.Entries.First(e => e != null && e.Locked);
         File.AppendAllText(BunkerStationPresentationAuthoring.Output+"/interaction-trace.txt", "locked="+locked.Id+"\n");
@@ -204,6 +262,10 @@ public sealed class BunkerStationPresentationTests
         Assert.That(item.gameObject.activeInHierarchy, Is.False, "Locked content exposes its unlock condition, not item upgrades.");
         panels.OpenUpgrade(); yield return null;
         File.AppendAllText(BunkerStationPresentationAuthoring.Output+"/interaction-trace.txt", "upgrade opened\n");
+        Assert.That(Read<BunkerSelectionEntryModel>(window,"selected").IsPermanentGrid, Is.True,
+            "The permanent constructor grid must stay first in the upgrades station.");
+        window.GetComponentsInChildren<BunkerSelectionCardView>().Single(c => c.EntryId == MetaUpgradeType.Hp.ToString()).GetComponent<Button>().onClick.Invoke();
+        yield return null;
         var target = Read<BunkerSelectionEntryModel>(window,"selected");
         Assert.That(target.Id, Is.EqualTo(MetaUpgradeType.Hp.ToString()));
         var hold = Read<Button>(item,"upgradeButton").GetComponent<HoldInvestmentInput>();

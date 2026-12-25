@@ -31,12 +31,12 @@ public static class BunkerRoomAccessAuthoring
             var host = new GameObject("Optional room access").transform;
             host.SetParent(doors,false);
             // The public deployment path, mission operator and armory remain accessible.
-            Room(scene,host,pixel,"Door_Character",BunkerRoomId.CharacterSelection,new Rect(-16,5,12,13));
-            Room(scene,host,pixel,"Door_Chill_Locked",BunkerRoomId.UpgradeStation,new Rect(-16,-33,31,16));
-            Room(scene,host,pixel,"Door_Trophies_Locked",BunkerRoomId.AnomalyStation,new Rect(22,-31,23,16));
-            Room(scene,host,pixel,"Door_Gallery",BunkerRoomId.Gallery,new Rect(20,-14,27,34));
-            Room(scene,host,pixel,"Door_Arcade_Locked",BunkerRoomId.Arcade,new Rect(-44,-31,23,16));
-            Room(scene,host,pixel,"Door_Football",BunkerRoomId.Trial,new Rect(-51,4,32,28),new Rect(-46,-12,27,16));
+            Room(scene,host,pixel,"Door_Character",BunkerRoomId.CharacterSelection,new Rect(-16,5,12,13),fogArea:new Rect(-17,4,13,16));
+            Room(scene,host,pixel,"Door_Chill_Locked",BunkerRoomId.UpgradeStation,new Rect(-16,-33,31,16),fogArea:new Rect(-17,-34,34,21));
+            Room(scene,host,pixel,"Door_Trophies_Locked",BunkerRoomId.AnomalyStation,new Rect(22,-31,23,16),fogArea:new Rect(21,-31,26,18));
+            Room(scene,host,pixel,"Door_Gallery",BunkerRoomId.Gallery,new Rect(20,-14,27,34),fogArea:new Rect(19,-13,29,35));
+            Room(scene,host,pixel,"Door_Arcade_Locked",BunkerRoomId.Arcade,new Rect(-44,-31,23,16),fogArea:new Rect(-45,-31,26,18));
+            Room(scene,host,pixel,"Door_Football",BunkerRoomId.Trial,new Rect(-51,4,32,28),new Rect(-46,-12,27,16),new Rect(-51,5,33,23),new Rect(-51,-13,33,18));
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
         }
@@ -63,7 +63,7 @@ public static class BunkerRoomAccessAuthoring
         PrefabUtility.RecordPrefabInstancePropertyModifications(station);
         indicators.Register(station);
     }
-    static void Room(Scene scene, Transform host, Sprite pixel, string doorName, BunkerRoomId id, Rect area, Rect? vestibule = null)
+    static void Room(Scene scene, Transform host, Sprite pixel, string doorName, BunkerRoomId id, Rect area, Rect? vestibule = null, Rect? fogArea = null, Rect? fogVestibule = null)
     {
         var gateRoot = All<Transform>(scene).Single(t => t.name == doorName);
         var gate = gateRoot.GetComponentInChildren<BunkerGateVisual>(true);
@@ -71,8 +71,9 @@ public static class BunkerRoomAccessAuthoring
         var room = new GameObject(id.ToString()).transform;
         room.SetParent(host,false);
         var fog = new GameObject("Closed room fog"); fog.transform.SetParent(room,false);
-        Shade(fog.transform,pixel,area);
-        if (vestibule.HasValue) Shade(fog.transform,pixel,vestibule.Value);
+        Shade(fog.transform,pixel,fogArea ?? area);
+        if (vestibule.HasValue) Shade(fog.transform,pixel,fogVestibule ?? vestibule.Value);
+        CutOutGateRecess(fog.transform, gateRoot.GetComponentsInChildren<SpriteRenderer>(true).Single(r => r.name == "Recess"));
         bool InRoom(Component candidate) => area.Contains(candidate.transform.position) || vestibule.HasValue && vestibule.Value.Contains(candidate.transform.position);
         var stations = All<BunkerStation>(scene).Where(s => s.gameObject.activeInHierarchy && InRoom(s)).ToArray();
         var other = All<MonoBehaviour>(scene).Where(b => b != null && b.isActiveAndEnabled &&
@@ -89,13 +90,31 @@ public static class BunkerRoomAccessAuthoring
         for (int i=0;i<other.Length;i++) otherList.GetArrayElementAtIndex(i).objectReferenceValue = other[i];
         so.ApplyModifiedPropertiesWithoutUndo();
     }
+    // The full opaque recess stays visible and the player retains normal sorting.
+    // Only the authored Foreground fog participates in this mask, including adjacent rooms.
+    static void CutOutGateRecess(Transform parent, SpriteRenderer recess)
+    {
+        var cutout = new GameObject("Gate recess cutout");
+        cutout.transform.SetParent(parent,false);
+        cutout.transform.SetPositionAndRotation(recess.transform.position,recess.transform.rotation);
+        cutout.transform.localScale = recess.transform.lossyScale;
+        var mask = cutout.AddComponent<SpriteMask>();
+        mask.maskSource = SpriteMask.MaskSource.Sprite;
+        mask.sprite = recess.sprite;
+        mask.alphaCutoff = .5f;
+        mask.isCustomRangeActive = true;
+        mask.frontSortingLayerID = mask.backSortingLayerID = SortingLayer.NameToID("Foreground");
+        mask.backSortingOrder = 499;
+        mask.frontSortingOrder = 501;
+    }
     static void Shade(Transform parent,Sprite pixel,Rect area)
     {
         var shade = new GameObject("Fog silhouette"); shade.transform.SetParent(parent,false);
         shade.transform.position = area.center;
         shade.transform.localScale = new Vector3(area.width/pixel.bounds.size.x,area.height/pixel.bounds.size.y,1f);
         var sprite = shade.AddComponent<SpriteRenderer>(); sprite.sprite = pixel;
-        sprite.color = new Color(0,0,0,.82f); sprite.sortingLayerName = "Foreground"; sprite.sortingOrder = 500;
+        sprite.color = new Color(0,0,0,.92f); sprite.sortingLayerName = "Foreground"; sprite.sortingOrder = 500;
+        sprite.maskInteraction = SpriteMaskInteraction.VisibleOutsideMask;
     }
 }
 #endif

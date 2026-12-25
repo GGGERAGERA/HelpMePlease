@@ -95,11 +95,11 @@ public class BunkerProgressionView : MonoBehaviour
 
         SetText(titleText, value.Title);
         SetText(levelText, $"{value.LevelPrefix} {value.Level} / {value.MaxLevel}");
-        SetText(currencyText, string.Format(LocalizationService.Instance.Get("bunker.wallet"), value.AvailableCurrency));
+        SetText(currencyText, value.CompactDisplay ? null : string.Format(LocalizationService.Instance.Get("bunker.wallet"), value.AvailableCurrency));
         SetText(bonusText, value.BonusText);
         SetText(contextText, value.ContextText);
         SetText(stateText, maxed ? LocalizationService.Instance.Get("bunker.max_level") : locked
-            ? value.LockReason : !canUpgrade ? LocalizationService.Instance.Get("bunker.insufficient_gold") : null);
+            ? value.LockReason : !canUpgrade && !value.CompactDisplay ? LocalizationService.Instance.Get("bunker.insufficient_gold") : null);
         if (colorStateFeedback && stateText != null)
             stateText.color = maxed ? StationPixelVisuals.Cyan : new Color(0.85f, 0.31f, 0.25f, 1f);
 
@@ -110,7 +110,7 @@ public class BunkerProgressionView : MonoBehaviour
             : Mathf.Clamp01((float)value.Level / Mathf.Max(1, value.MaxLevel));
         if (maxed)
             fill = 1f;
-        SetText(progressText, required > 0 && !maxed ? $"{progress} / {required}" : null);
+        SetText(progressText, required > 0 && !maxed && (!value.CompactDisplay || progress > 0) ? $"{progress} / {required}" : null);
         RenderSegments(fill);
 
         if (upgradeButton != null)

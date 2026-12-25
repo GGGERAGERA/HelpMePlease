@@ -24,13 +24,6 @@ MonoBehaviour:
     Icon: {fileID: 21300000, guid: e41cc03555564704498529eebd8c0a63, type: 3}
     IconColor: {r: 1, g: 1, b: 1, a: 1}
     AccentColor: {r: 0.08, g: 0.82, b: 0.86, a: 1}
-  - Kind: 5
-    NameKey: station.module.sniper
-    CategoryKey: bunker.modules
-    DescriptionKey: station.effect.sniper
-    Icon: {fileID: -7040960777665541239, guid: f7493459378b1874c92d49e6c34389e3, type: 3}
-    IconColor: {r: 1, g: 1, b: 1, a: 1}
-    AccentColor: {r: 0.95, g: 0.25, b: 0.2, a: 1}
   - Kind: 6
     NameKey: station.module.shotgun
     CategoryKey: bunker.modules
@@ -38,6 +31,13 @@ MonoBehaviour:
     Icon: {fileID: 21300000, guid: aabf0a9ddcabfb0418adf301bfa40d74, type: 3}
     IconColor: {r: 1, g: 1, b: 1, a: 1}
     AccentColor: {r: 0.25, g: 0.9, b: 0.35, a: 1}
+  - Kind: 5
+    NameKey: station.module.sniper
+    CategoryKey: bunker.modules
+    DescriptionKey: station.effect.sniper
+    Icon: {fileID: -7040960777665541239, guid: f7493459378b1874c92d49e6c34389e3, type: 3}
+    IconColor: {r: 1, g: 1, b: 1, a: 1}
+    AccentColor: {r: 0.95, g: 0.25, b: 0.2, a: 1}
   - Kind: 7
     NameKey: station.module.saw
     CategoryKey: bunker.modules

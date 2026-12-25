@@ -341,39 +341,41 @@ public sealed partial class TelekineticVisualCorrectionTests
         yield return new EnterPlayMode();
         yield return SelectVika();
         var hub = Object.FindFirstObjectByType<BunkerSelectionSourceHub>();
-        Assert.That(hub.Weapons.BuildModel().Entries.Single(entry => entry.Id == "Shotgun").Locked, Is.True);
-        CollectionAssert.DoesNotContain(OrbitalSlotMachine.Symbols, OrbitalSlotSymbol.Shotgun);
+        Assert.That(hub.Weapons.BuildModel().Entries.Single(entry => entry.Id == "Sniper").Locked, Is.True);
+        CollectionAssert.DoesNotContain(OrbitalSlotMachine.Symbols, OrbitalSlotSymbol.Sniper);
+        Assert.That(hub.Weapons.BuildModel().Entries.Single(entry => entry.Id == "Shotgun").Locked, Is.False);
+        CollectionAssert.Contains(OrbitalSlotMachine.Symbols, OrbitalSlotSymbol.Shotgun);
         var wallet = CurrencyManager.Instance;
         wallet.AddGoldExact(200 - wallet.TotalGold);
-        Assert.That(OrbitalSlotMachine.DebugSpin(wallet, OrbitalSlotSymbol.Shotgun,
-            OrbitalSlotSymbol.Shotgun, OrbitalSlotSymbol.Shotgun, out _), Is.False);
+        Assert.That(OrbitalSlotMachine.DebugSpin(wallet, OrbitalSlotSymbol.Sniper,
+            OrbitalSlotSymbol.Sniper, OrbitalSlotSymbol.Sniper, out _), Is.False);
         Assert.That(wallet.TotalGold, Is.EqualTo(200));
         // A prize already won by the old version is retained until its type opens.
-        PlayerPrefs.SetInt("ORBITAL_SLOT_PENDING", 10);
+        PlayerPrefs.SetInt("ORBITAL_SLOT_PENDING", 11);
         yield return StartExpedition();
         var run = RunStateManager.Instance;
         var build = run.OrbitalStationState.Telekinetic;
-        Assert.That(OrbitalSlotMachine.Pending, Is.EqualTo(OrbitalSlotSymbol.Shotgun));
-        Assert.That(build.Items.Concat(build.Reserve).Any(item => item.Kind == Part.Shotgun), Is.False);
+        Assert.That(OrbitalSlotMachine.Pending, Is.EqualTo(OrbitalSlotSymbol.Sniper));
+        Assert.That(build.Items.Concat(build.Reserve).Any(item => item.Kind == Part.Sniper), Is.False);
         var manager = UpgradeManager.Instance;
         Assert.That(manager.GetEligibleNormalRewards().OfType<OrbitalRewardData>()
-            .Any(card => card.RewardKind == Card.Shotgun), Is.False);
+            .Any(card => card.RewardKind == Card.Sniper), Is.False);
         manager.ShowLevelUpChoices(2);
         Assert.That(manager.DebugCurrentChoices.OfType<OrbitalRewardData>()
-            .Any(card => card.RewardKind == Card.Shotgun), Is.False);
+            .Any(card => card.RewardKind == Card.Sniper), Is.False);
         yield return ClickReward(0);
         yield return NextSector();
         var state = run.OrbitalStationState;
-        Assert.That(UpgradeManager.TryGrantPendingCasinoBonus(state, OrbitalSlotSymbol.Shotgun, out _), Is.False);
+        Assert.That(UpgradeManager.TryGrantPendingCasinoBonus(state, OrbitalSlotSymbol.Sniper, out _), Is.False);
 
         // Model the completed station purchase in the isolated profile.
         PlayerPrefs.SetInt("BunkerStationLevel_Weapon", 3);
-        CollectionAssert.Contains(OrbitalSlotMachine.Symbols, OrbitalSlotSymbol.Shotgun);
+        CollectionAssert.Contains(OrbitalSlotMachine.Symbols, OrbitalSlotSymbol.Sniper);
         Assert.That(UpgradeManager.Instance.GetEligibleNormalRewards().OfType<OrbitalRewardData>()
-            .Any(card => card.RewardKind == Card.Shotgun), Is.True);
-        Assert.That(UpgradeManager.TryGrantPendingCasinoBonus(state, OrbitalSlotSymbol.Shotgun, out var granted), Is.True);
-        Assert.That(granted.Telekinetic.Reserve.Any(item => item.Kind == Part.Shotgun), Is.True);
-        Assert.That(state.Telekinetic.Reserve.Any(item => item.Kind == Part.Shotgun), Is.False);
+            .Any(card => card.RewardKind == Card.Sniper), Is.True);
+        Assert.That(UpgradeManager.TryGrantPendingCasinoBonus(state, OrbitalSlotSymbol.Sniper, out var granted), Is.True);
+        Assert.That(granted.Telekinetic.Reserve.Any(item => item.Kind == Part.Sniper), Is.True);
+        Assert.That(state.Telekinetic.Reserve.Any(item => item.Kind == Part.Sniper), Is.False);
     }
 
     private static IEnumerator ClickReward(int index)
