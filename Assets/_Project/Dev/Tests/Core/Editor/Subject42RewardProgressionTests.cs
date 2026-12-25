@@ -32,6 +32,75 @@ public sealed class Subject42RewardProgressionTests
     }
 
     [UnityTest]
+    public IEnumerator FullFieldCardDetailTracksFreePlacementWithoutChangingEligibility()
+    {
+        var state = OrbitalRunState.CreateDefault(42);
+        state.EnableTelekineticRig();
+        var build = state.Telekinetic;
+        Assert.That(build.TrySetPermanentField(PermanentGridProgression.DefaultMask), Is.True);
+        // Fill the sides before the corners so each placement is connected.
+        foreach (var cell in new[] { Vector2Int.up, Vector2Int.right, Vector2Int.down, Vector2Int.left,
+            new Vector2Int(1, 1), new Vector2Int(1, -1), new Vector2Int(-1, -1), new Vector2Int(-1, 1) })
+            if (build.At(cell) == null) Assert.That(build.Place(TelekineticPart.Pistol, cell), Is.True);
+        Assert.That(build.Items.Count, Is.EqualTo(8));
+
+        var locale = LocalizationService.Instance;
+        var originalLanguage = locale.CurrentLanguage;
+        const string weaponLevelKey = "BunkerStationLevel_Weapon";
+        var hadWeaponLevel = PlayerPrefs.HasKey(weaponLevelKey);
+        int originalWeaponLevel = PlayerPrefs.GetInt(weaponLevelKey);
+        var manager = UpgradeManager.Instance;
+        var provider = (OrbitalRewardProvider)typeof(UpgradeManager).GetField("orbitalRewardProvider",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(manager);
+        var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var detail = typeof(OrbitalRewardData).GetField("CardDetail", flags);
+        var description = typeof(OrbitalRewardData).GetField("CompactDescription", flags);
+        var view = Object.FindFirstObjectByType<UpgradePanelView>(FindObjectsInactive.Include).CardViews[0];
+        var detailLabel = (TMP_Text)typeof(UpgradeCardView).GetField("rewardDetailLabel", flags).GetValue(view);
+        var descriptionLabel = (TMP_Text)typeof(UpgradeCardView).GetField("descriptionText", flags).GetValue(view);
+        OrbitalRewardData Card(OrbitalRewardKind kind) => provider.GetEligibleNormalRewards(state, new RunItemSlots())
+            .OfType<OrbitalRewardData>().Single(card => card.RewardKind == kind);
+        try
+        {
+            PlayerPrefs.SetInt(weaponLevelKey, 1);
+            Assert.That(provider.GetEligibleNormalRewards(state, new RunItemSlots()).OfType<OrbitalRewardData>()
+                .Any(card => card.RewardKind == OrbitalRewardKind.Sniper), Is.False);
+            string before = JsonUtility.ToJson(build);
+            foreach (var language in new[] { GameLanguage.Russian, GameLanguage.English })
+            {
+                locale.SetLanguage(language);
+                string expected = language == GameLanguage.Russian ? "В запас" : "To reserve";
+                var pistol = Card(OrbitalRewardKind.Pistol);
+                Assert.That(detail.GetValue(pistol), Is.EqualTo(expected));
+                Assert.That(description.GetValue(pistol), Is.EqualTo(locale.Get("reward.rig.card.Pistol")));
+                view.Setup(pistol, null);
+                Assert.That(detailLabel.text, Is.EqualTo($"1 × 1 · {expected}"));
+                Assert.That(descriptionLabel.text, Is.EqualTo(locale.Get("reward.rig.card.Pistol")));
+                Assert.That(detail.GetValue(Card(OrbitalRewardKind.Shotgun)), Is.EqualTo(expected));
+                Assert.That(detail.GetValue(Card(OrbitalRewardKind.FireRateLink)), Is.EqualTo(expected));
+            }
+            Assert.That(JsonUtility.ToJson(build), Is.EqualTo(before), "Showing cards must not change the layout.");
+            Assert.That(build.Stow(build.At(new Vector2Int(-1, 1))), Is.True);
+            var pistolWithSpace = Card(OrbitalRewardKind.Pistol);
+            Assert.That(detail.GetValue(pistolWithSpace), Is.Null);
+            view.Setup(pistolWithSpace, null);
+            Assert.That(detailLabel.text, Is.EqualTo("1 × 1"));
+            Assert.That(detail.GetValue(Card(OrbitalRewardKind.FireRateLink)), Is.Null);
+            Assert.That(detail.GetValue(Card(OrbitalRewardKind.Shotgun)), Is.EqualTo("To reserve"));
+            PlayerPrefs.SetInt(weaponLevelKey, 3);
+            Assert.That(detail.GetValue(Card(OrbitalRewardKind.Sniper)), Is.EqualTo("To reserve"));
+        }
+        finally
+        {
+            view.Setup(null, null);
+            locale.SetLanguage(originalLanguage);
+            if (hadWeaponLevel) PlayerPrefs.SetInt(weaponLevelKey, originalWeaponLevel);
+            else PlayerPrefs.DeleteKey(weaponLevelKey);
+        }
+        yield return null;
+    }
+
+    [UnityTest]
     public IEnumerator EarlyModuleOfferAndConnectedCadence()
     {
         var station = Object.FindFirstObjectByType<OrbitalStationRuntime>();

@@ -154,13 +154,14 @@ public class UpgradeCardView : MonoBehaviour
         {
             string detail = type == RigRewardCardType.None ? null : reward.CardDetail;
             if (type is RigRewardCardType.Weapon or RigRewardCardType.Module &&
-                string.IsNullOrEmpty(detail) && OrbitalRewardProvider.GetRigPart(reward.RewardKind) is { } part)
+                OrbitalRewardProvider.GetRigPart(reward.RewardKind) is { } part)
             {
                 var cells = TelekineticItem.Shape(part);
                 var extent = Vector2Int.zero;
                 foreach (var cell in cells) extent = Vector2Int.Max(extent, cell);
-                detail = $"{extent.x + 1} × {extent.y + 1}";
-                if (cells.Count < (extent.x + 1) * (extent.y + 1)) detail = "L  " + detail;
+                string footprint = $"{extent.x + 1} × {extent.y + 1}";
+                if (cells.Count < (extent.x + 1) * (extent.y + 1)) footprint = "L  " + footprint;
+                detail = string.IsNullOrEmpty(detail) ? footprint : $"{footprint} · {detail}";
             }
             rewardDetailLabel.gameObject.SetActive(!string.IsNullOrEmpty(detail));
             SetText(rewardDetailLabel, detail);

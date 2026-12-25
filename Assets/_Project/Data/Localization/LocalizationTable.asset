@@ -28,6 +28,9 @@ MonoBehaviour:
   - key: reward.rig.card.noContactWeapon
     ru: "Нет контактного оружия"
     en: "No contact weapon"
+  - key: reward.rig.card.toReserve
+    ru: "В запас"
+    en: "To reserve"
   - key: reward.rig.card.Pistol
     ru: "Частые выстрелы по прямой"
     en: "Rapid fire straight ahead"

@@ -86,6 +86,8 @@ namespace Subject42.Combat.OrbitalStation
                 reward.CompactDescription = GetPartDescription(part, localization);
                 reward.RequiresArenaSelection = weapon;
                 reward.CardType = weapon ? RigRewardCardType.Weapon : RigRewardCardType.Module;
+                if (build.HasPermanentField && !HasFreePlacement(build, part))
+                    reward.CardDetail = localization.Get("reward.rig.card.toReserve");
                 return;
             }
 
@@ -115,6 +117,16 @@ namespace Subject42.Combat.OrbitalStation
             if ((reward.RewardKind is OrbitalRewardKind.ContactDamage or OrbitalRewardKind.ContactSize) &&
                 !HasSaw(build))
                 reward.CardDetail = localization.Get("reward.rig.card.noContactWeapon");
+        }
+
+        // This is a presentation hint, not an eligibility gate: a player may still rearrange the loadout.
+        private static bool HasFreePlacement(TelekineticBuild build, TelekineticPart part)
+        {
+            for (int y = -TelekineticBuild.Radius; y <= TelekineticBuild.Radius; y++)
+                for (int x = -TelekineticBuild.Radius; x <= TelekineticBuild.Radius; x++)
+                    for (int turns = 0; turns < 4; turns++)
+                        if (build.CanPlace(part, new UnityEngine.Vector2Int(x, y), turns)) return true;
+            return false;
         }
 
         private static string GetPartDescription(TelekineticPart part, LocalizationService localization)
