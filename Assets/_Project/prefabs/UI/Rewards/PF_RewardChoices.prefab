@@ -566,10 +566,6 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 6509992560921936087}
     m_Modifications:
-    - target: {fileID: 417495765044356038, guid: 99b4f2476578e1c4cb3d786bf1159c20, type: 3}
-      propertyPath: m_IsActive
-      value: 1
-      objectReference: {fileID: 0}
     - target: {fileID: 5210204260078422795, guid: 99b4f2476578e1c4cb3d786bf1159c20, type: 3}
       propertyPath: m_Pivot.x
       value: 0.5
@@ -683,10 +679,6 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 6509992560921936087}
     m_Modifications:
-    - target: {fileID: 417495765044356038, guid: 99b4f2476578e1c4cb3d786bf1159c20, type: 3}
-      propertyPath: m_IsActive
-      value: 1
-      objectReference: {fileID: 0}
     - target: {fileID: 5210204260078422795, guid: 99b4f2476578e1c4cb3d786bf1159c20, type: 3}
       propertyPath: m_Pivot.x
       value: 0.5
@@ -800,10 +792,6 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 6509992560921936087}
     m_Modifications:
-    - target: {fileID: 417495765044356038, guid: 99b4f2476578e1c4cb3d786bf1159c20, type: 3}
-      propertyPath: m_IsActive
-      value: 1
-      objectReference: {fileID: 0}
     - target: {fileID: 5210204260078422795, guid: 99b4f2476578e1c4cb3d786bf1159c20, type: 3}
       propertyPath: m_Pivot.x
       value: 0.5

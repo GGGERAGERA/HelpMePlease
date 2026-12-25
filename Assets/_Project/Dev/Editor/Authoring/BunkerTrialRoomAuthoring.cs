@@ -243,7 +243,6 @@ public static class BunkerTrialRoomAuthoring
             var oldCards = panel.CardViews.ToArray();
             if (oldCards.All(card => card.GetComponent<RewardCardButton>() != null))
             {
-                foreach (var card in oldCards) EnableAuthoredFrame(card);
                 PrefabUtility.SaveAsPrefabAsset(contents,path);
                 return;
             }
@@ -259,7 +258,6 @@ public static class BunkerTrialRoomAuthoring
                 replacement.transform.SetSiblingIndex(oldCard.transform.GetSiblingIndex());
                 replacement.transform.localScale = Vector3.one;
                 cards[i] = replacement.GetComponent<UpgradeCardView>();
-                EnableAuthoredFrame(cards[i]);
                 Object.DestroyImmediate(oldCard);
             }
             var so = new SerializedObject(panel); var list = so.FindProperty("cardViews"); list.arraySize = cards.Length;
@@ -272,13 +270,6 @@ public static class BunkerTrialRoomAuthoring
             PrefabUtility.SaveAsPrefabAsset(contents,path);
         }
         finally { PrefabUtility.UnloadPrefabContents(contents); }
-    }
-
-    private static void EnableAuthoredFrame(UpgradeCardView card)
-    {
-        var frameRoot = card.GetComponentsInChildren<Transform>(true).Single(t=>t.name=="OutlineMask");
-        frameRoot.gameObject.SetActive(true);
-        PrefabUtility.RecordPrefabInstancePropertyModifications(frameRoot.gameObject);
     }
 
     private static void Resize(GameObject wall, string name, float x, float width)

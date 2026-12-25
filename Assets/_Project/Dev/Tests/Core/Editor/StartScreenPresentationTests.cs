@@ -75,12 +75,23 @@ public sealed class StartScreenPresentationTests
         }
         var card = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/prefabs/UI/_UpdateUI/PF_UpgradeCard.prefab");
         var title = card.GetComponentsInChildren<Image>(true).Single(x => x.name == "Title");
-        Assert.That(title.sprite, Is.Null, "Paper ticket is replaced by a dark surface, not another texture.");
+        var rim = card.GetComponentsInChildren<Image>(true).Single(x => x.name == "RarityGlow");
+        var iconFrame = card.GetComponentsInChildren<Image>(true).Single(x => x.name == "IconImageOutline");
+        Assert.That(AssetDatabase.TryGetGUIDAndLocalFileIdentifier(rim.sprite, out string guid, out long spriteId), Is.True);
+        Assert.That(guid, Is.EqualTo("3913b1f1fea8fa14db133feab25f3250"), "Reuse the original icon atlas, not a workshop rim.");
+        Assert.That(spriteId, Is.EqualTo(5226088587699745793L));
+        Assert.That(rim.type, Is.EqualTo(Image.Type.Sliced));
+        Assert.That(title.sprite, Is.SameAs(rim.sprite));
+        Assert.That(iconFrame.sprite, Is.SameAs(rim.sprite));
+        Assert.That(card.GetComponentsInChildren<Transform>(true).Single(x => x.name == "OutlineMask").gameObject.activeSelf, Is.False, "No moving rarity stripes.");
+        Assert.That(rim.raycastTarget, Is.False);
         Assert.That(title.color.grayscale, Is.LessThan(.25f));
         Assert.That(card.GetComponentsInChildren<TMP_Text>(true).Single(x => x.name == "TitleText").color.grayscale, Is.GreaterThan(.75f));
         Assert.That(card.GetComponentsInChildren<TMP_Text>(true).Single(x => x.name == "DescriptionText").color.grayscale, Is.GreaterThan(.55f));
         var style = AssetDatabase.LoadAssetAtPath<RewardCardVisualPreset>("Assets/_Project/prefabs/UI/_UpdateUI/RewardVisuals/CompactRig.asset");
         Assert.That((Color32)style.states.highlightedColor, Is.EqualTo(Subject42UITheme.Cyan));
+        Assert.That(style.states.normalColor.g - style.states.normalColor.r, Is.GreaterThan(.20f));
+        Assert.That(style.states.highlightedColor.grayscale, Is.GreaterThan(style.states.normalColor.grayscale + .10f));
     }
 
     [Test]

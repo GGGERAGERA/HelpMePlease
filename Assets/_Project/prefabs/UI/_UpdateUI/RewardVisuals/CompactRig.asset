@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::RewardCardVisualPreset
   rewardKinds:
   states:
-    m_NormalColor: {r: 0.27058825, g: 0.3254902, b: 0.37254903, a: 1}
+    m_NormalColor: {r: 0.16470588, g: 0.51764706, b: 0.58431373, a: 1}
     m_HighlightedColor: {r: 0.21960784, g: 0.85098039, b: 0.90196078, a: 1.00000000}
     m_PressedColor: {r: 0.14901961, g: 0.65490196, b: 0.70980392, a: 1.00000000}
     m_SelectedColor: {r: 0.21960784, g: 0.85098039, b: 0.90196078, a: 1.00000000}

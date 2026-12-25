@@ -188,15 +188,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.06274510, g: 0.10588235, b: 0.13333333, a: 1.00000000}
+  m_Color: {r: 0.10, g: 0.16, b: 0.20, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 0}
-  m_Type: 0
+  m_Sprite: {fileID: 1787446774, guid: 3913b1f1fea8fa14db133feab25f3250, type: 3}
+  m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
@@ -267,23 +267,23 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.09411765, g: 0.16470588, b: 0.19215686, a: 1.00000000}
+  m_Color: {r: 0.08, g: 0.28, b: 0.32, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 0}
-  m_Type: 0
+  m_Sprite: {fileID: 5226088587699745793, guid: 3913b1f1fea8fa14db133feab25f3250, type: 3}
+  m_Type: 1
   m_PreserveAspect: 0
-  m_FillCenter: 1
+  m_FillCenter: 0
   m_FillMethod: 4
   m_FillAmount: 1
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 4
+  m_PixelsPerUnitMultiplier: 2
 --- !u!1 &2756797852564038704
 GameObject:
   m_ObjectHideFlags: 0
@@ -435,23 +435,23 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1.000000, g: 1.000000, b: 1.000000, a: 1}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 7d564eadacc8acf001adb3b57fc195b8, type: 3}
-  m_Type: 0
+  m_Sprite: {fileID: 5226088587699745793, guid: 3913b1f1fea8fa14db133feab25f3250, type: 3}
+  m_Type: 1
   m_PreserveAspect: 0
-  m_FillCenter: 1
+  m_FillCenter: 0
   m_FillMethod: 4
   m_FillAmount: 1
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 2
+  m_PixelsPerUnitMultiplier: 1.5
 --- !u!1 &5909777017579794544
 GameObject:
   m_ObjectHideFlags: 0
@@ -511,23 +511,23 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.06274510, g: 0.10588235, b: 0.13333333, a: 0.00000000}
+  m_Color: {r: 0.08, g: 0.28, b: 0.32, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 0}
-  m_Type: 0
+  m_Sprite: {fileID: 5226088587699745793, guid: 3913b1f1fea8fa14db133feab25f3250, type: 3}
+  m_Type: 1
   m_PreserveAspect: 0
-  m_FillCenter: 1
+  m_FillCenter: 0
   m_FillMethod: 4
   m_FillAmount: 1
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 4
+  m_PixelsPerUnitMultiplier: 2
 --- !u!1 &5927147698744935427
 GameObject:
   m_ObjectHideFlags: 0
@@ -562,7 +562,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 1}
   m_AnchorMax: {x: 0.5, y: 1}
-  m_AnchoredPosition: {x: 0, y: -34}
+  m_AnchoredPosition: {x: 0, y: -39}
   m_SizeDelta: {x: 244, y: 56}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &7130835794757043806
@@ -1169,11 +1169,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8fba5a9f436943fb942f0c612f9e0a62, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RewardCardButton
-  visualPresets:
-  - {fileID: 11400000, guid: 928c7bd60b42408e91208703c1127ffd, type: 2}
-  - {fileID: 11400000, guid: 878343c9ce0b486aae1a617dd758038c, type: 2}
-  - {fileID: 11400000, guid: 893960f210ed4bdcba09c7d445383f92, type: 2}
-  fallbackPreset: {fileID: 11400000, guid: 893960f210ed4bdcba09c7d445383f92, type: 2}
+  visualPresets: []
+  fallbackPreset: {fileID: 11400000, guid: e517dcd25e424a44abd377d75382ec54, type: 2}
   compactPreset: {fileID: 11400000, guid: e517dcd25e424a44abd377d75382ec54, type: 2}
   headerAccent: {fileID: 1402424359864102300}
   m_Navigation:
@@ -1243,7 +1240,7 @@ MonoBehaviour:
   compactDescriptionMargins: {x: 0, y: 0, z: 0, w: 0}
   numericColor: {r: 0.239216, g: 0.552941, b: 1, a: 1}
   behaviorColor: {r: 0.94902, g: 0.662745, b: 0.231373, a: 1}
-  categoryFrameImage: {fileID: 4851996806345372775}
+  categoryFrameImage: {fileID: 0}
   rarityDecorationRoot: {fileID: 417495765044356038}
   rarityGlowImage: {fileID: 2135680143225733694}
 --- !u!114 &5978918760978417272

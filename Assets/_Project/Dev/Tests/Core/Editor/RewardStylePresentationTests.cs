@@ -60,7 +60,7 @@ public sealed class RewardStylePresentationTests
         for (int i = 0; i < cards.Count; i++)
         {
             var labels = cards[i].GetComponentsInChildren<TextMeshProUGUI>().Select(label => label.text);
-            Assert.That((Color32)buttons[i].colors.normalColor, Is.EqualTo(new Color32(0x45, 0x53, 0x5F, 255)));
+            Assert.That((Color32)buttons[i].colors.normalColor, Is.EqualTo(new Color32(0x2A, 0x84, 0x95, 255)));
             Assert.That(labels, Does.Contain(typeLabels[i]));
             Assert.That(labels, Does.Not.Contain("+1 в запас"));
             Assert.That(labels, Does.Not.Contain("До III уровня"));
@@ -136,6 +136,46 @@ public sealed class RewardStylePresentationTests
         panel.ShowWorldEventReward("reward.panel.title", "reward.panel.choose", samples, _ => { });
         yield return new WaitForSecondsRealtime(1f);
         yield return Capture(panel, "05-event-reward");
+        panel.Hide();
+    }
+
+    [UnityTest]
+    public IEnumerator DirectedCardsNeonAtRestAndOnHover()
+    {
+        Application.runInBackground = true;
+        if (TutorialController.Active != null) TutorialController.Active.enabled = false;
+        foreach (var module in EventSystem.current.GetComponents<BaseInputModule>()) module.enabled = false;
+        LocalizationService.Instance.SetLanguage(GameLanguage.English);
+        Time.timeScale = 0;
+        var panel = Object.FindFirstObjectByType<UpgradePanelView>(FindObjectsInactive.Include);
+        using var provider = new OrbitalRewardProvider(UpgradeManager.Instance.AllUpgrades.ToArray());
+        var samples = new[] { OrbitalRewardKind.Sniper, OrbitalRewardKind.RigSlow, OrbitalRewardKind.MoveSpeed }
+            .Select(kind => provider.GetDefinition(kind)).Cast<UpgradeData>().ToArray();
+        UpgradeData clicked = null;
+        panel.Show(2, samples, reward => clicked = reward);
+        Directory.CreateDirectory(Output);
+        yield return new WaitForSecondsRealtime(.45f);
+        yield return Capture(panel, "directed-neon-normal");
+        var cards = panel.GetComponentsInChildren<UpgradeCardView>();
+        Assert.That(cards.Length, Is.EqualTo(3));
+        var buttons = cards.Select(c => c.GetComponent<RewardCardButton>()).ToArray();
+        Assert.That(buttons.Select(b => (Color32)b.colors.normalColor).Distinct().Count(), Is.EqualTo(1));
+        foreach (var card in cards)
+            Assert.That(card.GetComponentsInChildren<Transform>(true).Single(x => x.name == "OutlineMask").gameObject.activeSelf, Is.False);
+        var pointer = new PointerEventData(EventSystem.current);
+        ExecuteEvents.Execute(buttons[1].gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+        yield return new WaitForSecondsRealtime(.3f);
+        yield return Capture(panel, "directed-neon-hover");
+        Assert.That(buttons[1].targetGraphic.canvasRenderer.GetColor().grayscale,
+            Is.GreaterThan(buttons[0].targetGraphic.canvasRenderer.GetColor().grayscale + .1f));
+        ExecuteEvents.Execute(buttons[1].gameObject, pointer, ExecuteEvents.pointerExitHandler);
+        yield return new WaitForSecondsRealtime(.25f);
+        buttons[1].onClick.Invoke();
+        Assert.That(clicked, Is.SameAs(samples[1]));
+        panel.Show(2, samples, _ => { });
+        LocalizationService.Instance.SetLanguage(GameLanguage.Russian);
+        yield return new WaitForSecondsRealtime(.35f);
+        yield return Capture(panel, "directed-neon-ru");
         panel.Hide();
     }
 
