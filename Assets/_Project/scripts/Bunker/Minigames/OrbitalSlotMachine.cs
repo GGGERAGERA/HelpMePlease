@@ -143,8 +143,8 @@ public static class OrbitalSlotMachine
     public static string Label(OrbitalSlotSymbol symbol) => symbol switch
     {
         OrbitalSlotSymbol.Saw => LocalizationService.Instance.Get("bunker.module_name.saw"),
-        OrbitalSlotSymbol.FireRatePair => "FR ×2",
-        OrbitalSlotSymbol.Ricochet => "RIC",
+        OrbitalSlotSymbol.FireRatePair => LocalizationService.Instance.Get("bunker.slot_symbol.FireRatePair"),
+        OrbitalSlotSymbol.Ricochet => TelekineticBuild.LocalizedLabel(TelekineticPart.RIC),
         OrbitalSlotSymbol.Expansion => LocalizationService.Instance.Get("bunker.slot_expansion"),
         OrbitalSlotSymbol.None => LocalizationService.Instance.Get("bunker.slot_symbol.None"),
         OrbitalSlotSymbol.Gun => LocalizationService.Instance.Get("bunker.slot_symbol.Gun"),

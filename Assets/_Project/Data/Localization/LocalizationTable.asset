@@ -685,6 +685,9 @@ MonoBehaviour:
   - key: bunker.station_badge_feedback
     ru: "СТАНЦИЯ УР.{0}"
     en: "STATION LV.{0}"
+  - key: bunker.slot_symbol.FireRatePair
+    ru: "ТЕМП ×2"
+    en: "RATE ×2"
   - key: bunker.slot_symbol.None
     ru: "НЕТ"
     en: "NONE"
