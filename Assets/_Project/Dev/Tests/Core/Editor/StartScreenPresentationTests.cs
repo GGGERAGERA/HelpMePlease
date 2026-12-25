@@ -83,7 +83,6 @@ public sealed class StartScreenPresentationTests
     public void NeonModalSurfacesReuseDarkDockAndRewardRim()
     {
         var paths = new[] {
-            ("UI/SettingsPanel/SettingsPanel.prefab", "Window"),
             ("UI/Authored/DeathResultWindow.prefab", "DeathResultWindow")
         };
         var neutral = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/art/UI/Workshop42/Console/Inset.png");
@@ -94,6 +93,10 @@ public sealed class StartScreenPresentationTests
             Assert.That(image.sprite, Is.SameAs(neutral), path);
             Assert.That(image.type, Is.EqualTo(Image.Type.Sliced));
         }
+        var settings = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/prefabs/UI/SettingsPanel/SettingsPanel.prefab");
+        var settingsFrame = settings.GetComponentsInChildren<Image>(true).Single(x => x.name == "NeonFrame");
+        Assert.That(settingsFrame.raycastTarget, Is.False);
+        Assert.That(settingsFrame.fillCenter, Is.False);
         var card = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/prefabs/UI/_UpdateUI/PF_UpgradeCard.prefab");
         var title = card.GetComponentsInChildren<Image>(true).Single(x => x.name == "Title");
         var rim = card.GetComponentsInChildren<Image>(true).Single(x => x.name == "RarityGlow");
@@ -103,6 +106,7 @@ public sealed class StartScreenPresentationTests
         Assert.That(spriteId, Is.EqualTo(5226088587699745793L));
         Assert.That(rim.type, Is.EqualTo(Image.Type.Sliced));
         Assert.That(title.sprite, Is.SameAs(rim.sprite));
+        Assert.That(settingsFrame.sprite, Is.SameAs(rim.sprite));
         Assert.That(iconFrame.sprite, Is.SameAs(rim.sprite));
         Assert.That(card.GetComponentsInChildren<Transform>(true).Single(x => x.name == "OutlineMask").gameObject.activeSelf, Is.False, "No moving rarity stripes.");
         Assert.That(rim.raycastTarget, Is.False);
@@ -135,7 +139,7 @@ public sealed class StartScreenPresentationTests
             var asset = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/prefabs/" + path);
             var button = asset.GetComponentsInChildren<Button>(true).Single(x => x.name == name);
             Assert.That(button, Is.TypeOf<PixelMenuButton>(), path + "/" + name);
-            if (path == "UI/Stations/CharacterSelectionWindow.prefab" || path == "UI/SurfaceMap/PF_SurfaceMap.prefab")
+            if (path == "UI/Stations/CharacterSelectionWindow.prefab" || path == "UI/SurfaceMap/PF_SurfaceMap.prefab" || path == "UI/SettingsPanel/SettingsPanel.prefab")
             {
                 Assert.That(button.transition, Is.EqualTo(Selectable.Transition.ColorTint));
                 Assert.That(button.colors.highlightedColor.grayscale,
@@ -291,8 +295,9 @@ public sealed class StartScreenPresentationTests
         var backButton = settings.GetComponentsInChildren<Button>(true).Single(x => x.name == "BackButton");
         var backFace = (Image)backButton.targetGraphic;
         backButton.OnPointerEnter(new PointerEventData(EventSystem.current));
-        yield return null;
-        Assert.That(backFace.overrideSprite, Is.SameAs(backButton.spriteState.highlightedSprite));
+        yield return new WaitForSecondsRealtime(.15f);
+        Assert.That(backButton.transition, Is.EqualTo(Selectable.Transition.ColorTint));
+        Assert.That(backFace.canvasRenderer.GetColor().grayscale, Is.GreaterThan(backButton.colors.normalColor.grayscale + .3f));
         var backLabel = backButton.GetComponentInChildren<TMP_Text>();
         Assert.That(backLabel.canvasRenderer.GetColor().grayscale, Is.LessThan(.3f), "Bright hover needs dark legible text.");
         ScreenCapture.CaptureScreenshot("Artifacts/GeneratedQA/StartScreen/menu-settings-hover.png");
