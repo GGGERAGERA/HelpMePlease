@@ -167,6 +167,28 @@ public sealed class Subject42RewardProgressionTests
         string expectedPistol = LocalizationService.Instance.Get("bunker.module_name.pistol");
         Assert.That(weapon.GetComponentsInChildren<TMP_Text>().Any(label => label.text == expectedPistol), Is.True, "Visible stock item uses the localized pistol name.");
         Assert.That(Item(module).Kind, Is.EqualTo(TelekineticPart.FR));
+        // Exercise the same drag handler used by left mouse down on reserve items.
+        var heldItem = Item(weapon);
+        var beginHold = typeof(TelekineticRig).GetMethod("BeginHold", hidden);
+        beginHold.Invoke(rig, new object[] { heldItem, heldItem.Position, true, new Vector2(220, 200) });
+        yield return null;
+        yield return new WaitForSecondsRealtime(.15f);
+        var legal = Read<System.Collections.Generic.HashSet<Vector2Int>>(rig, "legalDropTargets");
+        var previewDrop = typeof(TelekineticBuild).GetMethod("PreviewDrop", hidden);
+        var expected = new System.Collections.Generic.HashSet<Vector2Int>();
+        int radius = rig.Build.AvailableRadius;
+        for (int y = -radius; y <= radius; y++)
+        for (int x = -radius; x <= radius; x++)
+        {
+            var cell = new Vector2Int(x, y);
+            if (rig.Build.IsUnlockedCell(cell) && (bool)previewDrop.Invoke(rig.Build,
+                new object[] { heldItem, cell, heldItem.QuarterTurns, heldItem.AimSteps, null })) expected.Add(cell);
+        }
+        Assert.That(expected.Count, Is.Positive);
+        Assert.That(legal.SetEquals(expected), Is.True, "Drag highlights must match the actual legal placement preview.");
+        Assert.That(legal.Contains(Vector2Int.zero), Is.False);
+        ScreenCapture.CaptureScreenshot("Artifacts/GeneratedQA/ConstructorNeon/drag-legal.png");
+        yield return null;
         Assert.That(station.InputOwner.TryToggleConstructor(), Is.True);
     }
     [UnityTest]
