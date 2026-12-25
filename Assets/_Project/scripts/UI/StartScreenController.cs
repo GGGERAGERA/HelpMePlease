@@ -14,6 +14,7 @@ public sealed class StartScreenController : MonoBehaviour
     [SerializeField] private AudioSettingsPanel settings;
     [SerializeField] private StartScreenAtmosphere atmosphere;
     [SerializeField] private TMP_Text loreText;
+    [SerializeField] private Sprite storySignalArtwork;
     private bool beginning;
     private GameObject storyRoot;
     public int StoryPage { get; private set; } = -1;
@@ -124,17 +125,17 @@ public sealed class StartScreenController : MonoBehaviour
         StoryRect(storyRoot, canvas.transform, Vector2.zero, Vector2.one);
         storyRoot.transform.SetAsLastSibling();
         storyRoot.GetComponent<Image>().color = Color.black;
-        StoryImage("Laboratory", storyRoot.transform, new Vector2(.16f, .29f), new Vector2(.84f, .95f), atmosphere.StoryArtwork);
+        var artwork = StoryImage("StoryArtwork", storyRoot.transform, new Vector2(.16f, .31f), new Vector2(.84f, .95f), atmosphere.StoryArtwork);
         var hand = StoryImage("Awakening", storyRoot.transform, new Vector2(.33f, .30f), new Vector2(.61f, .86f), atmosphere.StoryHand);
         var body = Instantiate(loreText, storyRoot.transform);
-        StoryRect(body.gameObject, storyRoot.transform, new Vector2(.14f, .09f), new Vector2(.86f, .28f));
+        StoryRect(body.gameObject, storyRoot.transform, new Vector2(.12f, .10f), new Vector2(.88f, .30f));
         body.gameObject.SetActive(true);
         body.color = Color.white;
         foreach (var group in body.GetComponents<CanvasGroup>()) { group.alpha = 1f; group.blocksRaycasts = false; }
         body.alignment = TextAlignmentOptions.Center;
         body.enableAutoSizing = true;
         body.fontSizeMin = 22;
-        body.fontSizeMax = 36;
+        body.fontSizeMax = 31;
         body.raycastTarget = false;
         var hint = Instantiate(body, storyRoot.transform);
         StoryRect(hint.gameObject, storyRoot.transform, new Vector2(.12f, .025f), new Vector2(.88f, .085f));
@@ -145,7 +146,8 @@ public sealed class StartScreenController : MonoBehaviour
         string[] pages = { "intro.opening.bunker", "intro.opening.objective" };
         for (StoryPage = 0; StoryPage < pages.Length; StoryPage++)
         {
-            hand.gameObject.SetActive(StoryPage == 1);
+            artwork.sprite = StoryPage == 1 && storySignalArtwork != null ? storySignalArtwork : atmosphere.StoryArtwork;
+            hand.gameObject.SetActive(StoryPage == 0 || storySignalArtwork == null);
             body.text = LocalizationService.Instance.Get(pages[StoryPage]);
             advanceStory = false;
             yield return null;

@@ -1883,11 +1883,11 @@ MonoBehaviour:
     ru: "СИГНАЛ ОБНАРУЖЕН"
     en: "SIGNAL DETECTED"
   - key: intro.opening.bunker
-    ru: "Ты — Гера, субъект эксперимента №42. После аварии в лаборатории ты очнулся в капсуле. Эксперимент изменил тебя: теперь ты способен управлять оружием на расстоянии."
-    en: "You are Gera, Subject 42. A lab accident left you unconscious in a capsule. The experiment changed you: you can now control weapons at a distance."
+    ru: "Ты — Гера. Ты очнулся в лаборатории бункера №42. После аварии ты можешь управлять оружием на расстоянии."
+    en: "You are Gera. You woke up in the laboratory of Bunker 42. The accident left you able to control weapons at a distance."
   - key: intro.opening.objective
-    ru: "Авария обесточила бункер. Большинство комнат закрыто. На поверхности остались энергетические ядра — добудь их, восстанови доступ и выясни, что случилось."
-    en: "The accident cut power to the bunker. Most rooms are sealed. Energy cores remain on the surface. Recover them, restore access, and discover what happened."
+    ru: "Авария обесточила бункер. Комнаты заперты. Добудь энергоядра на поверхности, чтобы вернуть свет и узнать, что случилось."
+    en: "The accident cut power to the bunker. The rooms are sealed. Recover energy cores from the surface to restore power and find out what happened."
   - key: intro.opening.next
     ru: "ПРОБЕЛ / КЛИК — ДАЛЬШЕ"
     en: "SPACE / CLICK — CONTINUE"

@@ -389,12 +389,18 @@ public sealed class StartScreenPresentationTests
         var story = GameObject.Find("OpeningStory");
         Assert.That(story.GetComponent<Image>().color, Is.EqualTo(Color.black));
         Assert.That(story.GetComponent<RectTransform>().anchorMax, Is.EqualTo(Vector2.one));
+        var firstArtwork = story.transform.Find("StoryArtwork").GetComponent<Image>().sprite;
+        Assert.That(firstArtwork, Is.Not.Null);
         Assert.That(story.GetComponentsInChildren<TMP_Text>().Any(x => x.text.Contains(LocalizationService.Instance.Get("intro.opening.bunker"))), Is.True);
         ScreenCapture.CaptureScreenshot("Artifacts/GeneratedQA/StartScreen/lore-first.png"); yield return null;
         yield return new WaitForSecondsRealtime(3f);
         Assert.That(controller.StoryPage, Is.Zero, "A story panel remains until player input.");
         controller.DebugAdvanceStory();
         yield return CoreTestSupport.Await(() => controller.StoryPage == 1);
+        var secondArtwork = story.transform.Find("StoryArtwork").GetComponent<Image>().sprite;
+        Assert.That(secondArtwork, Is.Not.Null);
+        Assert.That(secondArtwork, Is.Not.SameAs(firstArtwork), "The consequence panel must contain distinct artwork.");
+        Assert.That(secondArtwork.name, Is.EqualTo("Subject42BunkerSignal"));
         Assert.That(story.GetComponentsInChildren<TMP_Text>().Any(x => x.text.Contains(LocalizationService.Instance.Get("intro.opening.objective"))), Is.True);
         ScreenCapture.CaptureScreenshot("Artifacts/GeneratedQA/StartScreen/lore-objective.png"); yield return null;
         controller.DebugAdvanceStory();

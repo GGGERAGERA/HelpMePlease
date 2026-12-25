@@ -527,6 +527,7 @@ MonoBehaviour:
   settings: {fileID: 225076524}
   atmosphere: {fileID: 486977018}
   loreText: {fileID: 9000000000000000504}
+  storySignalArtwork: {fileID: 21300000, guid: 43cefc9ebd9c46c1b337822761d28c54, type: 3}
 --- !u!4 &994666622
 Transform:
   m_ObjectHideFlags: 0
