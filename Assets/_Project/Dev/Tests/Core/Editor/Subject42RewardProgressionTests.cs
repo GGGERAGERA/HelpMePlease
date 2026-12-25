@@ -93,6 +93,67 @@ public sealed class Subject42RewardProgressionTests
     }
 
     [UnityTest]
+    public IEnumerator DirectedConstructorStockAndHoverCapture()
+    {
+        var station = Object.FindFirstObjectByType<OrbitalStationRuntime>();
+        var rig = station.Rig;
+        Assert.That(rig.UsesDirectedAim, Is.True);
+        Assert.That(rig.Build.HasPermanentField, Is.True);
+        rig.Build.Grant(TelekineticPart.Pistol);
+        rig.Build.Grant(TelekineticPart.FR);
+        Assert.That(station.InputOwner.TryToggleConstructor(), Is.True);
+        yield return null;
+        Canvas.ForceUpdateCanvases();
+        var rows = Object.FindObjectsByType<TelekineticStockRow>(FindObjectsSortMode.None);
+        Assert.That(rows.Length, Is.GreaterThanOrEqualTo(2));
+        TelekineticItem Item(TelekineticStockRow row) => (TelekineticItem)typeof(TelekineticStockRow).GetProperty("Item", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(row);
+        var weapon = rows.Single(row => Item(row) != null && Item(row).IsWeapon);
+        var module = rows.Single(row => Item(row) != null && !Item(row).IsWeapon);
+        Directory.CreateDirectory("Artifacts/GeneratedQA/ConstructorNeon");
+        var panel = Object.FindFirstObjectByType<TelekineticConstructorPanel>();
+        Assert.That(panel, Is.Not.Null);
+        const System.Reflection.BindingFlags hidden = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        T Read<T>(Object target, string field) => (T)target.GetType().GetField(field, hidden).GetValue(target);
+        Assert.That(Read<TMP_Text>(panel, "size").gameObject.activeSelf, Is.False);
+        Assert.That(Read<TMP_Text>(panel, "angle").gameObject.activeSelf, Is.False);
+        Assert.That(Read<Button>(panel, "rotate").gameObject.activeSelf, Is.False);
+        foreach (var row in new[] { weapon, module })
+        {
+            var frame = row.GetComponent<Image>();
+            Assert.That(frame.fillCenter, Is.False);
+            Assert.That(AssetDatabase.TryGetGUIDAndLocalFileIdentifier(frame.sprite, out string guid, out long spriteId), Is.True);
+            Assert.That(guid, Is.EqualTo("3913b1f1fea8fa14db133feab25f3250"));
+            Assert.That(spriteId, Is.EqualTo(5226088587699745793L));
+            var hover = Read<GameObject>(row, "hover");
+            typeof(TelekineticStockRow).GetMethod("Present", hidden).Invoke(row, new object[] { Item(row), null, null });
+            Assert.That(hover.activeSelf, Is.True);
+            var lit = hover.transform.Find("HoverFrame").GetComponent<Image>();
+            Assert.That(lit.sprite, Is.SameAs(frame.sprite));
+            Assert.That(lit.color.grayscale, Is.GreaterThan(frame.color.grayscale + .2f));
+            typeof(TelekineticStockRow).GetMethod("Present", hidden).Invoke(row, new object[] { null, null, null });
+            Assert.That(hover.activeSelf, Is.False);
+        }
+        var close = Read<Button>(panel, "close");
+        Assert.That(close, Is.TypeOf<PixelMenuButton>());
+        Assert.That(close.transition, Is.EqualTo(Selectable.Transition.ColorTint));
+        AssetDatabase.TryGetGUIDAndLocalFileIdentifier(((Image)close.targetGraphic).sprite, out string closeGuid, out long closeId);
+        Assert.That(closeGuid, Is.EqualTo("3913b1f1fea8fa14db133feab25f3250"));
+        Assert.That(closeId, Is.EqualTo(1787446774L));
+        var pointer = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
+        close.OnPointerEnter(pointer);
+        yield return new WaitForSecondsRealtime(.15f);
+        Assert.That(close.targetGraphic.canvasRenderer.GetColor().grayscale, Is.GreaterThan(close.colors.normalColor.grayscale + .3f));
+        ScreenCapture.CaptureScreenshot("Artifacts/GeneratedQA/ConstructorNeon/after-hover.png");
+        yield return new WaitForSecondsRealtime(.15f);
+        close.OnPointerExit(pointer);
+        yield return new WaitForSecondsRealtime(.15f);
+        ScreenCapture.CaptureScreenshot("Artifacts/GeneratedQA/ConstructorNeon/after.png");
+        yield return new WaitForSecondsRealtime(.15f);
+        Assert.That(Item(weapon).Kind, Is.EqualTo(TelekineticPart.Pistol));
+        Assert.That(Item(module).Kind, Is.EqualTo(TelekineticPart.FR));
+        Assert.That(station.InputOwner.TryToggleConstructor(), Is.True);
+    }
+    [UnityTest]
     public IEnumerator WorldLootChestReelGrantsExactlyTheStoppedReward() => CheckChest();
 
     internal static IEnumerator CheckChest()
