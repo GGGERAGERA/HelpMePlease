@@ -116,7 +116,21 @@ public sealed class RunStateManager : MonoBehaviour
         if (!IsTrialRun || root == null) throw new System.InvalidOperationException("Local trial ownership requires an active trial root.");
         LocalTrialRuntimeRoot = root;
     }
-    public bool SuppressPersistentProgress => developmentRun || IsTrialRun;
+    public bool IsTrainingRun { get; private set; }
+    public bool SuppressPersistentProgress => developmentRun || IsTrialRun || IsTrainingRun;
+    public void BeginTrainingRun(CharacterData character, StageProfileData stage, WorldRuleData rule, LocalAnomalyData anomaly)
+    {
+        if (lifecycleBusy) return;
+        if (character == null || stage == null || rule == null || anomaly == null || stage.SectorNumber != 1)
+            throw new System.ArgumentException("Training requires the authored first-sector configuration.");
+        if (!runEnded) EndRun(RunEndReason.ReturnedToBunker, RunId);
+        CurrentConfig = RunConfig.Default;
+        CurrentDepthId = DepthCatalog.SurfaceId;
+        startingStageProfile = stage;
+        startingWorldRule = rule;
+        startingLocalAnomaly = anomaly;
+        BeginNewRunInternal(character, null, null, isTrainingRun: true);
+    }
     public void BeginTrialRun(CharacterData character, StageProfileData stage, WorldRuleData rule, LocalAnomalyData anomaly)
     {
         if (lifecycleBusy) return;
@@ -219,6 +233,7 @@ public sealed class RunStateManager : MonoBehaviour
 
     public int GetCurrentGoldReward(RunEndReason endReason)
     {
+        if (IsTrainingRun) return 0;
         if (IsTrialRun)
         {
             if (developmentRun || endReason == RunEndReason.ReturnedToBunker && !Trial.Result.HasValue) return 0;
@@ -353,12 +368,13 @@ public sealed class RunStateManager : MonoBehaviour
         CharacterData character,
         WeaponData weapon,
         AnomalyStabilizerData anomalyStabilizer,
-        bool isDevelopmentRun = false, RunRouteGraph graph = null, RouteNode entry = null, bool isTrialRun = false)
+        bool isDevelopmentRun = false, RunRouteGraph graph = null, RouteNode entry = null, bool isTrialRun = false, bool isTrainingRun = false)
     {
         if (lifecycleBusy) return;
         if (!runEnded) EndRun(RunEndReason.ReturnedToBunker, RunId);
         developmentRun = isDevelopmentRun;
         Trial = isTrialRun ? new TrialSession() : null;
+        IsTrainingRun = isTrainingRun;
         orbitalRunSequence++;
         CreateDefaultOrbitalRunState(character);
         if (!developmentRun)
@@ -372,7 +388,7 @@ public sealed class RunStateManager : MonoBehaviour
             float metaDamage = MetaProgressionManager.GetStoredGlobalDamageMultiplier();
             OrbitalStationState.ShootingDamageMultiplier *= metaDamage;
             OrbitalStationState.ContactDamageMultiplier *= metaDamage;
-            if (!IsTrialRun) ApplyPendingSlotBonus();
+            if (!IsTrialRun && !IsTrainingRun) ApplyPendingSlotBonus();
         }
 
         ClearCurrentSector();
@@ -401,7 +417,7 @@ public sealed class RunStateManager : MonoBehaviour
         completedLevelRewardMultiplierTotal = 0f;
         lastCompletedSectorNumber = 0;
         productionRewardChestSectorNumber =
-            !IsTrialRun && CurrentDepthId == DepthCatalog.SurfaceId
+            !IsTrialRun && !IsTrainingRun && CurrentDepthId == DepthCatalog.SurfaceId
                 ? UnityEngine.Random.Range(1, 4)
                 : 0;
         productionRewardChestSpawned = false;
@@ -852,14 +868,14 @@ public sealed class RunStateManager : MonoBehaviour
                 CurrentSector != null && RunRoute.IsFinalSector(CurrentSector.SectorNumber) &&
                 RunFlowController.Instance != null && RunFlowController.Instance.IsVictoryConfirmed && FinalObjectiveSatisfied;
             // The final sector and its chosen route reward are committed at the exit, before the boss.
-            Expedition?.Finish(reason, confirmedVictory && !developmentRun);
+            if (!IsTrainingRun) Expedition?.Finish(reason, confirmedVictory && !developmentRun);
             lastRunSummary = PopulateSummaryDetails(new RunSummary(reason, completedLevels,
                 accumulatedKills, accumulatedRunTime, GetCurrentGoldReward(reason)));
 
             // Latch before meta notifications: reentrant end/begin cannot pay
             // twice or replace the state while this boundary still owns it.
             runEnded = true;
-            if (!developmentRun)
+            if (!SuppressPersistentProgress)
             {
                 CurrencyManager.Instance?.AddGold(lastRunSummary.GoldEarned);
                 if (confirmedVictory)
@@ -870,7 +886,7 @@ public sealed class RunStateManager : MonoBehaviour
                         UnlockConditionType.CompleteRun, string.Empty, 1);
                 }
             }
-            RunFinished?.Invoke(CurrentConfig, reason, confirmedVictory && !developmentRun);
+            if (!IsTrainingRun) RunFinished?.Invoke(CurrentConfig, reason, confirmedVictory && !developmentRun);
         }
         finally
         {
@@ -893,11 +909,13 @@ public sealed class RunStateManager : MonoBehaviour
         int depth = CurrentDepthId;
         bool dev = developmentRun;
         bool trial = IsTrialRun;
+        bool training = IsTrainingRun;
         var config = CurrentConfig;
         var graph = entryGraph;
         var entry = entryNode;
         EndRun(reason, expectedRunId);
         if (trial && !dev) BeginTrialRun(character, stage, rule, anomaly);
+        else if (training) BeginTrainingRun(character, stage, rule, anomaly);
         else BeginNewRun(character, null, stage, rule, anomaly, stabilizer, depth, dev, config, graph, entry);
         return true;
     }
@@ -977,7 +995,7 @@ public sealed class RunStateManager : MonoBehaviour
             return;
         }
 
-        SetCurrentSector(!IsTrialRun && TutorialController.NeedsTutorial
+        SetCurrentSector(IsTrainingRun
             ? new RunSector(RunRoute.TutorialSector, startingStageProfile, startingWorldRule, startingLocalAnomaly)
             : CreateFirstNormalSector());
     }
@@ -1014,6 +1032,7 @@ public sealed class RunStateManager : MonoBehaviour
         CurrentConfig = RunConfig.Default;
         Expedition = null;
         Trial = null;
+        IsTrainingRun = false;
         LocalTrialRuntimeRoot = null;
         startingStageProfile = null;
         startingWorldRule = null;

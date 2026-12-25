@@ -10,7 +10,9 @@ public enum TutorialStep { Movement, FirstEnemies, Experience, FirstReward, Orbi
 // Guides Level 0 through the ordinary combat, relay and reward owners.
 public sealed class TutorialController : MonoBehaviour
 {
+    public const string SkipKey = "Subject42.Tutorial.Skipped";
     public const string CompletionKey = "Subject42.Tutorial.Completed";
+    public static void MarkSkipped() { PlayerPrefs.SetInt(SkipKey, 1); PlayerPrefs.Save(); }
     public static TutorialController Active { get; private set; }
     public static bool IsActive => Active != null && Active.isActiveAndEnabled && Active.Step != TutorialStep.Completed;
     public static bool IsTutorialSector => RunStateManager.Instance?.CurrentSector?.SectorNumber == RunRoute.TutorialSector;
@@ -19,7 +21,7 @@ public sealed class TutorialController : MonoBehaviour
         get
         {
             if (RunDevelopmentOverrides.SuppressTutorial?.Invoke() == true) return false;
-            return PlayerPrefs.GetInt(CompletionKey, 0) == 0;
+            return PlayerPrefs.GetInt(CompletionKey, 0) == 0 && PlayerPrefs.GetInt(SkipKey, 0) == 0;
         }
     }
     public static bool ShouldStart => IsTutorialSector && RunStateManager.Instance.IsActiveRun(RunStateManager.Instance.RunId);
@@ -139,14 +141,14 @@ public sealed class TutorialController : MonoBehaviour
     {
         if (Step != TutorialStep.Movement) return;
         travelled += distance;
-        if (travelled < 2.5f) return;
+        if (travelled < .8f) return;
         SetStep(TutorialStep.FirstEnemies);
         StartCoroutine(SpawnFirstEnemies());
     }
 
     private IEnumerator SpawnFirstEnemies()
     {
-        while (firstEnemies.Count < 3 && Step == TutorialStep.FirstEnemies)
+        while (firstEnemies.Count < 2 && Step == TutorialStep.FirstEnemies)
         {
             var enemy = enemies.SpawnTutorialEnemy(Player.transform.position);
             if (enemy == null)
@@ -276,6 +278,7 @@ public sealed class TutorialController : MonoBehaviour
     public static void ResetCompletion()
     {
         PlayerPrefs.DeleteKey(CompletionKey);
+        PlayerPrefs.DeleteKey(SkipKey);
         PlayerPrefs.Save();
         Debug.Log("[Tutorial] RESET TUTORIAL — start a fresh run to replay.");
     }

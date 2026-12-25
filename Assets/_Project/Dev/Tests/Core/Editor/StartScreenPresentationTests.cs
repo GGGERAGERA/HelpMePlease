@@ -134,7 +134,7 @@ public sealed class StartScreenPresentationTests
             var asset = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/prefabs/" + path);
             var button = asset.GetComponentsInChildren<Button>(true).Single(x => x.name == name);
             Assert.That(button, Is.TypeOf<PixelMenuButton>(), path + "/" + name);
-            if (path == "UI/Stations/CharacterSelectionWindow.prefab" || path == "UI/SurfaceMap/PF_SurfaceMap.prefab" || path == "UI/SettingsPanel/SettingsPanel.prefab" || path == "UI/Authored/DeathResultWindow.prefab" || path == "UI/StartScreen/PF_TitleButton.prefab")
+            if (path == "UI/Stations/CharacterSelectionWindow.prefab" || path == "UI/SurfaceMap/PF_SurfaceMap.prefab" || path == "UI/SettingsPanel/SettingsPanel.prefab" || path == "UI/Authored/DeathResultWindow.prefab" || path == "UI/StartScreen/PF_TitleButton.prefab" || path == "Bunker/Missions/PF_MissionPanel.prefab" || path == "UI/Stations/OrbitalSlotPanel.prefab")
             {
                 Assert.That(button.transition, Is.EqualTo(Selectable.Transition.ColorTint));
                 Assert.That(button.colors.highlightedColor.grayscale,
@@ -385,21 +385,28 @@ public sealed class StartScreenPresentationTests
         Assert.That(hand.color.a, Is.Zero, "Show context before the glass animation.");
         Assert.That(contactAt, Is.LessThan(0f));
         var loreText = (TMP_Text)data.FindProperty("loreText").objectReferenceValue;
-        Assert.That(loreText.gameObject.activeInHierarchy, Is.True);
-        Assert.That(loreText.text, Does.Contain(LocalizationService.Instance.Get("intro.opening.bunker")));
+        Assert.That(controller.StoryPage, Is.Zero);
+        var story = GameObject.Find("OpeningStory");
+        Assert.That(story.GetComponent<Image>().color, Is.EqualTo(Color.black));
+        Assert.That(story.GetComponent<RectTransform>().anchorMax, Is.EqualTo(Vector2.one));
+        Assert.That(story.GetComponentsInChildren<TMP_Text>().Any(x => x.text.Contains(LocalizationService.Instance.Get("intro.opening.bunker"))), Is.True);
         ScreenCapture.CaptureScreenshot("Artifacts/GeneratedQA/StartScreen/lore-first.png"); yield return null;
-        yield return CoreTestSupport.Await(() => loreText.text.Contains(LocalizationService.Instance.Get("intro.opening.objective")));
+        yield return new WaitForSecondsRealtime(3f);
+        Assert.That(controller.StoryPage, Is.Zero, "A story panel remains until player input.");
+        controller.DebugAdvanceStory();
+        yield return CoreTestSupport.Await(() => controller.StoryPage == 1);
+        Assert.That(story.GetComponentsInChildren<TMP_Text>().Any(x => x.text.Contains(LocalizationService.Instance.Get("intro.opening.objective"))), Is.True);
         ScreenCapture.CaptureScreenshot("Artifacts/GeneratedQA/StartScreen/lore-objective.png"); yield return null;
+        controller.DebugAdvanceStory();
         yield return CoreTestSupport.Await(() => hand.color.a > .95f);
-        Assert.That(loreText.gameObject.activeSelf, Is.False);
-        Assert.That(hand.color.a, Is.GreaterThan(.95f));
+        Assert.That(loreText.gameObject.activeSelf, Is.False);        Assert.That(hand.color.a, Is.GreaterThan(.95f));
         Assert.That(hand.raycastTarget, Is.False);
         ScreenCapture.CaptureScreenshot("Artifacts/GeneratedQA/StartScreen/menu-hand.png");
         float deadline = Time.realtimeSinceStartup + 30;
         while (glassAt < 0f && Time.realtimeSinceStartup < deadline)
             yield return null;
         Assert.That(glassAt - contactAt, Is.InRange(1.0f, 2.1f), "Hand contact and fade precede glass");
-        Assert.That(contactAt - beginningAt, Is.InRange(5.4f, 6.7f), "Short lore then contact, without an additional long pause");
+        Assert.That(contactAt - beginningAt, Is.GreaterThan(3f), "The glass animation follows the player-paced story.");
         CollectionAssert.AreEqual(new[] { AudioCueId.CapsuleGlassTap, AudioCueId.CapsuleBodyResonance,
             AudioCueId.CapsuleGlassBreak }, capsuleCues);
         AudioService.Instance.DebugCuePlayed -= capsuleCues.Add;

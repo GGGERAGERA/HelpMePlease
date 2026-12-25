@@ -15,6 +15,12 @@ public sealed class StartScreenController : MonoBehaviour
     [SerializeField] private StartScreenAtmosphere atmosphere;
     [SerializeField] private TMP_Text loreText;
     private bool beginning;
+    private GameObject storyRoot;
+    public int StoryPage { get; private set; } = -1;
+    private bool advanceStory;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+    public void DebugAdvanceStory() => advanceStory = true;
+#endif
 
     private void Start()
     {
@@ -36,7 +42,7 @@ public sealed class StartScreenController : MonoBehaviour
         settingsButton.onClick.RemoveListener(OpenSettings);
         exitButton.onClick.RemoveListener(Exit);
         StopAllCoroutines();
-        if (loreText != null) loreText.gameObject.SetActive(false);
+        if (storyRoot != null) Destroy(storyRoot);
         beginning = false;
         menu.alpha = 1f;
         menu.interactable = menu.blocksRaycasts = true;
@@ -67,21 +73,7 @@ public sealed class StartScreenController : MonoBehaviour
         bool firstBriefing = loreText != null && PlayerPrefs.GetInt(BunkerIntroController.ViewedPreferenceKey, 0) == 0;
         if (firstBriefing)
         {
-            loreText.gameObject.SetActive(true);
-            foreach (string key in new[] { "intro.opening.bunker", "intro.opening.objective" })
-            {
-                loreText.text = LocalizationService.Instance.Get(key) + "\n<size=55%><color=#98ADB1>" +
-                    LocalizationService.Instance.Get("intro.opening.skip") + "</color></size>";
-                float until = Time.realtimeSinceStartup + 2.8f;
-                bool skipped = false;
-                do
-                {
-                    yield return null;
-                    skipped = Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Escape);
-                } while (!skipped && Time.realtimeSinceStartup < until);
-                if (skipped) break;
-            }
-            loreText.gameObject.SetActive(false);
+            yield return PresentStory();
         }
         else yield return new WaitForSecondsRealtime(2f);
         yield return atmosphere.PlayAwakening();
@@ -104,6 +96,67 @@ public sealed class StartScreenController : MonoBehaviour
         beginButton.Select();
     }
 
+    private static RectTransform StoryRect(GameObject go, Transform parent, Vector2 min, Vector2 max)
+    {
+        var rect = (RectTransform)go.transform;
+        rect.SetParent(parent, false);
+        rect.anchorMin = min;
+        rect.anchorMax = max;
+        rect.offsetMin = rect.offsetMax = Vector2.zero;
+        return rect;
+    }
+
+    private static Image StoryImage(string name, Transform parent, Vector2 min, Vector2 max, Sprite sprite)
+    {
+        var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+        StoryRect(go, parent, min, max);
+        var image = go.GetComponent<Image>();
+        image.sprite = sprite;
+        image.preserveAspect = sprite != null;
+        image.raycastTarget = false;
+        return image;
+    }
+
+    private IEnumerator PresentStory()
+    {
+        var canvas = loreText.GetComponentInParent<Canvas>(true);
+        storyRoot = new GameObject("OpeningStory", typeof(RectTransform), typeof(Image));
+        StoryRect(storyRoot, canvas.transform, Vector2.zero, Vector2.one);
+        storyRoot.transform.SetAsLastSibling();
+        storyRoot.GetComponent<Image>().color = Color.black;
+        StoryImage("Laboratory", storyRoot.transform, new Vector2(.16f, .29f), new Vector2(.84f, .95f), atmosphere.StoryArtwork);
+        var hand = StoryImage("Awakening", storyRoot.transform, new Vector2(.33f, .30f), new Vector2(.61f, .86f), atmosphere.StoryHand);
+        var body = Instantiate(loreText, storyRoot.transform);
+        StoryRect(body.gameObject, storyRoot.transform, new Vector2(.14f, .09f), new Vector2(.86f, .28f));
+        body.gameObject.SetActive(true);
+        body.color = Color.white;
+        foreach (var group in body.GetComponents<CanvasGroup>()) { group.alpha = 1f; group.blocksRaycasts = false; }
+        body.alignment = TextAlignmentOptions.Center;
+        body.enableAutoSizing = true;
+        body.fontSizeMin = 22;
+        body.fontSizeMax = 36;
+        body.raycastTarget = false;
+        var hint = Instantiate(body, storyRoot.transform);
+        StoryRect(hint.gameObject, storyRoot.transform, new Vector2(.12f, .025f), new Vector2(.88f, .085f));
+        hint.fontSizeMin = 14;
+        hint.fontSizeMax = 22;
+        hint.color = new Color(.45f, .85f, .86f);
+        hint.text = LocalizationService.Instance.Get("intro.opening.next") + "    |    " + LocalizationService.Instance.Get("intro.opening.skip");
+        string[] pages = { "intro.opening.bunker", "intro.opening.objective" };
+        for (StoryPage = 0; StoryPage < pages.Length; StoryPage++)
+        {
+            hand.gameObject.SetActive(StoryPage == 1);
+            body.text = LocalizationService.Instance.Get(pages[StoryPage]);
+            advanceStory = false;
+            yield return null;
+            while (!advanceStory && !Input.GetKeyDown(KeyCode.Escape) && !Input.GetKeyDown(KeyCode.Space) &&
+                   !Input.GetMouseButtonDown(0)) yield return null;
+            if (Input.GetKeyDown(KeyCode.Escape)) break;
+        }
+        StoryPage = -1;
+        Destroy(storyRoot);
+        storyRoot = null;
+    }
     public void OpenSettings()
     {
         if (beginning || settings.IsOpen) return;

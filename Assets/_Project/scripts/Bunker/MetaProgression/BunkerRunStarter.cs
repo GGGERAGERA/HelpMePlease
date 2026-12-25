@@ -95,6 +95,21 @@ public sealed class BunkerRunStarter : MonoBehaviour
         StartRun(transitionTarget, DepthCatalog.SurfaceId, config);
     }
 
+    public bool StartTraining()
+    {
+        if (isTransitioning || SceneTransitionOverlay.IsTransitioning) return false;
+        var depth = depths.Find(DepthCatalog.SurfaceId);
+        if (depth == null || !TryValidateRun(depth.startingStageProfile, out var character) ||
+            !SceneTransitionOverlay.CanLoad(depth.gameplaySceneName)) return false;
+        return SceneTransitionOverlay.Load(depth.gameplaySceneName, () =>
+        {
+            isTransitioning = true;
+            BunkerContext.Instance?.Panels?.CloseAll(false);
+            RunStateManager.EnsureExists().BeginTrainingRun(character, depth.startingStageProfile, startingWorldRule, startingLocalAnomaly);
+            AudioService.Instance?.Play(AudioCueId.StartRun);
+        });
+    }
+
     public bool StartTrial()
     {
         if (isTransitioning || SceneTransitionOverlay.IsTransitioning) return false;

@@ -43,7 +43,7 @@ public sealed class RunFlowController : MonoBehaviour
 #endif
     public float SectorElapsedTime { get; private set; }
     public bool IsExitUnlocked { get; private set; }
-    public float ExitMinimumTimeRemaining => sectorProfile != null
+    public float ExitMinimumTimeRemaining => !TutorialController.IsTutorialSector && sectorProfile != null
         ? Mathf.Max(0f, sectorDuration - SectorElapsedTime) : 0f;
     public bool IsExitRecovering => enemySpawner != null && enemySpawner.IsRecoveringFromFirstAutomaticAssault;
     private bool CanUnlockExit => RunStateManager.Instance?.IsTrialRun != true && (TutorialController.IsTutorialSector
@@ -224,15 +224,14 @@ public sealed class RunFlowController : MonoBehaviour
 
         if (sectorNumber == RunRoute.TutorialSector)
         {
-            var transition = levelChoiceManager;
             if (!RewardsResolved || !TutorialController.IsActive ||
                 TutorialController.Active.Step != TutorialStep.Exit ||
-                transition == null || !transition.CanLeaveTutorial) return false;
+                RunEndService.Instance == null) return false;
             levelCompleted = true;
             Phase = RunPhase.WaitingForRewards;
             enemySpawner?.StopSpawning();
             ExitReached?.Invoke();
-            StartCoroutine(CompleteTutorial(transition));
+            StartCoroutine(CompleteTutorial());
             return true;
         }
 
@@ -309,16 +308,12 @@ public sealed class RunFlowController : MonoBehaviour
         noDamageChallenge?.CancelChallenge();
     }
 
-    private IEnumerator CompleteTutorial(LevelChoiceManager transition)
+    private IEnumerator CompleteTutorial()
     {
-        // Match the ordinary sector-choice pause; the scene transition restores time.
-        Time.timeScale = 0f;
-        RunMessageService.Instance?.ShowCustom("ОБУЧЕНИЕ ЗАВЕРШЕНО", "Sector 1", 1.5f);
-        yield return new WaitForSecondsRealtime(1.5f);
-        while (CanContinue && (!RewardsResolved || !transition.CanLeaveTutorial)) yield return null;
-        if (CanContinue) transition.LeaveTutorial();
+        yield return null;
+        while (CanContinue && !RewardsResolved) yield return null;
+        if (CanContinue) RunEndService.Instance.ReturnToBunker();
     }
-
     private IEnumerator FinalBossRoutine(bool skipPreparation = false)
     {
         // Defer to the next frame so all callbacks from entering the zone finish

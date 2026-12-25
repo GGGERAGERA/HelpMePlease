@@ -64,6 +64,15 @@ public sealed class BunkerPanelManager : MonoBehaviour
     public void OpenDepthSelect(Transform transitionTarget)
     {
         CloseAll(false);
+        if (TutorialController.NeedsTutorial && trialPanel != null)
+        {
+            trialPanel.ShowTutorialOffer(() => runStarter.StartTraining(), () =>
+            {
+                TutorialController.MarkSkipped();
+                OpenDepthSelect(transitionTarget);
+            });
+            return;
+        }
         if (surfaceMapPanel != null)
         {
             surfaceMapPanel.ShowRoute(runStarter, this, transitionTarget);

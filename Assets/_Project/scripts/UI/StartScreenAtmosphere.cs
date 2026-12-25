@@ -29,6 +29,8 @@ public sealed class StartScreenAtmosphere : MonoBehaviour
     [SerializeField] private AudioCueId glassBreakCue = AudioCueId.CapsuleGlassBreak;
     [SerializeField, Min(0f)] private float blackHoldDuration = 2f;
     public float FadeDuration => fadeDuration;
+    public Sprite StoryArtwork => GetComponent<Image>().sprite;
+    public Sprite StoryHand => hand.sprite;
 
     private RectTransform background;
     private RectTransform viewport;

@@ -689,8 +689,8 @@ MonoBehaviour:
     ru: "НЕТ"
     en: "NONE"
   - key: bunker.slot_symbol.Gun
-    ru: "GUN"
-    en: "GUN"
+    ru: "ПИСТОЛЕТ"
+    en: "PISTOL"
   - key: bunker.slot_symbol.Gold
     ru: "ЗОЛОТО"
     en: "GOLD"
@@ -881,14 +881,14 @@ MonoBehaviour:
     ru: "Следующий этап протокола эвакуации."
     en: "Next stage of the escape protocol."
   - key: bunker.module_name.pistol
-    ru: "GUN"
-    en: "GUN"
+    ru: "ПИСТОЛЕТ"
+    en: "PISTOL"
   - key: hud.enter_room
     ru: "ВОЙТИ В ПОМЕЩЕНИЕ"
     en: "ENTER ROOM"
   - key: bunker.station_data.WeaponStation.level3
-    ru: "ДРОБОВИК"
-    en: "SHOTGUN"
+    ru: "СНАЙПЕРКА"
+    en: "SNIPER"
   - key: boundary.warning
     ru: "ВНИМАНИЕ"
     en: "WARNING"
@@ -1235,11 +1235,11 @@ MonoBehaviour:
     ru: "СЛЕД"
     en: "TRACE"
   - key: mission.relay.title
-    ru: "СЛЕД ПАКЕТА"
-    en: "PACKET TRACE"
+    ru: "СИГНАЛ ИЗ F1"
+    en: "SIGNAL FROM F1"
   - key: mission.relay.offer
-    ru: "Ретранслятор D2 поймал пакет из запечатанного блока F1. Стабилизируй его и вернись за расшифровкой."
-    en: "The D2 relay caught a packet from sealed block F1. Stabilize the relay and return for decryption."
+    ru: "Реле D2 поймало сигнал из закрытого блока F1. Стабилизируй реле и вернись к оператору, чтобы расшифровать сигнал."
+    en: "The D2 relay caught a signal from sealed block F1. Stabilize the relay and return to the operator to decode it."
   - key: mission.relay.description
     ru: "Стабилизируй ретранслятор в D2. Заверши вылазку победой."
     en: "Stabilize a relay in D2. Complete the expedition with a victory."
@@ -1247,8 +1247,8 @@ MonoBehaviour:
     ru: "Стабилизировать ретранслятор"
     en: "Stabilize the relay"
   - key: mission.relay.complete
-    ru: "Пакет отправлен до твоего пробуждения. Источник — F1. Открой шлюз через Протокол эвакуации."
-    en: "The packet was sent before you woke. Source: F1. Open the gate via the Escape Protocol."
+    ru: "Сигнал отправлен до твоего пробуждения. Источник — F1. Открой шлюз через протокол эвакуации."
+    en: "The signal was sent before you woke. Source: F1. Open the gate via the Escape Protocol."
   - key: mission.ui.operator
     ru: "ОПЕРАТОР"
     en: "OPERATOR"
@@ -1379,8 +1379,8 @@ MonoBehaviour:
     ru: "+1 кольцо\n1 точка / ёмкость 3."
     en: "+1 ring\n1 mount / capacity 3."
   - key: reward.gun
-    ru: "GUN"
-    en: "GUN"
+    ru: "ПИСТОЛЕТ"
+    en: "PISTOL"
   - key: reward.missReturnPistol
     ru: "Возврат промаха"
     en: "Miss Return"
@@ -1880,17 +1880,50 @@ MonoBehaviour:
     ru: "СТРАЖ СЕКТОРА"
     en: "SECTOR GUARDIAN"
   - key: menu.subjectStatus
-    ru: "\u0411\u0423\u041d\u041a\u0415\u0420 42 / \u0421\u0418\u0413\u041d\u0410\u041b \u041e\u0411\u041d\u0410\u0420\u0423\u0416\u0415\u041d"
-    en: "BUNKER 42 / SIGNAL DETECTED"
+    ru: "СИГНАЛ ОБНАРУЖЕН"
+    en: "SIGNAL DETECTED"
   - key: intro.opening.bunker
-    ru: "<color=#38D9E6>\u0411\u0443\u043d\u043a\u0435\u0440 42</color>\n\u0421\u0438\u0433\u043d\u0430\u043b \u043f\u0440\u043e\u0431\u0443\u0436\u0434\u0435\u043d\u0438\u044f. \u041e\u0442\u043f\u0440\u0430\u0432\u0438\u0442\u0435\u043b\u044c \u043d\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u0435\u043d."
-    en: "<color=#38D9E6>Bunker 42</color>\nAwakening signal. Sender unknown."
+    ru: "Ты — Гера, субъект эксперимента №42. После аварии в лаборатории ты очнулся в капсуле. Эксперимент изменил тебя: теперь ты способен управлять оружием на расстоянии."
+    en: "You are Gera, Subject 42. A lab accident left you unconscious in a capsule. The experiment changed you: you can now control weapons at a distance."
   - key: intro.opening.objective
-    ru: "\u041d\u0430 \u043f\u043e\u0432\u0435\u0440\u0445\u043d\u043e\u0441\u0442\u0438 \u0434\u0435\u0439\u0441\u0442\u0432\u0443\u044e\u0442 \u0430\u043d\u043e\u043c\u0430\u043b\u0438\u0438.\n\u0421\u043e\u0431\u0438\u0440\u0430\u0439 \u044f\u0434\u0440\u0430. \u0412\u043e\u0441\u0441\u0442\u0430\u043d\u043e\u0432\u0438 \u043f\u0440\u043e\u0442\u043e\u043a\u043e\u043b \u044d\u0432\u0430\u043a\u0443\u0430\u0446\u0438\u0438."
-    en: "Anomalies rule the surface.\nRecover cores. Restore the evacuation protocol."
+    ru: "Авария обесточила бункер. Большинство комнат закрыто. На поверхности остались энергетические ядра — добудь их, восстанови доступ и выясни, что случилось."
+    en: "The accident cut power to the bunker. Most rooms are sealed. Energy cores remain on the surface. Recover them, restore access, and discover what happened."
+  - key: intro.opening.next
+    ru: "ПРОБЕЛ / КЛИК — ДАЛЬШЕ"
+    en: "SPACE / CLICK — CONTINUE"
+  - key: tutorial.offer.title
+    ru: "ТРЕНИРОВКА"
+    en: "TRAINING"
+  - key: tutorial.offer.body
+    ru: "Освой управление, бой и установку оружия перед первой вылазкой. Тренировка не влияет на прогресс."
+    en: "Learn movement, combat and weapon placement before your first expedition. Training does not affect progression."
+  - key: tutorial.offer.learn
+    ru: "ТРЕНИРОВАТЬСЯ"
+    en: "TRAIN"
+  - key: tutorial.offer.skip
+    ru: "ПРОПУСТИТЬ"
+    en: "SKIP"
+  - key: mission.ui.locked_title
+    ru: "ЗАДАНИЙ ПОКА НЕТ"
+    en: "NO ASSIGNMENTS YET"
+  - key: mission.ui.locked_sector
+    ru: "Открой сектор {0} на карте и вернись к оператору за заданием."
+    en: "Unlock sector {0} on the map and return to the operator for an assignment."
+  - key: mission.signal.title
+    ru: "Поиск сигнала"
+    en: "Signal trace"
+  - key: mission.signal.offer
+    ru: "Мы поймали нестабильный сигнал. Проверь сектор D1 и найди источник."
+    en: "We picked up an unstable signal. Investigate sector D1 and locate its source."
+  - key: mission.signal.description
+    ru: "Найди источник сигнала."
+    en: "Locate the signal source."
+  - key: mission.signal.objective
+    ru: "Исследовать ложный сигнал"
+    en: "Investigate the false signal."
   - key: intro.opening.skip
-    ru: "\u041f\u0420\u041e\u0411\u0415\u041b / \u041f\u0420\u041e\u041f\u0423\u0421\u0422\u0418\u0422\u042c"
-    en: "SPACE / SKIP"
+    ru: "ESC — ПРОПУСТИТЬ"
+    en: "ESC — SKIP"
   - key: common.closeEsc
     ru: "ЗАКРЫТЬ  [ESC]"
     en: "CLOSE  [ESC]"
@@ -2932,8 +2965,8 @@ MonoBehaviour:
     ru: "УР. {0}"
     en: "LV. {0}"
   - key: station.module.pistol
-    ru: "GUN"
-    en: "GUN"
+    ru: "ПИСТОЛЕТ"
+    en: "PISTOL"
   - key: station.module.sniper
     ru: "СНАЙПЕРКА"
     en: "SNIPER"

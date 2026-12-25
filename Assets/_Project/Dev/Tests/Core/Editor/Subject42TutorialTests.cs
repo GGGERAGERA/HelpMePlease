@@ -19,6 +19,7 @@ public sealed class Subject42TutorialTests
         PlayerPrefs.SetInt(BunkerIntroController.ViewedPreferenceKey, 1);
         BunkerDebugTools.SetGameView1600();
         PlayerPrefs.DeleteKey(Key);
+        PlayerPrefs.DeleteKey(TutorialController.SkipKey);
     }
     [UnityTearDown] public IEnumerator Cleanup()
     {
@@ -43,7 +44,12 @@ public sealed class Subject42TutorialTests
         RunSelectionManager.Instance.SelectCharacter(UnityEditor.AssetDatabase.LoadAssetAtPath<CharacterData>(
             "Assets/_Project/Data/Characters/01_Gera.asset"));
         var starter = Object.FindFirstObjectByType<BunkerRunStarter>();
-        starter.StartRun(starter.transform);
+        var panels = BunkerContext.Instance.Panels;
+        panels.OpenDepthSelect(starter.transform);
+        var offer = Object.FindFirstObjectByType<BunkerTrialPanel>();
+        Assert.That(offer, Is.Not.Null, "First gate must offer training before the route map.");
+
+        ((Button)new UnityEditor.SerializedObject(offer).FindProperty("startButton").objectReferenceValue).onClick.Invoke();
         yield return CoreTestSupport.Await(() => UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "MVP" &&
             Object.FindFirstObjectByType<CharacterSpawner>()?.SpawnedPlayer != null && !SceneTransitionOverlay.IsTransitioning);
         yield return CoreTestSupport.Await(() => TutorialController.Active != null && TutorialController.Active.Player != null);
@@ -210,22 +216,21 @@ public sealed class Subject42TutorialTests
             TutorialStep.Movement, TutorialStep.FirstEnemies, TutorialStep.Experience, TutorialStep.FirstReward,
             TutorialStep.OrbitalPlacement, TutorialStep.SectorGoal, TutorialStep.FirstEvent, TutorialStep.Exit, TutorialStep.Completed }));
         Assert.That(TutorialController.IsActive, Is.False);
-        yield return CoreTestSupport.Await(() => RunStateManager.Instance.CurrentSector.SectorNumber == 1 && !SceneTransitionOverlay.IsTransitioning);
-        Assert.That(RunStateManager.Instance.CompletedLevels, Is.Zero, "Tutorial is outside the route.");
-        Assert.That(ExperienceManager.Instance.CurrentLevel, Is.EqualTo(2), "Only one tutorial XP reward is granted.");
-        yield return CoreTestSupport.SelectInitialRouteNode();
-        Assert.That(TutorialController.Active, Is.Null, "Later sectors must not install tutorial.");
-        Subject42OnboardingTests.SetPlacementPhase("completed restart");
-        yield return Restart();
-        yield return CoreTestSupport.SelectInitialRouteNode();
-        Assert.That(TutorialController.Active, Is.Null, "Completion must survive a new first-sector run.");
-        Assert.That(RunStateManager.Instance.CurrentSector.SectorNumber, Is.EqualTo(1));
+        yield return CoreTestSupport.Await(() => UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == RunEndService.BunkerSceneName &&
+            !SceneTransitionOverlay.IsTransitioning);
+        Assert.That(TutorialController.NeedsTutorial, Is.False);
+        Assert.That(RunStateManager.Instance.CurrentSector, Is.Null, "Completing training returns to the bunker without beginning a normal run.");
         TutorialController.ResetCompletion();
-        Subject42OnboardingTests.SetPlacementPhase("reset restart");
-        yield return Restart();
-        Assert.That(TutorialController.Active?.Step, Is.EqualTo(TutorialStep.Movement), "RESET must re-enable the next fresh run.");
-        Assert.That(RunStateManager.Instance.CurrentSector.SectorNumber, Is.EqualTo(0));
-        yield return Capture("09-reset");
+        Assert.That(TutorialController.NeedsTutorial, Is.True);
+        starter = Object.FindFirstObjectByType<BunkerRunStarter>();
+        BunkerContext.Instance.Panels.OpenDepthSelect(starter.transform);
+        offer = Object.FindFirstObjectByType<BunkerTrialPanel>();
+        Assert.That(offer, Is.Not.Null);
+        ((Button)new UnityEditor.SerializedObject(offer).FindProperty("leaveButton").objectReferenceValue).onClick.Invoke();
+        Assert.That(offer.IsOpen, Is.False);
+        Assert.That(RunStateManager.Instance.CurrentSector, Is.Null, "Skipping must not start a run.");
+        Assert.That(TutorialController.NeedsTutorial, Is.False);
+        Assert.That(PlayerPrefs.GetInt(Key, 0), Is.Zero, "A skip must not be recorded as completed training.");
     }
 
     private static IEnumerator Restart()
