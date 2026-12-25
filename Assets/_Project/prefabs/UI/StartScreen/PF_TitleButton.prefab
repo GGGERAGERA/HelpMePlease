@@ -96,13 +96,13 @@ MonoBehaviour:
     m_SelectOnDown: {fileID: 0}
     m_SelectOnLeft: {fileID: 0}
     m_SelectOnRight: {fileID: 0}
-  m_Transition: 2
+  m_Transition: 1
   m_Colors:
-    m_NormalColor: {r: 0.094118, g: 0.141176, b: 0.164706, a: 1}
-    m_HighlightedColor: {r: 1.000000, g: 0.768627, b: 0.309804, a: 1}
-    m_PressedColor: {r: 0.929412, g: 0.635294, b: 0.258824, a: 1}
-    m_SelectedColor: {r: 1.000000, g: 0.768627, b: 0.309804, a: 1}
-    m_DisabledColor: {r: 0.141176, g: 0.160784, b: 0.188235, a: 1}
+    m_NormalColor: {r: 0.16, g: 0.33, b: 0.37, a: 1}
+    m_HighlightedColor: {r: 0.30, g: 0.95, b: 1, a: 1}
+    m_PressedColor: {r: 0.20, g: 0.78, b: 0.83, a: 1}
+    m_SelectedColor: {r: 0.30, g: 0.95, b: 1, a: 1}
+    m_DisabledColor: {r: 0.13, g: 0.17, b: 0.19, a: 1}
     m_ColorMultiplier: 1
     m_FadeDuration: 0.06
   m_SpriteState:
@@ -191,7 +191,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 9507ea421ef71a96d380277ddf47890c, type: 3}
+  m_Sprite: {fileID: 1787446774, guid: 3913b1f1fea8fa14db133feab25f3250, type: 3}
   m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -200,7 +200,7 @@ MonoBehaviour:
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 0.8
+  m_PixelsPerUnitMultiplier: 3
 --- !u!1 &2375314025322510815
 GameObject:
   m_ObjectHideFlags: 0

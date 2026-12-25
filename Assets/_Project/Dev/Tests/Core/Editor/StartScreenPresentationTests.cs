@@ -134,7 +134,7 @@ public sealed class StartScreenPresentationTests
             var asset = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/prefabs/" + path);
             var button = asset.GetComponentsInChildren<Button>(true).Single(x => x.name == name);
             Assert.That(button, Is.TypeOf<PixelMenuButton>(), path + "/" + name);
-            if (path == "UI/Stations/CharacterSelectionWindow.prefab" || path == "UI/SurfaceMap/PF_SurfaceMap.prefab" || path == "UI/SettingsPanel/SettingsPanel.prefab" || path == "UI/Authored/DeathResultWindow.prefab")
+            if (path == "UI/Stations/CharacterSelectionWindow.prefab" || path == "UI/SurfaceMap/PF_SurfaceMap.prefab" || path == "UI/SettingsPanel/SettingsPanel.prefab" || path == "UI/Authored/DeathResultWindow.prefab" || path == "UI/StartScreen/PF_TitleButton.prefab")
             {
                 Assert.That(button.transition, Is.EqualTo(Selectable.Transition.ColorTint));
                 Assert.That(button.colors.highlightedColor.grayscale,
@@ -524,7 +524,23 @@ public sealed class StartScreenPresentationTests
         Assert.That(EventSystem.current.currentSelectedGameObject, Is.EqualTo(settings.gameObject));
         ExecuteEvents.Execute(settings.gameObject, new AxisEventData(EventSystem.current) { moveDir = MoveDirection.Down }, ExecuteEvents.moveHandler);
         Assert.That(EventSystem.current.currentSelectedGameObject, Is.EqualTo(exit.gameObject));
+        Assert.That(menu.GetComponentsInChildren<Transform>(true).Any(x => x.name == "Ambient signal"), Is.False);
+        foreach (var button in new[] { begin, settings, exit })
+        {
+            Assert.That(button.transition, Is.EqualTo(Selectable.Transition.ColorTint));
+            var image = (Image)button.targetGraphic;
+            Assert.That(AssetDatabase.TryGetGUIDAndLocalFileIdentifier(image.sprite, out string guid, out long spriteId), Is.True);
+            Assert.That(guid, Is.EqualTo("3913b1f1fea8fa14db133feab25f3250"));
+            Assert.That(spriteId, Is.EqualTo(1787446774L));
+        }
         var pointer = new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left };
+        settings.OnPointerEnter(pointer);
+        yield return new WaitForSecondsRealtime(.15f);
+        Assert.That(settings.targetGraphic.canvasRenderer.GetColor().grayscale, Is.GreaterThan(settings.colors.normalColor.grayscale + .3f));
+        Assert.That(settings.GetComponentInChildren<TMP_Text>().canvasRenderer.GetColor().grayscale, Is.LessThan(.3f));
+        ScreenCapture.CaptureScreenshot("Artifacts/GeneratedQA/StartScreen/menu-hover.png");
+        yield return new WaitForSecondsRealtime(.15f);
+        settings.OnPointerExit(pointer);
         begin.OnPointerEnter(pointer);
         begin.OnPointerDown(pointer);
         var face = (RectTransform)new SerializedObject(begin).FindProperty("face").objectReferenceValue;

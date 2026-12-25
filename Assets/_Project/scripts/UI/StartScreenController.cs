@@ -12,7 +12,6 @@ public sealed class StartScreenController : MonoBehaviour
     [SerializeField] private Button settingsButton;
     [SerializeField] private Button exitButton;
     [SerializeField] private AudioSettingsPanel settings;
-    [SerializeField] private Image signal;
     [SerializeField] private StartScreenAtmosphere atmosphere;
     [SerializeField] private TMP_Text loreText;
     private bool beginning;
@@ -46,9 +45,6 @@ public sealed class StartScreenController : MonoBehaviour
 
     private void Update()
     {
-        Color color = signal.color;
-        color.a = .25f + .1f * Mathf.Sin(Time.unscaledTime * 1.2f);
-        signal.color = color;
         if (!beginning && settings.IsOpen && Input.GetKeyDown(KeyCode.Escape))
             settings.Close();
     }

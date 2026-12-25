@@ -300,17 +300,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 420042001}
   m_CullTransparentMesh: 1
---- !u!114 &461029192 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 461029192, guid: cf95a072a27c48d8b8d5d0ed1886d6a5, type: 3}
-  m_PrefabInstance: {fileID: 1998420021}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
 --- !u!1 &486977014
 GameObject:
   m_ObjectHideFlags: 0
@@ -536,7 +525,6 @@ MonoBehaviour:
   settingsButton: {fileID: 104297342}
   exitButton: {fileID: 1545761168}
   settings: {fileID: 225076524}
-  signal: {fileID: 461029192}
   atmosphere: {fileID: 486977018}
   loreText: {fileID: 9000000000000000504}
 --- !u!4 &994666622
