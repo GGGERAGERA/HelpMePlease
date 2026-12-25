@@ -46,20 +46,35 @@ public sealed class SurfaceMapService
         if (SelectedSectorId != sectorId) SelectedTask = null;
         SelectedSectorId = sectorId; Changed?.Invoke(); return true;
     }
+    internal void BeginTaskSelection()
+    {
+        if (SelectedTask == null) return;
+        SelectedTask = null;
+        Changed?.Invoke();
+    }
+
     public bool TrySelectTask(string taskId)
     {
+        if (string.IsNullOrEmpty(taskId)) return false;
         var sector = Definition.Find(SelectedSectorId);
         if (sector == null || GetStatus(SelectedSectorId) == SurfaceSectorStatus.Locked) return false;
-        ExpeditionTaskDefinition selected = null;
-        if (!string.IsNullOrEmpty(taskId))
-        {
-            var basis = sector.BuildRunConfig(Definition.Id);
-            foreach (var task in sector.ExpeditionTasks)
-                if (task != null && task.Id == taskId && task.IsAvailable(basis)) { selected = task; break; }
-            if (selected == null) return false;
-        }
-        SelectedTask = selected; Changed?.Invoke(); return true;
+        var basis = sector.BuildRunConfig(Definition.Id);
+        foreach (var task in sector.ExpeditionTasks)
+            if (task != null && task.Id == taskId && task.IsAvailable(basis))
+            {
+                SelectedTask = task; Changed?.Invoke(); return true;
+            }
+        return false;
     }
+
+    // Preview/configuration queries may be taskless; player launch never is.
+    public bool TryBuildContractRunConfig(out RunConfig config)
+    {
+        if (TryBuildRunConfig(out config) && config.ExpeditionTask != null) return true;
+        config = null;
+        return false;
+    }
+
     public bool IsScanned(string sectorId) => state.scanned.Contains(sectorId) || state.completed.Contains(sectorId);
     public bool HasConcealedIntel(string sectorId) => !IsScanned(sectorId) &&
         (Definition.Find(sectorId)?.RequiresScan == true ||

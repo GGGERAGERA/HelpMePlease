@@ -127,8 +127,11 @@ public sealed partial class TelekineticVisualCorrectionTests
                 float mapTime = Time.realtimeSinceStartup;
                 yield return Select(node);
                 if (sector == 1)
-                    Object.FindFirstObjectByType<ExpeditionTaskPicker>().transform.Find("TaskPanel/Launch")
-                        .GetComponent<Button>().onClick.Invoke();
+                {
+                    var picker = Object.FindFirstObjectByType<ExpeditionTaskPicker>();
+                    CoreTestSupport.ChooseContract(picker);
+                    picker.transform.Find("TaskPanel/Launch").GetComponent<Button>().onClick.Invoke();
+                }
                 float selectSeconds = Time.realtimeSinceStartup - mapTime;
                 yield return CoreTestSupport.Await(() => SceneManager.GetActiveScene().name == "MVP" &&
                     ProductionSceneComposition.Active is { IsReady:true } && !SceneTransitionOverlay.IsTransitioning &&

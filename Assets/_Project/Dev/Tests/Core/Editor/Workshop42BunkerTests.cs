@@ -631,6 +631,7 @@ public sealed class Workshop42BunkerTests
         Click(map.GetComponentsInChildren<Button>().Single(b => b.name == "Route confirm"));
         var picker = map.GetComponentInChildren<ExpeditionTaskPicker>();
         yield return Capture("LaunchTasks");
+        CoreTestSupport.ChooseContract(picker);
         Click(Reference<Button>(picker, "launchButton"));
         yield return CoreTestSupport.Await(() => Ready(Surface));
         Assert.That(PlayerPrefs.IsSandboxActive, Is.True);

@@ -220,6 +220,12 @@ public sealed class EscapeProtocolFlowTests
         yield return null;
         var tasks = Object.FindFirstObjectByType<ExpeditionTaskPicker>();
         Assert.That(tasks, Is.Not.Null);
+        var deploy = Read<Button>(tasks, "launchButton");
+        Assert.That(deploy.interactable, Is.False, "Funded F1 and ordinary A1 both require a newly selected task.");
+        deploy.onClick.Invoke();
+        Assert.That(SceneTransitionOverlay.IsTransitioning, Is.False);
+        CoreTestSupport.ChooseContract(tasks);
+        Assert.That(deploy.interactable, Is.True);
         Click(Read<Button>(tasks, "launchButton"));
         yield return Ready("MVP");
 

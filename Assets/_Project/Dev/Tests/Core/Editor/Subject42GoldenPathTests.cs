@@ -684,7 +684,11 @@ public sealed class Subject42GoldenPathTests
         Click(GameObject.Find("Route confirm").GetComponent<Button>());
         yield return null;
         if (node.SectorNumber == 1)
-            Click(Object.FindFirstObjectByType<ExpeditionTaskPicker>().transform.Find("TaskPanel/Launch").GetComponent<Button>());
+        {
+            var picker = Object.FindFirstObjectByType<ExpeditionTaskPicker>();
+            CoreTestSupport.ChooseContract(picker);
+            Click(picker.transform.Find("TaskPanel/Launch").GetComponent<Button>());
+        }
         yield return CoreTestSupport.Await(() => SceneManager.GetActiveScene().name == "MVP" &&
             ProductionSceneComposition.Active is { IsReady: true } && !SceneTransitionOverlay.IsTransitioning &&
             RunStateManager.Instance.CurrentLevel == node.SectorNumber && RunFlowController.Instance.Phase == RunPhase.NormalSector);

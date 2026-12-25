@@ -50,14 +50,14 @@ public sealed class ExpeditionCoreTests
         });
     }
 
-    [TestCase(RunEndReason.Victory, true, 4)]
+    [TestCase(RunEndReason.Victory, true, 3)]
     [TestCase(RunEndReason.PlayerDied, false, 0)]
     [TestCase(RunEndReason.Victory, false, 0)]
-    public void FreeExpeditionPaysOneCoreOnlyOnConfirmedVictory(RunEndReason reason, bool confirmed, int expected)
+    public void LegacyTasklessSnapshotPaysNoContractBonus(RunEndReason reason, bool confirmed, int expected)
     {
         Exercise((task, config, wallet, map, storage) =>
         {
-            Assert.That(map.TrySelectTask(null), Is.True);
+            Assert.That(map.TrySelectTask(null), Is.False);
             Assert.That(map.TryBuildRunConfig(out var without), Is.True);
             var run = new ExpeditionTaskRun(without, wallet, map);
             Assert.That(run.Task, Is.Null);
@@ -66,7 +66,7 @@ public sealed class ExpeditionCoreTests
             run.Finish(reason, confirmed);
             run.Finish(reason, confirmed);
             Assert.That(wallet.TotalCores, Is.EqualTo(expected));
-            Assert.That(run.Snapshot.TaskCores, Is.EqualTo(expected > 0 ? 1 : 0));
+            Assert.That(run.Snapshot.TaskCores, Is.Zero);
         });
     }
 
@@ -121,18 +121,20 @@ public sealed class ExpeditionCoreTests
     }
 
     [Test]
-    public void SelectionIsOptionalSectorScopedAndEveryConditionUsesRealCounters()
+    public void SelectionCannotBeClearedAndEveryConditionUsesRealCounters()
     {
         Exercise((task, config, wallet, map, storage) =>
         {
             Assert.That(map.TrySelectTask("missing"), Is.False);
+            Assert.That(map.TryBuildContractRunConfig(out _), Is.False);
             Assert.That(map.TrySelectTask(task.Id), Is.True);
             Assert.That(map.TryBuildRunConfig(out var selected), Is.True);
             Assert.That(selected.ExpeditionTask, Is.SameAs(task));
-            Assert.That(map.TrySelectTask(null), Is.True);
-            map.TryBuildRunConfig(out var without);
-            Assert.That(without.ExpeditionTask, Is.Null);
-            new ExpeditionTaskRun(without, wallet, map).Observe(999, 999, 3);
+            Assert.That(map.TryBuildContractRunConfig(out var contract), Is.True);
+            Assert.That(contract.ExpeditionTask, Is.SameAs(task));
+            Assert.That(map.TrySelectTask(null), Is.False);
+            Assert.That(map.TryBuildRunConfig(out var stillSelected), Is.True);
+            Assert.That(stillSelected.ExpeditionTask, Is.SameAs(task));
             Assert.That(wallet.TotalCores, Is.Zero);
             Set(task, "condition", ExpeditionTaskCondition.SurviveMinutes); Set(task, "target", 3);
             var survivor = new ExpeditionTaskRun(config, wallet, map);

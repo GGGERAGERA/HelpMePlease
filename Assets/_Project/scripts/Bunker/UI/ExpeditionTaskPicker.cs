@@ -11,7 +11,6 @@ public sealed class ExpeditionTaskPicker : MonoBehaviour
     [SerializeField] private TMP_Text hint;
     [SerializeField] private RectTransform list;
     [SerializeField] private ExpeditionTaskChoice template;
-    [SerializeField] private Button noneButton;
     [SerializeField] private Button launchButton;
     [SerializeField] private Button backButton;
     private readonly List<(ExpeditionTaskDefinition task, ExpeditionTaskChoice view)> rows = new();
@@ -22,6 +21,7 @@ public sealed class ExpeditionTaskPicker : MonoBehaviour
     public void Show(SurfaceMapService service, Action start, string nodeTitle = null)
     {
         map = service; launch = start; routeTitle = nodeTitle;
+        map.BeginTaskSelection();
         foreach (var row in rows) Destroy(row.view.gameObject);
         rows.Clear();
         var sector = map.Definition.Find(map.SelectedSectorId);
@@ -35,7 +35,6 @@ public sealed class ExpeditionTaskPicker : MonoBehaviour
         }
         gameObject.SetActive(true);
         transform.SetAsLastSibling();
-        noneButton.onClick.RemoveAllListeners(); noneButton.onClick.AddListener(() => { map.TrySelectTask(null); Refresh(); });
         backButton.onClick.RemoveAllListeners(); backButton.onClick.AddListener(() => gameObject.SetActive(false));
         launchButton.onClick.RemoveAllListeners(); launchButton.onClick.AddListener(Launch);
         Refresh();
@@ -52,7 +51,7 @@ public sealed class ExpeditionTaskPicker : MonoBehaviour
     private void LanguageChanged(GameLanguage language) => Refresh();
     private void Launch()
     {
-        if (SceneTransitionOverlay.IsTransitioning) return;
+        if (SceneTransitionOverlay.IsTransitioning || !launchButton.interactable || !map.TryBuildContractRunConfig(out _)) return;
         launch?.Invoke();
         gameObject.SetActive(false);
     }
@@ -63,10 +62,17 @@ public sealed class ExpeditionTaskPicker : MonoBehaviour
         title.text = routeTitle ?? SurfaceMapBriefing.Text(sector.DisplayName);
         rewards.text = SurfaceMapBriefing.Format("expedition.rewards", sector.VictoryCores,
             map.GetStatus(sector.Id) == SurfaceSectorStatus.Completed ? 0 : sector.FirstClearCores);
-        hint.text = SurfaceMapBriefing.Text("expedition.choose_one");
-        foreach (var row in rows) row.view.Present(row.task, map.SelectedTask == row.task);
-        noneButton.GetComponentInChildren<TMP_Text>().text = (map.SelectedTask == null ? "[V] " : "") + SurfaceMapBriefing.Format("expedition.freeBonus", ExpeditionTaskRun.FreeExpeditionVictoryCores);
-        launchButton.GetComponentInChildren<TMP_Text>().text = SurfaceMapBriefing.Text("expedition.launch");
+        hint.text = SurfaceMapBriefing.Text(rows.Count == 0 ? "expedition.unavailable" : "expedition.choose_one");
+        bool chosen = false;
+        foreach (var row in rows)
+        {
+            bool selected = map.SelectedTask == row.task;
+            chosen |= selected;
+            row.view.Present(row.task, selected);
+        }
+        launchButton.interactable = chosen;
+        launchButton.GetComponentInChildren<TMP_Text>().text =
+            SurfaceMapBriefing.Text(chosen ? "expedition.launch" : "expedition.choose_required");
         backButton.GetComponentInChildren<TMP_Text>().text = SurfaceMapBriefing.Text("expedition.back");
     }
 }

@@ -286,7 +286,6 @@ public sealed class BunkerDebugView : IDisposable
             GUILayout.Label(task.Description, small);
             Button(map.SelectedTask == task ? "Выбрано" : "Выбрать задание", () => owner.SelectTask(task.Id), owner.CanMutate && task.IsAvailable(current.BuildRunConfig(map.Definition.Id)));
         }
-        Button("Без задания", () => owner.SelectTask(null), owner.CanMutate && current != null);
         var rewardsJson = PlayerPrefs.GetString(ExpeditionTaskRun.LastRewardsKey, "");
         if (!string.IsNullOrEmpty(rewardsJson))
         {

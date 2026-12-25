@@ -85,13 +85,13 @@ public sealed class BunkerRunStarter : MonoBehaviour
     internal void StartRoute(Transform target, RunRouteGraph graph, RouteNode entry)
     {
         if (graph == null || graph != surfaceGraph && graph != escapeGraph || !graph.ContainsEntry(entry) ||
-            !SurfaceMap.TryBuildRunConfig(out var config) || config.SectorId != entry.Expedition.Id) return;
+            !SurfaceMap.TryBuildContractRunConfig(out var config) || config.SectorId != entry.Expedition.Id) return;
         StartRunInternal(target, DepthCatalog.SurfaceId, config, graph, entry);
     }
 
     public void StartSurfaceRun(Transform transitionTarget)
     {
-        if (SurfaceMap == null || !SurfaceMap.TryBuildRunConfig(out RunConfig config)) return;
+        if (SurfaceMap == null || !SurfaceMap.TryBuildContractRunConfig(out RunConfig config)) return;
         StartRun(transitionTarget, DepthCatalog.SurfaceId, config);
     }
 

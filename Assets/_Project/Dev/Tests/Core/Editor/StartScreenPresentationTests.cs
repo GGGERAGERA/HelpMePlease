@@ -123,7 +123,7 @@ public sealed class StartScreenPresentationTests
             ("UI/Stations/CharacterSelectionWindow.prefab", "BackButton"),
             ("UI/Stations/CharacterSelectionWindow.prefab", "UpgradeStationButton"),
             ("Bunker/Missions/PF_MissionPanel.prefab", "Leave"),
-            ("UI/SurfaceMap/PF_SurfaceMap.prefab", "WithoutTask"),
+            ("UI/SurfaceMap/PF_SurfaceMap.prefab", "Launch"),
             ("UI/StartScreen/PF_TitleButton.prefab", "PF_TitleButton"),
             ("UI/Authored/DeathResultWindow.prefab", "BackButton"),
             ("UI/Stations/OrbitalSlotPanel.prefab", "Close")

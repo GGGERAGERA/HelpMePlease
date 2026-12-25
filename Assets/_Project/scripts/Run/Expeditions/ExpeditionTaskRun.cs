@@ -19,7 +19,6 @@ public sealed class ExpeditionCoreRewards
 public sealed class ExpeditionTaskRun
 {
     public const string LastRewardsKey = "META_EXPEDITION_CORE_REWARDS";
-    public const int FreeExpeditionVictoryCores = 1;
     public event Action Changed;
     public event Action Completed;
     public ExpeditionTaskDefinition Task { get; }
@@ -70,13 +69,6 @@ public sealed class ExpeditionTaskRun
         finished = true;
         if (reason != RunEndReason.Victory || !confirmedProductionVictory || currency == null || map == null ||
             config.MapId != map.Definition.Id || map.GetStatus(config.SectorId) == SurfaceSectorStatus.Locked) return;
-
-        if (Task == null && config.ExpeditionTask == null)
-            currency.TryGrantCoresOnce(rewards.RunToken + "/task", FreeExpeditionVictoryCores, () =>
-            {
-                rewards.TaskCores = FreeExpeditionVictoryCores;
-                StageRewards();
-            });
 
         currency.TryGrantCoresOnce(rewards.RunToken + "/sector", config.VictoryCores, () =>
         {

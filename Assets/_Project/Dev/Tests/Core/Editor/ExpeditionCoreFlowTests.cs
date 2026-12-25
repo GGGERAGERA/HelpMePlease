@@ -86,18 +86,19 @@ public sealed class ExpeditionCoreFlowTests
         var picker = Object.FindFirstObjectByType<ExpeditionTaskPicker>(); Assert.That(picker, Is.Not.Null);
         var hint = Read<TMP_Text>(picker,"hint"); hint.ForceMeshUpdate();
         Assert.That(hint.isTextOverflowing, Is.False, "The death-persistence rule must be fully readable.");
-        if (withTask)
-        {
-            var choice = picker.GetComponentsInChildren<ExpeditionTaskChoice>().Single(row => Read<TMP_Text>(row,"title").text == SurfaceMapBriefing.Text("task.hunter.title"));
-            choice.Button.onClick.Invoke(); Assert.That(map.SelectedTask.Id, Is.EqualTo("hunter"));
-        }
-        else
-        {
-            var none = Read<Button>(picker,"noneButton");
-            none.onClick.Invoke(); Assert.That(map.SelectedTask, Is.Null);
-            var label = none.GetComponentInChildren<TMP_Text>(); label.ForceMeshUpdate();
-            Assert.That(label.text, Does.Contain("+1")); Assert.That(label.isTextOverflowing, Is.False);
-        }
+        var launch = Read<Button>(picker,"launchButton");
+        Assert.That(map.SelectedTask, Is.Null, "Every new expedition requires a fresh selection.");
+        Assert.That(launch.interactable, Is.False);
+        launch.onClick.Invoke();
+        Assert.That(SceneTransitionOverlay.IsTransitioning, Is.False, "Programmatic click must not bypass selection.");
+        Assert.That(picker.GetComponentsInChildren<Transform>(true).Any(t => t.name == "WithoutTask"), Is.False);
+        string taskId = withTask ? "hunter" : "traveller";
+        var choice = picker.GetComponentsInChildren<ExpeditionTaskChoice>().Single(row =>
+            Read<TMP_Text>(row,"title").text == SurfaceMapBriefing.Text("task." + taskId + ".title"));
+        choice.Button.onClick.Invoke();
+        Assert.That(map.SelectedTask.Id, Is.EqualTo(taskId));
+        Assert.That(launch.interactable, Is.True);
+
         if (capture)
         {
             yield return Capture("task-picker");
@@ -227,18 +228,18 @@ public sealed class ExpeditionCoreFlowTests
         yield return new WaitForSecondsRealtime(.6f);
         yield return Capture("victory-core-summary");
         yield return Deploy(false);
-        Assert.That(RunStateManager.Instance.Expedition.Task, Is.Null);
+        Assert.That(RunStateManager.Instance.Expedition.Task.Id, Is.EqualTo("traveller"));
         yield return null;
-        Assert.That(Read<CanvasGroup>(Object.FindFirstObjectByType<ExpeditionTaskHud>(),"content").alpha, Is.Zero);
-        var freeConfig = RunStateManager.Instance.CurrentConfig;
-        Assert.That(freeConfig.SectorId, Is.EqualTo("A2"), "The production route advances after A1 is discovered.");
-        int expected = CurrencyManager.Instance.TotalCores + freeConfig.VictoryCores + freeConfig.FirstClearCores + ExpeditionTaskRun.FreeExpeditionVictoryCores;
+        Assert.That(Read<CanvasGroup>(Object.FindFirstObjectByType<ExpeditionTaskHud>(),"content").alpha, Is.GreaterThan(0f));
+        var contractConfig = RunStateManager.Instance.CurrentConfig;
+        Assert.That(contractConfig.SectorId, Is.EqualTo("A2"), "The production route advances after A1 is discovered.");
+        int expected = CurrencyManager.Instance.TotalCores + contractConfig.VictoryCores + contractConfig.FirstClearCores + contractConfig.ExpeditionTask.RewardCores;
         SessionState.SetInt(BackupKey + ".Expected", expected);
         yield return Win();
         Assert.That(CurrencyManager.Instance.TotalCores, Is.EqualTo(expected));
-        var free = JsonUtility.FromJson<ExpeditionCoreRewards>(PlayerPrefs.GetString(ExpeditionTaskRun.LastRewardsKey));
-        Assert.That(free.TaskCores, Is.EqualTo(1));
-        Assert.That(free.FirstClearCores, Is.EqualTo(freeConfig.FirstClearCores));
+        var traveller = JsonUtility.FromJson<ExpeditionCoreRewards>(PlayerPrefs.GetString(ExpeditionTaskRun.LastRewardsKey));
+        Assert.That(traveller.TaskCores, Is.EqualTo(2));
+        Assert.That(traveller.FirstClearCores, Is.EqualTo(contractConfig.FirstClearCores));
         yield return new ExitPlayMode();
         EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);
         yield return new EnterPlayMode();

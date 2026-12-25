@@ -205,7 +205,10 @@ public sealed class BunkerDebugController : MonoBehaviour
         var map = MetaProgressionManager.Instance?.SurfaceMap;
         if (map != null && map.SelectedSectorId == null)
             foreach (var id in map.Definition.StartingSectors) if (map.TrySelect(id)) break;
-        if (map == null || !map.TryBuildRunConfig(out _)) { Notice = "Выберите доступный сектор карты."; return false; }
+        if (map != null && map.SelectedTask == null && map.Definition.Find(map.SelectedSectorId) is { } sector)
+            foreach (var task in sector.ExpeditionTasks)
+                if (task != null && map.TrySelectTask(task.Id)) break;
+        if (map == null || !map.TryBuildContractRunConfig(out _)) { Notice = "Выберите доступный сектор карты."; return false; }
         SetVisible(false);
         starter.StartSurfaceRun(starter.transform);
         return starter.IsTransitioning || SceneTransitionOverlay.IsTransitioning;

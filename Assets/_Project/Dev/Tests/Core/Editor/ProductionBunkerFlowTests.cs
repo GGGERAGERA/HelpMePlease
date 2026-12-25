@@ -238,7 +238,7 @@ public sealed class ProductionBunkerFlowTests
         typeof(MetaProgressionManager).GetProperty("SurfaceMap").SetValue(MetaProgressionManager.Instance,service);
         var exit = Station(BunkerStationType.StartRun); var target = Read<Transform>(exit,"runTransitionTarget");
         Assert.That(service.TrySelect("C1"), Is.True);
-        context.RunStarter.StartSurfaceRun(target);
+        Assert.That(context.RunStarter.SurfaceMap.TrySelectTask("hunter"), Is.True); context.RunStarter.StartSurfaceRun(target);
         yield return ReadyRun();
         var run = RunStateManager.Instance;
         Assert.That(run, Is.Not.Null, "RunState singleton lost after scene transition; instances=" + Object.FindObjectsByType<RunStateManager>(FindObjectsSortMode.None).Length);
@@ -262,7 +262,7 @@ public sealed class ProductionBunkerFlowTests
 
         // Start C again and use the actual death -> game-over -> bunker route.
         context = BunkerContext.Instance; exit = Station(BunkerStationType.StartRun); target = Read<Transform>(exit,"runTransitionTarget");
-        context.RunStarter.StartSurfaceRun(target); yield return ReadyRun();
+        Assert.That(context.RunStarter.SurfaceMap.TrySelectTask("hunter"), Is.True); context.RunStarter.StartSurfaceRun(target); yield return ReadyRun();
         var player = Object.FindFirstObjectByType<CharacterSpawner>().SpawnedPlayer;
         player.GetComponent<PlayerHealth>().TakeDamage(player.GetComponent<PlayerHealth>().MaxHealth * 2f,Vector2.zero);
         GameOverManager.Instance.MainMenu(); yield return Bunker();
@@ -270,13 +270,13 @@ public sealed class ProductionBunkerFlowTests
 
         // A Victory reason without final-boss confirmation must not advance the map.
         context = BunkerContext.Instance; exit = Station(BunkerStationType.StartRun); target = Read<Transform>(exit,"runTransitionTarget");
-        context.RunStarter.StartSurfaceRun(target); yield return ReadyRun();
+        Assert.That(context.RunStarter.SurfaceMap.TrySelectTask("hunter"), Is.True); context.RunStarter.StartSurfaceRun(target); yield return ReadyRun();
         run.EndRun(RunEndReason.Victory,run.RunId); Assert.That(service.GetStatus("C2"), Is.EqualTo(SurfaceSectorStatus.Locked));
         RunEndService.RecoverToBunker(); yield return Bunker();
 
         // Skip route travel only: the existing final boss flow still spawns and confirms a real boss death.
         context = BunkerContext.Instance; exit = Station(BunkerStationType.StartRun); target = Read<Transform>(exit,"runTransitionTarget");
-        context.RunStarter.StartSurfaceRun(target); yield return ReadyRun();
+        Assert.That(context.RunStarter.SurfaceMap.TrySelectTask("hunter"), Is.True); context.RunStarter.StartSurfaceRun(target); yield return ReadyRun();
         var finalProfile = AssetDatabase.LoadAssetAtPath<StageProfileData>("Assets/_Project/Data/Stages/StageProfiles/StageProfile_10.asset");
         run.SetCurrentSector(new RunSector(RunRoute.FinalSector,finalProfile,config.WorldRule,config.LocalAnomaly));
         var flow = RunFlowController.Instance; flow.InitializeSector(finalProfile);

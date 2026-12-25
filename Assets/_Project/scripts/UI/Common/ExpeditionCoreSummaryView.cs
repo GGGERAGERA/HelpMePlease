@@ -11,8 +11,10 @@ public sealed class ExpeditionCoreSummaryView : MonoBehaviour
         rewards = value;
         gameObject.SetActive(value != null);
         if (value == null) return;
-        string task = string.IsNullOrEmpty(value.TaskTitle) ? SurfaceMapBriefing.Text("expedition.none") : SurfaceMapBriefing.Text(value.TaskTitle);
-        breakdown.text = SurfaceMapBriefing.Format("expedition.summary", task, value.TaskCores, value.SectorCores, value.FirstClearCores, value.Total);
+        breakdown.text = string.IsNullOrEmpty(value.TaskTitle)
+            ? SurfaceMapBriefing.Format("expedition.summary_sector", value.SectorCores, value.FirstClearCores, value.Total)
+            : SurfaceMapBriefing.Format("expedition.summary", SurfaceMapBriefing.Text(value.TaskTitle),
+                value.TaskCores, value.SectorCores, value.FirstClearCores, value.Total);
     }
     private void OnEnable()
     { if (LocalizationService.Instance != null) LocalizationService.Instance.LanguageChanged += RefreshLanguage; }

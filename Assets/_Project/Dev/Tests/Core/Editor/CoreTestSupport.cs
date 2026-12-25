@@ -19,6 +19,15 @@ public static class CoreTestSupport
     [Serializable] private sealed class Preferences { public List<Preference> values = new(); }
     private const string BackupKey = "Subject42.Core.Preferences";
 
+    public static void ChooseContract(ExpeditionTaskPicker picker)
+    {
+        Assert.That(picker, Is.Not.Null);
+        var choice = picker.GetComponentsInChildren<ExpeditionTaskChoice>()
+            .FirstOrDefault(row => row.Button.interactable);
+        Assert.That(choice, Is.Not.Null, "The production expedition must offer an available contract.");
+        choice.Button.onClick.Invoke();
+    }
+
     public static void PreservePreferences()
     {
         if (!string.IsNullOrEmpty(SessionState.GetString(BackupKey, ""))) return;

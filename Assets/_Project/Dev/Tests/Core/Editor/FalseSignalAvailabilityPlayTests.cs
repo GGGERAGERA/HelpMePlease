@@ -47,7 +47,7 @@ public sealed class FalseSignalAvailabilityPlayTests
         Assert.That(body.text,Does.Contain(LocalizationService.Instance.Get(SurfaceSectorContent.UnavailableStatusKey)));
         panel.Hide();
         RunSelectionManager.Instance.SelectCharacter(AssetDatabase.LoadAssetAtPath<CharacterData>("Assets/_Project/Data/Characters/01_Gera.asset"));
-        var starter=Object.FindFirstObjectByType<BunkerRunStarter>(); starter.StartSurfaceRun(starter.transform);
+        var starter=Object.FindFirstObjectByType<BunkerRunStarter>(); Assert.That(surface.TrySelectTask("hunter"),Is.True); starter.StartSurfaceRun(starter.transform);
         yield return CoreTestSupport.Await(()=>UnityEngine.SceneManagement.SceneManager.GetActiveScene().name=="MVP" &&
             Object.FindFirstObjectByType<CharacterSpawner>()?.SpawnedPlayer?.GetComponentInChildren<OrbitalStationRuntime>() is {IsInitialized:true} && !SceneTransitionOverlay.IsTransitioning);
         // The current directed route first asks for an entry node; sites do not exist before it is selected.

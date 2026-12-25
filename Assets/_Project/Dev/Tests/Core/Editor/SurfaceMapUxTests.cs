@@ -23,7 +23,7 @@ public sealed class SurfaceMapUxTests
         Assert.That(id,Is.EqualTo(5226088587699745793L));
         Assert.That(rim.raycastTarget,Is.False);
         var actions=asset.GetComponentsInChildren<PixelMenuButton>(true);
-        Assert.That(actions.Length,Is.EqualTo(6));
+        Assert.That(actions.Length,Is.EqualTo(5));
         foreach(var button in actions)
         {
             Assert.That(button.transition,Is.EqualTo(Selectable.Transition.ColorTint));

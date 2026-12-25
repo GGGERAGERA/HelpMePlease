@@ -196,11 +196,10 @@ public static class ExpeditionCoreAuthoring
         var choice=templateRect.gameObject.AddComponent<ExpeditionTaskChoice>();
         Set(choice,"button",button);Set(choice,"title",taskTitle);Set(choice,"description",description);Set(choice,"reward",amount);
         Set(choice,"frame",frame);Set(choice,"selectedMark",selected.gameObject);templateRect.gameObject.SetActive(false);
-        var none=Button("WithoutTask",panel,new Vector2(0,-176),new Vector2(584,40),"");
         var launch=Button("Launch",panel,new Vector2(142,-244),new Vector2(300,48),"");
         var back=Button("Back",panel,new Vector2(-160,-244),new Vector2(264,48),"");
         Set(picker,"title",title);Set(picker,"rewards",reward);Set(picker,"hint",hint);Set(picker,"list",list);Set(picker,"template",choice);
-        Set(picker,"noneButton",none);Set(picker,"launchButton",launch);Set(picker,"backButton",back);
+        Set(picker,"launchButton",launch);Set(picker,"backButton",back);
         Set(root.GetComponent<SurfaceMapView>(),"taskPicker",picker);overlay.gameObject.SetActive(false);
     }
     private static ExpeditionCoreSummaryView Summary(Transform parent, Vector2 pos, Vector2 size, float points)
@@ -262,7 +261,7 @@ public static class ExpeditionCoreAuthoring
         }
         Add("expedition.rewards","Победа: +{0} • Впервые: +{1}","Victory: +{0} • First clear: +{1}");
         Add("expedition.choose_one","Ядра сохранятся при смерти.","Keep cores after death.");
-        Add("expedition.none","Без задания","No task");Add("expedition.launch","В ПУТЬ","DEPLOY");Add("expedition.back","НАЗАД","BACK");
+        Add("expedition.choose_required","Выбери задание","Choose a task");Add("expedition.unavailable","Нет доступных заданий","No available tasks");Add("expedition.summary_sector","Прохождение сектора: +{0}\nПервое прохождение: +{1}\nВсего ядер: +{2}","Sector clear: +{0}\nFirst clear: +{1}\nTotal cores: +{2}");Add("expedition.launch","В ПУТЬ","DEPLOY");Add("expedition.back","НАЗАД","BACK");
         Add("expedition.completed","Задание выполнено!","Task complete!");Add("expedition.task_paid","Ядра: +{0} • сохранено","Cores: +{0} • saved");
         Add("expedition.summary","Задание «{0}»: +{1}\nПрохождение сектора: +{2}\nПервое прохождение: +{3}\nВсего ядер: +{4}","Task “{0}”: +{1}\nSector clear: +{2}\nFirst clear: +{3}\nTotal cores: +{4}");
         Add("task.survivor.title","Выживший","Survivor");Add("task.survivor.description","Продержаться {0} минуты","Survive {0} minutes");Add("task.survivor.progress","Минуты: {0}/{1}","Minutes: {0}/{1}");

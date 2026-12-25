@@ -227,7 +227,7 @@ public sealed class RelayInvestigationFlowTests
         ScreenCapture.CaptureScreenshot(Output+"/relay-trace-map.png"); yield return null;
         Click(Read<Button>(card,"launch")); yield return null;
         var tasks = Object.FindFirstObjectByType<ExpeditionTaskPicker>();
-        Assert.That(tasks, Is.Not.Null); Click(Read<Button>(tasks,"launchButton"));
+        Assert.That(tasks, Is.Not.Null); CoreTestSupport.ChooseContract(tasks); Click(Read<Button>(tasks,"launchButton"));
         float loadDeadline=Time.realtimeSinceStartup+30f;
         while((SceneManager.GetActiveScene().name!="MVP"||SceneTransitionOverlay.IsTransitioning||RunStateManager.Instance?.CurrentConfig==null||
             Object.FindFirstObjectByType<OrbitalStationRuntime>() is not {IsInitialized:true})&&Time.realtimeSinceStartup<loadDeadline)yield return null;

@@ -195,6 +195,12 @@ public sealed class BunkerPanelManager : MonoBehaviour
             return;
         }
 
+        if (depthId == DepthCatalog.SurfaceId)
+        {
+            if (surfaceMapPanel == null) return;
+            OpenDepthSelect(transitionTarget);
+            return;
+        }
         runStarter.StartRun(transitionTarget, depthId);
     }
 

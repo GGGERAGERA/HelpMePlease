@@ -426,6 +426,7 @@ public sealed class SurfaceSectorTransitionTests
         Click(GameObject.Find("Route confirm").GetComponent<Button>());
         yield return null;
         var picker = Object.FindFirstObjectByType<ExpeditionTaskPicker>();
+        CoreTestSupport.ChooseContract(picker);
         Click(picker.transform.Find("TaskPanel/Launch").GetComponent<Button>());
         yield return CoreTestSupport.Await(() => SceneManager.GetActiveScene().name == "MVP" &&
             ProductionSceneComposition.Active is { IsReady: true } && !SceneTransitionOverlay.IsTransitioning);

@@ -2634,12 +2634,15 @@ MonoBehaviour:
     ru: "\u042F\u0434\u0440\u0430 \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u0442\u0441\u044F
       \u043F\u0440\u0438 \u0441\u043C\u0435\u0440\u0442\u0438."
     en: Keep cores after death.
-  - key: expedition.none
-    ru: "Свободная вылазка"
-    en: "Free expedition"
-  - key: expedition.freeBonus
-    ru: "Свободная вылазка · +{0} ядро за победу"
-    en: "Free run · +{0} core on victory"
+  - key: expedition.choose_required
+    ru: "Выбери задание"
+    en: "Choose a task"
+  - key: expedition.unavailable
+    ru: "Нет доступных заданий"
+    en: "No available tasks"
+  - key: expedition.summary_sector
+    ru: "Прохождение сектора: +{0}\nПервое прохождение: +{1}\nВсего ядер: +{2}"
+    en: "Sector clear: +{0}\nFirst clear: +{1}\nTotal cores: +{2}"
   - key: expedition.launch
     ru: "\u0412 \u041F\u0423\u0422\u042C"
     en: DEPLOY
