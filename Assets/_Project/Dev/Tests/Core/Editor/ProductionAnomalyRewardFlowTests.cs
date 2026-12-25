@@ -275,6 +275,48 @@ public sealed class ProductionAnomalyRewardFlowTests
         Assert.That(station.State.Validate(out string error), Is.True, error);
     }
 
+    [UnityTest, Timeout(60000)]
+    public IEnumerator LivingAssaultEnemiesUseNormalRefillBudget()
+    {
+        yield return CoreTestSupport.Await(() => RunFlowController.Instance.Phase == RunPhase.NormalSector);
+        const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+        var enemies = Object.FindFirstObjectByType<EnemySpawner>();
+        var run = RunStateManager.Instance;
+        var stage = AssetDatabase.LoadAssetAtPath<StageProfileData>("Assets/_Project/Data/Stages/StageProfiles/StageProfile_03.asset");
+        var rain = AssetDatabase.LoadAssetAtPath<WorldRuleData>("Assets/_Project/Data/World/Rules/WorldRule_Rain.asset");
+        run.SetCurrentSector(new RunSector(5, stage, rain, run.CurrentSector.LocalAnomaly));
+        enemies.StopSpawning();
+        enemies.ClearDebugSpawnedEnemies();
+        enemies.SetSpawnProfile(stage.SpawnProfile, 3);
+        enemies.SetLevelScaling(stage.EnemyHealthMultiplier, stage.EnemySpeedMultiplier, stage.SpawnPressureMultiplier);
+        WorldRuleController.Instance.Apply(rain);
+        run.SetThreatForDebug(50f);
+        Object.FindFirstObjectByType<RunThreatController>().DebugRefreshPreset();
+        enemies.ResumeSpawning();
+
+        var player = Object.FindFirstObjectByType<CharacterSpawner>().SpawnedPlayer;
+        player.GetComponent<Rigidbody2D>().position = Vector2.zero;
+        player.transform.position = Vector2.zero;
+        Object.FindFirstObjectByType<CameraFollow>().ControlledCamera.transform.position = new Vector3(0, 0, -10);
+        var existing = EnemyHealth.ActiveInstances.ToArray();
+        typeof(EnemySpawner).GetField("shooterSquadCount", Private).SetValue(enemies, new Vector2Int(9, 9));
+        Assert.That(enemies.ForceAssaultEvent(AssaultEventType.ShooterSquad), Is.True);
+        var assault = EnemyHealth.ActiveInstances.Except(existing).ToArray();
+        Assert.That(assault.Length, Is.EqualTo(9));
+        int cap = enemies.DebugCaptureMaxAlive;
+        Assert.That(cap, Is.GreaterThan(assault.Length));
+        var cycle = typeof(EnemySpawner).GetMethod("SpawnCycle", Private);
+        for (int i = 0; i < cap + 1; i++) cycle.Invoke(enemies, new object[] { int.MaxValue });
+        Assert.That(enemies.DebugCaptureAliveCount + assault.Length, Is.EqualTo(cap),
+            "Ordinary refill must not create another full population on top of a living assault.");
+
+        assault[0].TakeDamage(assault[0].CurrentHealth + 1f, assault[0].transform.position);
+        Assert.That(assault[0].IsDead, Is.True);
+        cycle.Invoke(enemies, new object[] { int.MaxValue });
+        Assert.That(enemies.DebugCaptureAliveCount + assault.Length - 1, Is.EqualTo(cap),
+            "A dead assault actor immediately frees exactly one ordinary slot.");
+    }
+
     [UnityTest]
     public IEnumerator AssaultAdmissionAndActualSpawnHaveSeparateOwnedResults()
     {

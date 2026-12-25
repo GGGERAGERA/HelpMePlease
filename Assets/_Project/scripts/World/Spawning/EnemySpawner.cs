@@ -1621,6 +1621,11 @@ public partial class EnemySpawner : MonoBehaviour
         RemoveDestroyedEnemies();
 
         int availableSlots = GetCurrentMaxAlive() - activeEnemies.Count;
+        // Formations still arrive in full, but the normal refill shares their living-enemy budget.
+        foreach (var assault in assaultEnemies)
+            if (assault.instance != null && assault.instance.activeInHierarchy &&
+                assault.instance.TryGetComponent<EnemyHealth>(out var health) && !health.IsDead)
+                availableSlots--;
 
         if (availableSlots <= 0)
             return;
