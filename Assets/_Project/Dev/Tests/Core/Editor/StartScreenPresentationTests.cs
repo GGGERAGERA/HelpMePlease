@@ -23,6 +23,29 @@ public sealed class StartScreenPresentationTests
     private static Type PresentationType => typeof(StartScreenController).Assembly.GetType("StartScreenAtmosphere");
 
     [Test]
+    public void ProductionPanelsAndLoadingDoNotUseDecorativeStripes()
+    {
+        const string striped = "Assets/_Project/art/UI/Workshop42/Console/Dock.png";
+        var roots = new[] {
+            "Assets/_Project/Scenes/MainBuild/MainMenu.unity",
+            "Assets/_Project/prefabs/Bunker/Missions/PF_MissionPanel.prefab",
+            "Assets/_Project/prefabs/UI/Authored/DeathResultWindow.prefab",
+            "Assets/_Project/prefabs/UI/Constructor/PF_StockItem.prefab",
+            "Assets/_Project/prefabs/UI/HUD/PF_CombatHUD.prefab",
+            "Assets/_Project/prefabs/UI/SettingsPanel/SettingsPanel.prefab",
+            "Assets/_Project/prefabs/UI/StartScreen/PF_TitlePanel.prefab",
+            "Assets/_Project/prefabs/UI/SurfaceMap/PF_BunkerNotifications.prefab"
+        };
+        foreach (var root in roots)
+            Assert.That(AssetDatabase.GetDependencies(root, true), Does.Not.Contain(striped), root);
+        var overlay = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/prefabs/UI/SceneTransitionOverlay.prefab");
+        foreach (var item in overlay.GetComponentsInChildren<Transform>(true).Where(t =>
+            t.name == "Panel seam" || t.name == "Connection scan" || t.name == "Connection indicator"))
+            Assert.That(item.gameObject.activeSelf, Is.False, item.name);
+        Assert.That(overlay.GetComponentInChildren<SceneTransitionView>(true), Is.Not.Null);
+    }
+
+    [Test]
     public void MenuHasStaticPixelCyrillicAndSharedButtonPrefab()
     {
         var font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/_Project/Fonts/Subject42 Menu Pixel.asset");
@@ -63,12 +86,12 @@ public sealed class StartScreenPresentationTests
             ("UI/SettingsPanel/SettingsPanel.prefab", "Window"),
             ("UI/Authored/DeathResultWindow.prefab", "DeathResultWindow")
         };
-        var dock = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/art/UI/Workshop42/Console/Dock.png");
+        var neutral = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/art/UI/Workshop42/Console/Inset.png");
         foreach (var (path,name) in paths)
         {
             var asset = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/prefabs/" + path);
             var image = asset.GetComponentsInChildren<Image>(true).Single(x => x.name == name);
-            Assert.That(image.sprite, Is.SameAs(dock), path);
+            Assert.That(image.sprite, Is.SameAs(neutral), path);
             Assert.That(image.type, Is.EqualTo(Image.Type.Sliced));
         }
         var card = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/prefabs/UI/_UpdateUI/PF_UpgradeCard.prefab");

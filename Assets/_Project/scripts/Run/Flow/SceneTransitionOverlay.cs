@@ -21,7 +21,6 @@ public sealed class SceneTransitionOverlay : MonoBehaviour
     [SerializeField] private SceneTransitionView view;
     private bool busy;
     private float previousTimeScale;
-    private bool returning;
     private bool faulted;
     private bool presentingBlack;
     private string requestedScene;
@@ -76,7 +75,6 @@ public sealed class SceneTransitionOverlay : MonoBehaviour
         }
         // No new EventSystem: also suppress keyboard/controller submit on selected UI.
         if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
-        if (!presentingBlack) view.AnimateScan(returning);
     }
 
     // Unity does not propagate exceptions in nested coroutine iterators to their
@@ -115,7 +113,6 @@ public sealed class SceneTransitionOverlay : MonoBehaviour
         ProductionSceneComposition.Active?.PrepareForTransition();
         previousTimeScale = Time.timeScale;
         bool loaded = false;
-        returning = scene == RunEndService.BunkerSceneName;
         view.SetVisible(true);
         presentingBlack = afterBlack != null;
         view.SetCinematic(presentingBlack);
