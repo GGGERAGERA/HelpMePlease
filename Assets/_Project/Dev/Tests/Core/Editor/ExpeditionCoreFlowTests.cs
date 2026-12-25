@@ -98,7 +98,19 @@ public sealed class ExpeditionCoreFlowTests
             var label = none.GetComponentInChildren<TMP_Text>(); label.ForceMeshUpdate();
             Assert.That(label.text, Does.Contain("+1")); Assert.That(label.isTextOverflowing, Is.False);
         }
-        if (capture) yield return Capture("task-picker");
+        if (capture)
+        {
+            yield return Capture("task-picker");
+            var row = picker.GetComponentsInChildren<ExpeditionTaskChoice>().First();
+            var frame = Read<Graphic>(row, "frame");
+            var resting = frame.color;
+            var pointer = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
+            UnityEngine.EventSystems.ExecuteEvents.Execute(row.gameObject, pointer, UnityEngine.EventSystems.ExecuteEvents.pointerEnterHandler);
+            Assert.That((Color32)frame.color, Is.EqualTo(Subject42UITheme.Cyan));
+            yield return Capture("task-hover");
+            UnityEngine.EventSystems.ExecuteEvents.Execute(row.gameObject, pointer, UnityEngine.EventSystems.ExecuteEvents.pointerExitHandler);
+            Assert.That(frame.color, Is.EqualTo(resting));
+        }
         Read<Button>(picker,"launchButton").onClick.Invoke();
         yield return CoreTestSupport.Await(() => SceneManager.GetActiveScene().name == "MVP" && !SceneTransitionOverlay.IsTransitioning &&
             Object.FindFirstObjectByType<OrbitalStationRuntime>() is { IsInitialized: true });

@@ -20,7 +20,7 @@ public sealed class ExpeditionTaskChoice : MonoBehaviour, IPointerEnterHandler, 
     public void OnDeselect(BaseEventData _) { focused = false; Paint(); }
     private void OnDisable() { hovered = focused = false; }
     private void Paint() => frame.color = (hovered || focused) && button.interactable ? Subject42UITheme.Cyan :
-        selected ? new Color(.35f,.74f,.68f) : Subject42UITheme.Border;
+        selected ? new Color(.20f,.65f,.71f) : new Color(.13f,.37f,.42f);
     public void Present(ExpeditionTaskDefinition task, bool selected)
     {
         title.text = SurfaceMapBriefing.Text(task.Title);

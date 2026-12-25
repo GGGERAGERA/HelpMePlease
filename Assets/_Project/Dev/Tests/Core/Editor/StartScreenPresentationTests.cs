@@ -61,7 +61,6 @@ public sealed class StartScreenPresentationTests
     {
         var paths = new[] {
             ("UI/SettingsPanel/SettingsPanel.prefab", "Window"),
-            ("UI/SurfaceMap/PF_SurfaceMap.prefab", "Mission"),
             ("UI/Authored/DeathResultWindow.prefab", "DeathResultWindow")
         };
         var dock = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/art/UI/Workshop42/Console/Dock.png");
@@ -113,7 +112,7 @@ public sealed class StartScreenPresentationTests
             var asset = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/prefabs/" + path);
             var button = asset.GetComponentsInChildren<Button>(true).Single(x => x.name == name);
             Assert.That(button, Is.TypeOf<PixelMenuButton>(), path + "/" + name);
-            if (path == "UI/Stations/CharacterSelectionWindow.prefab")
+            if (path == "UI/Stations/CharacterSelectionWindow.prefab" || path == "UI/SurfaceMap/PF_SurfaceMap.prefab")
             {
                 Assert.That(button.transition, Is.EqualTo(Selectable.Transition.ColorTint));
                 Assert.That(button.colors.highlightedColor.grayscale,

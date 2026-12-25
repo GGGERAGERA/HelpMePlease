@@ -14,6 +14,27 @@ public sealed class SurfaceMapUxTests
         public void Save(string id,string json)=>values[id]=json;
     }
     static T Read<T>(Object target,string field)=>(T)target.GetType().GetField(field,BindingFlags.NonPublic|BindingFlags.Instance).GetValue(target);
+    [Test] public void ContractUsesSharedNeonWithoutChangingRouteNodes()
+    {
+        var asset=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/prefabs/UI/SurfaceMap/PF_SurfaceMap.prefab");
+        var rim=System.Array.Find(asset.GetComponentsInChildren<Image>(true), x=>x.name=="Mission");
+        Assert.That(AssetDatabase.TryGetGUIDAndLocalFileIdentifier(rim.sprite,out string guid,out long id),Is.True);
+        Assert.That(guid,Is.EqualTo("3913b1f1fea8fa14db133feab25f3250"));
+        Assert.That(id,Is.EqualTo(5226088587699745793L));
+        Assert.That(rim.raycastTarget,Is.False);
+        var actions=asset.GetComponentsInChildren<PixelMenuButton>(true);
+        Assert.That(actions.Length,Is.EqualTo(6));
+        foreach(var button in actions)
+        {
+            Assert.That(button.transition,Is.EqualTo(Selectable.Transition.ColorTint));
+            Assert.That(button.colors.highlightedColor.grayscale,Is.GreaterThan(button.colors.normalColor.grayscale+.3f));
+        }
+        var task=asset.GetComponentInChildren<ExpeditionTaskChoice>(true);
+        Assert.That(task.Button.targetGraphic,Is.TypeOf<Image>());
+        Assert.That(task.Button.targetGraphic.raycastTarget,Is.True);
+        Assert.That(asset.transform.Find("Map Viewport"),Is.Not.Null);
+    }
+
     [Test] public void InspectionRouteAndViewStateStayInPresentation()
     {
         var asset=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/prefabs/UI/SurfaceMap/PF_SurfaceMap.prefab");

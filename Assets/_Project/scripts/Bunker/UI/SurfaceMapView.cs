@@ -418,7 +418,7 @@ public sealed class SurfaceMapView : MonoBehaviour
         ready &= sector != null && sector.FinalChallengeReady;
         startButton.interactable=ready&&!SceneTransitionOverlay.IsTransitioning&&starter!=null&&!starter.IsTransitioning;
         var deployLabel=startButton.GetComponentInChildren<TMP_Text>();
-        deployLabel.color=startButton.interactable?Selected:Muted;
+        deployLabel.color=startButton is PixelMenuButton ? Color.white : startButton.interactable ? Selected : Muted;
         deployLabel.text=L(locked?"map.route_locked":"map.launch");
         scanButton.gameObject.SetActive(sector!=null&&service.HasConcealedIntel(inspectedId));
         scanButton.interactable=service.CanScan(inspectedId)&&!SceneTransitionOverlay.IsTransitioning;
