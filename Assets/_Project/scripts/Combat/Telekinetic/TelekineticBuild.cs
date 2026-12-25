@@ -291,7 +291,7 @@ namespace Subject42.Combat.Telekinetic
             TelekineticPart.Shotgun => "bunker.module_name.shotgun",
             TelekineticPart.Sniper => "bunker.module_name.sniper",
             TelekineticPart.Saw => "bunker.module_name.saw",
-            _ => Label(kind)
+            _ => "bunker.module_name." + kind.ToString().ToLowerInvariant()
         };
         public static string LocalizedLabel(TelekineticPart kind)
         {

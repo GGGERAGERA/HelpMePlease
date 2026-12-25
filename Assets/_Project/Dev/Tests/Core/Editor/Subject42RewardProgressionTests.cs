@@ -167,6 +167,7 @@ public sealed class Subject42RewardProgressionTests
         string expectedPistol = LocalizationService.Instance.Get("bunker.module_name.pistol");
         Assert.That(weapon.GetComponentsInChildren<TMP_Text>().Any(label => label.text == expectedPistol), Is.True, "Visible stock item uses the localized pistol name.");
         Assert.That(Item(module).Kind, Is.EqualTo(TelekineticPart.FR));
+        Assert.That(module.GetComponentsInChildren<TMP_Text>().Any(label => label.text == LocalizationService.Instance.Get("bunker.module_name.fr")), Is.True);
         // Exercise the same drag handler used by left mouse down on reserve items.
         var heldItem = Item(weapon);
         var beginHold = typeof(TelekineticRig).GetMethod("BeginHold", hidden);
