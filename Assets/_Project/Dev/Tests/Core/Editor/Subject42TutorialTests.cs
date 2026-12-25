@@ -231,6 +231,25 @@ public sealed class Subject42TutorialTests
         Assert.That(RunStateManager.Instance.CurrentSector, Is.Null, "Skipping must not start a run.");
         Assert.That(TutorialController.NeedsTutorial, Is.False);
         Assert.That(PlayerPrefs.GetInt(Key, 0), Is.Zero, "A skip must not be recorded as completed training.");
+        // The real route and contract must follow a skip, not enter sector zero.
+        yield return null;
+        var graph = (RunRouteGraph)typeof(BunkerRunStarter).GetField("surfaceGraph", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(starter);
+        var node = graph.Entries.OrderBy(n => n.DurationSeconds).First();
+        var routeButton = GameObject.Find($"Route location {node.SectorNumber}-{node.Row + 1}").GetComponent<Button>();
+        Assert.That(routeButton.IsInteractable(), Is.True);
+        routeButton.onClick.Invoke();
+        yield return null;
+        GameObject.Find("Route confirm").GetComponent<Button>().onClick.Invoke();
+        yield return null;
+        var picker = Object.FindFirstObjectByType<ExpeditionTaskPicker>();
+        Assert.That(picker, Is.Not.Null);
+        CoreTestSupport.ChooseContract(picker);
+        picker.transform.Find("TaskPanel/Launch").GetComponent<Button>().onClick.Invoke();
+        yield return CoreTestSupport.Await(() => UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "MVP" &&
+            ProductionSceneComposition.Active is { IsReady: true } && !SceneTransitionOverlay.IsTransitioning &&
+            RunStateManager.Instance.CurrentLevel == 1 && RunFlowController.Instance.Phase == RunPhase.NormalSector);
+        Assert.That(TutorialController.IsActive, Is.False);
+        Assert.That(RunStateManager.Instance.CurrentSector.RouteNode, Is.SameAs(node));
     }
 
     private static IEnumerator Restart()
