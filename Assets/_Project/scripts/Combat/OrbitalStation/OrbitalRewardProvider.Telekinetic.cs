@@ -82,7 +82,7 @@ namespace Subject42.Combat.OrbitalStation
             if (GetRigPart(reward.RewardKind) is TelekineticPart part)
             {
                 bool weapon = TelekineticRig.WeaponKind(part);
-                reward.upgradeName = TelekineticBuild.Label(part);
+                reward.upgradeName = TelekineticBuild.DisplayNameKey(part);
                 reward.CompactDescription = GetPartDescription(part, localization);
                 reward.RequiresArenaSelection = weapon;
                 reward.CardType = weapon ? RigRewardCardType.Weapon : RigRewardCardType.Module;

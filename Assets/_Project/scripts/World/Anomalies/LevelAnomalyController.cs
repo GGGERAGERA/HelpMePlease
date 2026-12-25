@@ -585,6 +585,8 @@ public sealed class LevelAnomalyController : MonoBehaviour
         return false;
     }
 
+    private LevelMechanicPresentationData displayedLocalPresentation;
+
     private void RefreshLocalAnomalyCard()
     {
         // Site-zone exit callbacks can arrive after the controller's scene object is destroyed.
@@ -609,13 +611,15 @@ public sealed class LevelAnomalyController : MonoBehaviour
 
         LocalAnomalyData data = activeLocalZones[index].Data;
         Object source = activeLocalZones[index].Source;
-        if (localCardVisible && displayedLocalAnomaly == data && displayedLocalSource == source)
+        var presentation = source is LocalAnomalyZone zone ? zone.Presentation : data.Presentation;
+        if (localCardVisible && displayedLocalPresentation.Equals(presentation))
             return;
 
         displayedLocalAnomaly = data;
         displayedLocalSource = source;
         localCardVisible = true;
-        visual?.Show(data,source is LocalAnomalyZone zone ? zone.Presentation : data.Presentation);
+        displayedLocalPresentation = presentation;
+        visual?.Show(data, presentation);
     }
 
     private void SpawnLocalAnomalyZones(LocalAnomalyData rootData, bool includeAdditional)

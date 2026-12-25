@@ -132,7 +132,7 @@ public sealed class PauseBuildOverview : MonoBehaviour
             ringsText.text = string.Format(localization.Get("pause.rigSummary"),
                 state.Telekinetic.Items.Count, state.Telekinetic.Reserve.Count);
             modulesText.text=string.Join("\n",state.Telekinetic.Items.GroupBy(item=>item.Kind)
-                .Select(group=>$"{Subject42.Combat.Telekinetic.TelekineticBuild.Label(group.Key)} ×{group.Count()}"));
+                .Select(group=>$"{Subject42.Combat.Telekinetic.TelekineticBuild.LocalizedLabel(group.Key)} ×{group.Count()}"));
         }
         text.Clear();
         if (state != null && !state.UsesSegmentedOrbit)

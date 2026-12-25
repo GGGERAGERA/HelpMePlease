@@ -92,7 +92,11 @@ namespace Subject42.Combat.Telekinetic
                 panelView.Open(this, awarded);
                 ResetBoardFeedback();
             }
-            else if (panelView != null) panelView.gameObject.SetActive(false);
+            else if (panelView != null)
+            {
+                if (panelView.gameObject.activeSelf) Build.AcknowledgeReserve();
+                panelView.gameObject.SetActive(false);
+            }
             StructureView.SetCombatVisible(!visible);
         }
         public bool CancelSelection()

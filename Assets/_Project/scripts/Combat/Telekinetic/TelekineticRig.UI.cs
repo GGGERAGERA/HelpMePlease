@@ -22,6 +22,30 @@ namespace Subject42.Combat.Telekinetic
 
         private readonly Dictionary<Vector2Int, TelekineticItem> occupiedCells = new();
         private readonly HashSet<Vector2Int> frontier = new();
+        private readonly HashSet<Vector2Int> legalDropTargets = new();
+        private TelekineticItem legalDropItem;
+        private Vector2Int legalDropOffset;
+        private int legalDropTurns, legalDropAim;
+
+        private void RefreshLegalDropTargets()
+        {
+            if (held == legalDropItem && heldOffset == legalDropOffset &&
+                heldTurns == legalDropTurns && heldAim == legalDropAim) return;
+            legalDropItem = held;
+            legalDropOffset = heldOffset;
+            legalDropTurns = heldTurns;
+            legalDropAim = heldAim;
+            legalDropTargets.Clear();
+            if (held == null) return;
+            int radius = Build.AvailableRadius;
+            for (int y = -radius; y <= radius; y++)
+            for (int x = -radius; x <= radius; x++)
+            {
+                var cell = new Vector2Int(x, y);
+                if (InsideUnlocked(cell) && Build.PreviewDrop(held, cell - heldOffset, heldTurns, heldAim, out _))
+                    legalDropTargets.Add(cell);
+            }
+        }
         private bool boardCacheValid;
         private readonly List<TelekineticItem> inspectedLinks = new(8);
         private GUIStyle smallStyle, actionStyle, levelStyle;
@@ -141,6 +165,9 @@ namespace Subject42.Combat.Telekinetic
                         if (TelekineticBuild.Adjacent(item, focus) && ActiveConnection(item, focus))
                             inspectedLinks.Add(item);
                 DrawBoard(layout, focus);
+                if (Build.HasPermanentField && held != null)
+                    foreach (var target in legalDropTargets)
+                        Border(Inset(CellRect(target), 3), Good, 2);
                 if (Build.HasPermanentField && held == null && hovered == null && frontier.Contains(cell) && onBoard)
                     Border(Inset(CellRect(cell), 3), Cyan, 2);
                 panelView.Inspect(layout, inspected, inspectedLinks);
@@ -225,7 +252,9 @@ namespace Subject42.Combat.Telekinetic
         private void DrawBoard(TelekineticBuild layout, TelekineticItem focus)
         {
             float now = Time.unscaledTime;
-            panelView.ShowGrid(Build.AvailableRadius, CellSize, frontier);
+            bool placing = Build.HasPermanentField && held != null;
+            if (placing) RefreshLegalDropTargets();
+            panelView.ShowGrid(Build.AvailableRadius, CellSize, frontier, placing ? legalDropTargets : null);
 
             foreach (var item in layout.Items)
             {
@@ -392,6 +421,7 @@ namespace Subject42.Combat.Telekinetic
         private void BeginHold(TelekineticItem item, Vector2Int cell, bool fromReserve, Vector2 mouse)
         {
             held = item;
+            legalDropItem = null;
             selected = fromReserve ? null : item;
             heldFromReserve = fromReserve;
             canStowHeld = !fromReserve && Build.CanRemove(item);
@@ -620,13 +650,7 @@ namespace Subject42.Combat.Telekinetic
 
         internal static string ItemName(TelekineticItem item, bool showFirstLevel = false)
         {
-            string name = item.Kind switch
-            {
-                TelekineticPart.Shotgun => Text("bunker.module_name.shotgun"),
-                TelekineticPart.Sniper => Text("bunker.module_name.sniper"),
-                TelekineticPart.Saw => Text("bunker.module_name.saw"),
-                _ => TelekineticBuild.Label(item.Kind)
-            };
+            string name = TelekineticBuild.LocalizedLabel(item.Kind);
             return showFirstLevel || item.Level > 1 ? $"{name} {TelekineticBuild.Roman(item.Level)}" : name;
         }
 

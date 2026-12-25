@@ -9,7 +9,31 @@ public sealed class RunPressureMeter : MonoBehaviour
     [SerializeField] private RectTransform fill;
     [SerializeField] private Image fillImage;
     [SerializeField] private TMP_Text percentage;
-    private float lastPercentage = -1;
+    private int lastPercentage = -1;
+    private static readonly float[] Thresholds =
+    {
+        ThreatTierPresentation.Tier2Minimum, ThreatTierPresentation.Tier3Minimum, ThreatTierPresentation.Tier4Minimum
+    };
+    private Image[] markers;
+
+    private void EnsureTierMarkers()
+    {
+        if (markers != null) return;
+        markers = new Image[Thresholds.Length];
+        for (int i = 0; i < markers.Length; i++)
+        {
+            var marker = new GameObject("Threat tier threshold " + (i + 2), typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            var rect = (RectTransform)marker.transform;
+            rect.SetParent(fill.parent, false);
+            float position = Thresholds[i] / 100f;
+            rect.anchorMin = new Vector2(position, 0f);
+            rect.anchorMax = new Vector2(position, 1f);
+            rect.anchoredPosition = Vector2.zero;
+            rect.sizeDelta = new Vector2(2f, 2f);
+            markers[i] = marker.GetComponent<Image>();
+            markers[i].raycastTarget = false;
+        }
+    }
     public float Value { get; private set; }
 
     public void SetValue(float value)
@@ -17,12 +41,15 @@ public sealed class RunPressureMeter : MonoBehaviour
         Value = Mathf.Clamp(value, 0f, 100f);
         fill.anchorMax = new Vector2(Value / 100f, 1f);
         // Truncate instead of rounding: 24.99 must never claim the 25% stage.
-        float displayed = Mathf.Floor(Value * 10f) / 10f;
+        int displayed = Mathf.FloorToInt(Value);
+        EnsureTierMarkers();
         if (displayed == lastPercentage) return;
+        for (int i = 0; i < markers.Length; i++)
+            markers[i].color = Value >= Thresholds[i] ? new Color32(15, 29, 37, 255) : new Color32(150, 178, 184, 255);
         lastPercentage = displayed;
         fillImage.color = StageColor(ThreatTierPresentation.FromPressure(Value));
         percentage.color = fillImage.color;
-        percentage.text = displayed.ToString("0.#", CultureInfo.InvariantCulture) + "%";
+        percentage.text = displayed.ToString(CultureInfo.InvariantCulture) + "%";
     }
 
     public static Color StageColor(ThreatTier tier) => tier switch

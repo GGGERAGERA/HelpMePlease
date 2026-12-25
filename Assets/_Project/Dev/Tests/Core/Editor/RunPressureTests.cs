@@ -46,11 +46,11 @@ public sealed class RunPressureTests
         Assert.That(SurfaceMapBriefing.Feature(legacyGrowth), Is.EqualTo(SurfaceMapBriefing.Feature(neutral)));
     }
 
-    [TestCase(24.999f, "24.9%", .24999f)]
+    [TestCase(24.999f, "24%", .24999f)]
     [TestCase(25f, "25%", .25f)]
     [TestCase(50f, "50%", .5f)]
     [TestCase(75f, "75%", .75f)]
-    [TestCase(99.999f, "99.9%", .99999f)]
+    [TestCase(99.999f, "99%", .99999f)]
     [TestCase(100f, "100%", 1f)]
     public void MeterDoesNotRoundUpToTheNextStage(float pressure, string text, float fill)
     {
@@ -63,6 +63,17 @@ public sealed class RunPressureTests
             Assert.That(meter.GetComponentInChildren<TMP_Text>().text, Is.EqualTo(text));
             Assert.That(((RectTransform)meter.transform.Find("Pressure track/Pressure fill")).anchorMax.x,
                 Is.EqualTo(fill).Within(.00001f));
+            var track = meter.transform.Find("Pressure track");
+            for (int i = 2; i <= 4; i++)
+            {
+                var marker = (RectTransform)track.Find("Threat tier threshold " + i);
+                Assert.That(marker, Is.Not.Null);
+                Assert.That(marker.anchorMin.x, Is.EqualTo((i - 1) * .25f));
+                Assert.That(marker.GetComponent<UnityEngine.UI.Image>().raycastTarget, Is.False);
+            }
+            int childCount = track.childCount;
+            meter.SetValue(pressure);
+            Assert.That(track.childCount, Is.EqualTo(childCount), "Do not duplicate thresholds on update.");
         }
         finally { Object.DestroyImmediate(meter.gameObject); }
     }

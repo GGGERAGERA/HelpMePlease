@@ -62,6 +62,16 @@ public sealed class Subject42RewardProgressionTests
         Assert.That(RunMessageService.Instance.View.GetComponentsInChildren<TMP_Text>(true).Any(label => label.text == LocalizationService.Instance.Get("reward.firstModule.title")), Is.True, "Give the TAB connection hint on the first module, without forcing a constructor.");
         if (!build.Reserve.Any(i => i.Kind == TelekineticPart.FR)) yield return PickAmplifier(4, false);
         Assert.That(build.Reserve.Any(i=>i.Kind==TelekineticPart.FR), Is.True);
+        Assert.That(build.HasUnreviewedReservePart, Is.True, "A real reward must ask the player to review the reserve.");
+        var hint = Object.FindFirstObjectByType<ConstructorHudHint>();
+        Assert.That(hint, Is.Not.Null);
+        var tab = (Button)typeof(ConstructorHudHint).GetField("button", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(hint);
+        yield return new WaitForSecondsRealtime(.2f);
+        Assert.That(tab.interactable, Is.True);
+        Assert.That(tab.targetGraphic.color.g, Is.GreaterThan(.5f));
+        Directory.CreateDirectory("Artifacts/GeneratedQA/ConstructorNeon");
+        ScreenCapture.CaptureScreenshot("Artifacts/GeneratedQA/ConstructorNeon/tab-attention.png");
+        yield return null;
         var gun = build.Items.Single(i => i.Kind == TelekineticPart.Pistol);
         var combat = (ProductionOrbitalCombatAdapter)station.Combat;
         int CountShots()
@@ -87,6 +97,10 @@ public sealed class Subject42RewardProgressionTests
         Assert.That(station.Rig.Place(TelekineticPart.FR,cell), Is.True);
         Assert.That(TelekineticBuild.Adjacent(gun,build.At(cell)), Is.True);
         Assert.That(station.InputOwner.TryToggleConstructor(), Is.True);
+        Assert.That(build.HasUnreviewedReservePart, Is.False, "Closing the constructor acknowledges the reserve.");
+        yield return new WaitForSecondsRealtime(.15f);
+        ScreenCapture.CaptureScreenshot("Artifacts/GeneratedQA/ConstructorNeon/tab-reviewed.png");
+        yield return null;
         int after = CountShots();
         Assert.That(after, Is.GreaterThanOrEqualTo(Mathf.CeilToInt(before*1.3f)), "Actual production projectile cadence must visibly change on connection.");
         Debug.Log($"[Early module QA] same pistol, same aim, 4.4s: {before} projectiles before, {after} after adjacent FR.");
@@ -150,6 +164,8 @@ public sealed class Subject42RewardProgressionTests
         ScreenCapture.CaptureScreenshot("Artifacts/GeneratedQA/ConstructorNeon/after.png");
         yield return new WaitForSecondsRealtime(.15f);
         Assert.That(Item(weapon).Kind, Is.EqualTo(TelekineticPart.Pistol));
+        string expectedPistol = LocalizationService.Instance.Get("bunker.module_name.pistol");
+        Assert.That(weapon.GetComponentsInChildren<TMP_Text>().Any(label => label.text == expectedPistol), Is.True, "Visible stock item uses the localized pistol name.");
         Assert.That(Item(module).Kind, Is.EqualTo(TelekineticPart.FR));
         Assert.That(station.InputOwner.TryToggleConstructor(), Is.True);
     }

@@ -284,6 +284,21 @@ namespace Subject42.Combat.Telekinetic
             foreach (var p in occupied) if (!visited.Contains(p)) problem.Add(p);
             reason=problem.Count>0 ? "Выделенная ветвь теряет связь с ядром." : ""; return problem.Count==0;
         }
+        // Presentation keys are distinct from stable internal/debug abbreviations.
+        public static string DisplayNameKey(TelekineticPart kind) => kind switch
+        {
+            TelekineticPart.Pistol => "bunker.module_name.pistol",
+            TelekineticPart.Shotgun => "bunker.module_name.shotgun",
+            TelekineticPart.Sniper => "bunker.module_name.sniper",
+            TelekineticPart.Saw => "bunker.module_name.saw",
+            _ => Label(kind)
+        };
+        public static string LocalizedLabel(TelekineticPart kind)
+        {
+            string key = DisplayNameKey(kind);
+            return key.StartsWith("bunker.module_name.", StringComparison.Ordinal)
+                ? LocalizationService.EnsureExists().Get(key) : key;
+        }
         public static string Label(TelekineticPart kind) => kind switch
         {
             TelekineticPart.Frame => "FRAME", TelekineticPart.Pistol => "GUN", TelekineticPart.Shotgun => "SHOTGUN",

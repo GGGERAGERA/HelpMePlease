@@ -111,7 +111,7 @@ namespace Subject42.Combat.Telekinetic
             modules.Present(hovered, held, mergeSource, target == modules, canDrop, target == modules && modules.Contains(mouse));
         }
 
-        internal void ShowGrid(int activeRadius, float step, HashSet<Vector2Int> frontier)
+        internal void ShowGrid(int activeRadius, float step, HashSet<Vector2Int> frontier, HashSet<Vector2Int> legalTargets = null)
         {
             int side = activeRadius * 2 + 1;
             string mask = rig.Build.PermanentField;
@@ -141,14 +141,14 @@ namespace Subject42.Combat.Telekinetic
                         var cell = new Vector2Int(i % side - radius, radius - i / side);
                         if (boardTiles[i] != null)
                             boardTiles[i].color = cell != Vector2Int.zero && !rig.Build.IsUnlockedCell(cell)
-                                ? new Color(.035f, .045f, .05f, .45f) : new Color(.10f, .18f, .20f, 1f);
+                                ? new Color32(27, 35, 44, 255) : new Color32(48, 65, 69, 255);
                     }
             }
             for (int i = 0; i < side * side; i++)
             {
                 var cell = new Vector2Int(i % side - radius, radius - i / side);
                 var socket = cells[i].available;
-                bool free = frontier.Contains(cell);
+                bool free = legalTargets != null ? legalTargets.Contains(cell) && rig.Build.At(cell) == null : frontier.Contains(cell);
                 if (socket.activeSelf != free) socket.SetActive(free);
             }
         }

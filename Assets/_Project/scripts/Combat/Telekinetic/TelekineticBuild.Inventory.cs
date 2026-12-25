@@ -9,6 +9,17 @@ namespace Subject42.Combat.Telekinetic
     {
         [SerializeField] private List<TelekineticItem> reserve = new();
         public IReadOnlyList<TelekineticItem> Reserve => reserve;
+        [SerializeField] private int lastReviewedPartId;
+        public bool HasUnreviewedReservePart
+        {
+            get
+            {
+                foreach (var item in reserve)
+                    if (item.Id > lastReviewedPartId && item.Kind != TelekineticPart.Frame) return true;
+                return false;
+            }
+        }
+        public void AcknowledgeReserve() => lastReviewedPartId = nextId;
         public bool ValidateInventory()
         {
             if (AvailableRadius < 2 || AvailableRadius > Radius ||

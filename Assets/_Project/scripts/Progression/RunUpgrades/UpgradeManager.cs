@@ -137,7 +137,7 @@ public sealed partial class UpgradeManager : MonoBehaviour
             int rank = target?.Level ?? 1;
             var card = ScriptableObject.CreateInstance<TelekineticRankRewardData>();
             card.hideFlags = HideFlags.HideAndDontSave;
-            card.upgradeName = TelekineticBuild.Label(part);
+            card.upgradeName = TelekineticBuild.DisplayNameKey(part);
             card.Part = part;
             card.RankChange = target == null ? "II" : $"{TelekineticBuild.Roman(rank)} → {TelekineticBuild.Roman(rank + 1)}";
             if (target != null && !build.Reserve.Contains(target))
