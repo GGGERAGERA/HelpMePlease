@@ -153,7 +153,7 @@ public partial class EnemySpawner
             return;
         }
         if (!assaultEventsEnabled || automaticWindowClosed || IsAssaultActive || recoveryRemaining > 0f ||
-            assaultElapsed < assaultNextAt - assaultBreathDuration) return;
+            assaultElapsed < assaultNextAt - AutomaticBreathDuration()) return;
         BeginAssaultBreath(automatic: true);
     }
 
@@ -195,11 +195,23 @@ public partial class EnemySpawner
         resolved?.Invoke(new AssaultRequestResult(AssaultRequestStatus.Cancelled, requestId));
     }
 
+    private float AutomaticBreathDuration()
+    {
+        var sector = RunStateManager.Instance?.CurrentSector;
+        // Only the first automatic formation on the canonical easy D1 entrance needs a shorter lull.
+        // Keep the formation scheduled at its original time; normal spawning can continue longer.
+        if (firstAutomaticAssault == FirstAutomaticAssaultProgress.NotStarted &&
+            sector?.SectorNumber == RunRoute.FirstSector &&
+            sector.RouteNode is { Difficulty: RouteDifficulty.Easy } route && route.Expedition?.Id == "D1")
+            return Mathf.Min(assaultBreathDuration, 4f);
+        return assaultBreathDuration;
+    }
+
     private void BeginAssaultBreath(bool automatic)
     {
         pendingAssault = (AssaultEventType)assaultRandom.Next(5);
         pendingAssaultIsAutomatic = automatic;
-        breathRemaining = assaultBreathDuration;
+        breathRemaining = automatic ? AutomaticBreathDuration() : assaultBreathDuration;
         spawnTimer = 0f;
     }
 
