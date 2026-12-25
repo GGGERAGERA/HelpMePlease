@@ -192,7 +192,7 @@ public sealed class BunkerSelectionWindow : MonoBehaviour
             bool current = selected.Id == model.SelectedId;
             if (confirmButtonText != null)
                 confirmButtonText.color = selected.Locked
-                    ? StationPixelVisuals.MutedText : StationPixelVisuals.Window;
+                    ? StationPixelVisuals.MutedText : confirmButton is PixelMenuButton && confirmButton.transition == Selectable.Transition.ColorTint ? Color.white : StationPixelVisuals.Window;
             // Selection and closing are separate actions in every station.
             if (confirmButton != null)
                 confirmButton.gameObject.SetActive(model.ShowConfirmButton && !current && !selected.Locked);

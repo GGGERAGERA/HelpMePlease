@@ -151,6 +151,13 @@ public sealed class PermanentGridBunkerPanel : MonoBehaviour
             string.Format(l.Get("bunker.grid.unaffordable"), cellGoldCost - gold, opened);
         buyLabel.text = string.Format(l.Get("bunker.grid.buy"), cellGoldCost);
         purchase.interactable = chosen && affordable;
+        if (purchase is PixelMenuButton)
+        {
+            // The common button handles visual states; only eligibility belongs here.
+            purchase.targetGraphic.color = Color.white;
+            buyLabel.color = Color.white;
+            return;
+        }
         purchase.targetGraphic.color = purchase.interactable ? StationPixelVisuals.Gold : StationPixelVisuals.PanelRaised;
         buyLabel.color = purchase.interactable ? StationPixelVisuals.Window : StationPixelVisuals.Text;
     }

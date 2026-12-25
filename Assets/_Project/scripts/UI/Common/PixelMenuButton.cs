@@ -29,7 +29,7 @@ public sealed class PixelMenuButton : Button
     {
         base.DoStateTransition(state, instant);
         if (face != null) face.anchoredPosition = state == SelectionState.Pressed ? pressedOffset : Vector2.zero;
-        if (targetGraphic != null)
+        if (targetGraphic != null && transition != Transition.ColorTint)
         {
             Color faceTint = state switch
             {

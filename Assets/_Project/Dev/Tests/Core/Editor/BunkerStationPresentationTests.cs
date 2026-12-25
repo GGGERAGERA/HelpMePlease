@@ -58,6 +58,33 @@ public sealed class BunkerStationPresentationTests
         Assert.That(label.anchoredPosition.x, Is.Zero);
     }
 
+    [Test]
+    public void SharedStationUsesCalmNeonAndNativeActionStates()
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Folder + "CharacterSelectionWindow.prefab");
+        var root = prefab.GetComponent<Image>();
+        Assert.That(AssetDatabase.TryGetGUIDAndLocalFileIdentifier(root.sprite, out string guid, out long id), Is.True);
+        Assert.That(guid, Is.EqualTo("3913b1f1fea8fa14db133feab25f3250"));
+        Assert.That(id, Is.EqualTo(1787446774L));
+        Assert.That(root.color.grayscale, Is.LessThan(.15f));
+        var rim = prefab.transform.Find("PaintedTerminalSurround").GetComponent<Image>();
+        Assert.That(rim, Is.Not.Null);
+        Assert.That(AssetDatabase.TryGetGUIDAndLocalFileIdentifier(rim.sprite, out string rimGuid, out long rimId), Is.True);
+        Assert.That(rimGuid, Is.EqualTo(guid));
+        Assert.That(rimId, Is.EqualTo(5226088587699745793L));
+        Assert.That(rim.raycastTarget, Is.False);
+        Assert.That(prefab.transform.Find("StationProgressPanel").GetComponent<Image>().enabled, Is.False,
+            "The stretch-to-parent progress image would cover the station content.");
+        var actions = prefab.GetComponentsInChildren<PixelMenuButton>(true);
+        Assert.That(actions.Length, Is.EqualTo(5));
+        foreach (var action in actions)
+        {
+            Assert.That(action.transition, Is.EqualTo(Selectable.Transition.ColorTint));
+            Assert.That(action.colors.highlightedColor.grayscale, Is.GreaterThan(action.colors.normalColor.grayscale + .3f));
+            Assert.That(action.colors.disabledColor.grayscale, Is.LessThan(action.colors.normalColor.grayscale));
+        }
+    }
+
     [UnityTest]
     public IEnumerator AllStationsReuseApprovedWindow()
     {
@@ -100,6 +127,46 @@ public sealed class BunkerStationPresentationTests
                 ScreenCapture.CaptureScreenshot(path);
                 yield return CoreTestSupport.Await(() => File.Exists(path));
             }
+            if (station == 0)
+            {
+                var close = window.GetComponentsInChildren<PixelMenuButton>().Single(b => b.name == "BackButton");
+                EventSystem.current.SetSelectedGameObject(null);
+                var pointer = new PointerEventData(EventSystem.current);
+                ExecuteEvents.Execute(close.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+                yield return new WaitForSecondsRealtime(.18f);
+                var normal = close.targetGraphic.canvasRenderer.GetColor();
+                ExecuteEvents.Execute(close.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+                yield return new WaitForSecondsRealtime(.18f);
+                Assert.That(close.targetGraphic.canvasRenderer.GetColor().grayscale, Is.GreaterThan(normal.grayscale + .3f));
+                string path = BunkerStationPresentationAuthoring.Output + "/0-hover-neon.png";
+                if (File.Exists(path)) File.Delete(path);
+                ScreenCapture.CaptureScreenshot(path);
+                yield return CoreTestSupport.Await(() => File.Exists(path));
+                ExecuteEvents.Execute(close.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+                yield return new WaitForSecondsRealtime(.18f);
+                Assert.That(close.targetGraphic.canvasRenderer.GetColor().grayscale,
+                    Is.EqualTo(normal.grayscale).Within(.05f));
+            }
+
+            if (station == 2)
+            {
+                var grid = window.GetComponentInChildren<PermanentGridBunkerPanel>();
+                Assert.That(grid, Is.Not.Null);
+                var buy = Read<Button>(grid, "purchase");
+                Assert.That(buy, Is.TypeOf<PixelMenuButton>());
+                Assert.That(buy.interactable, Is.False);
+                CurrencyManager.Instance.AddGold(100);
+                int before = CurrencyManager.Instance.TotalGold;
+                var cell = grid.GetComponentsInChildren<Button>().Single(b => b.name == "GridCell_2_0");
+                cell.onClick.Invoke();
+                yield return null;
+                Assert.That(buy.interactable, Is.True);
+                buy.onClick.Invoke();
+                Assert.That(CurrencyManager.Instance.TotalGold, Is.EqualTo(before - 50));
+                Assert.That(Subject42.Combat.Telekinetic.PermanentGridProgression.UnlockedCount(
+                    Subject42.Combat.Telekinetic.PermanentGridProgression.ReadMask()), Is.EqualTo(9));
+            }
+
             panels.CloseAll(false);
             Assert.That(window.IsOpen, Is.False);
             station++;
