@@ -45,22 +45,22 @@ MonoBehaviour:
   WeaponProjectilePrefab: {fileID: 1000, guid: ae751b7ba868484a96df868b1066dfc5, type: 3}
   PistolProjectile:
     Color: {r: 0.1, g: 0.95, b: 1, a: 1}
-    BodySize: {x: 0.24, y: 0.16}
-    TrailSeconds: 0.045
-    TrailWidth: 0.035
-    TrailOpacity: 0.3
+    BodySize: {x: 0.34, y: 0.2}
+    TrailSeconds: 0.09
+    TrailWidth: 0.075
+    TrailOpacity: 0.55
   ShotgunProjectile:
     Color: {r: 0.3, g: 1, b: 0.25, a: 1}
-    BodySize: {x: 0.12, y: 0.12}
-    TrailSeconds: 0.025
-    TrailWidth: 0.018
-    TrailOpacity: 0.18
+    BodySize: {x: 0.18, y: 0.15}
+    TrailSeconds: 0.06
+    TrailWidth: 0.045
+    TrailOpacity: 0.45
   SniperProjectile:
     Color: {r: 1, g: 0.18, b: 0.12, a: 1}
-    BodySize: {x: 0.5, y: 0.07}
-    TrailSeconds: 0.012
-    TrailWidth: 0.022
-    TrailOpacity: 0.32
+    BodySize: {x: 0.72, y: 0.11}
+    TrailSeconds: 0.035
+    TrailWidth: 0.055
+    TrailOpacity: 0.52
   PistolPrefab: {fileID: 874321222499448941, guid: 061397fe35d9a524f9ac8e1c58b25f4a, type: 3}
   SawPrefab: {fileID: 4188619148358559066, guid: c7cb30b88c9e334419754f856162812a, type: 3}
   ShotgunPrefab: {fileID: 3229308960085762355, guid: 4ff9b587760ccf243ab1a47bcf521cc9, type: 3}

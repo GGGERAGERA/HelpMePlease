@@ -245,6 +245,7 @@ namespace Subject42.Combat.OrbitalStation
             public int BodiesRemaining;
             public ProjectileVolley Volley;
             public readonly HashSet<EnemyHealth> HitBodies = new();
+            public readonly HashSet<WorldBreakable> HitBreakables = new();
             public GameObject SourcePrefab;
         }
 
@@ -422,7 +423,7 @@ namespace Subject42.Combat.OrbitalStation
             projectile.GameObject.transform.position = origin;
             projectile.Straight = LabStraightProjectiles;
             projectile.Radius = LabProjectileRadius; projectile.BodiesRemaining = 1;
-            projectile.Knockback = 0f; projectile.Volley = null; projectile.HitBodies.Clear();
+            projectile.Knockback = 0f; projectile.Volley = null; projectile.HitBodies.Clear(); projectile.HitBreakables.Clear();
             projectile.BypassShields = false;
             projectile.BodySize = Vector2.zero;
             projectile.Color = Color.white;
@@ -545,7 +546,23 @@ namespace Subject42.Combat.OrbitalStation
             projectileHits.Sort((a, b) => a.distance.CompareTo(b.distance));
             foreach (var hit in projectileHits)
             {
+                if (hit.collider == null) continue;
                 var enemy = hit.collider.GetComponentInParent<EnemyHealth>();
+                // The directed station owns its swept contacts instead of using the legacy Bullet collider.
+                // Crates share the same travel order and piercing budget, but are not enemy targets.
+                if (enemy == null)
+                {
+                    var breakable = hit.collider.GetComponentInParent<WorldBreakable>();
+                    if (breakable == null || !breakable.isActiveAndEnabled || breakable.IsBroken ||
+                        breakable.gameObject.scene != root.gameObject.scene ||
+                        !projectile.HitBreakables.Add(breakable) || !breakable.TakeDamage(projectile.Damage, hit.point))
+                        continue;
+                    ProjectileImpact?.Invoke(hit.point, travelDirection, projectile.Color);
+                    if (projectile.ChargedLinePresentation) ChargedLineVisualImpact?.Invoke(hit.point, travelDirection);
+                    else ProjectileVisualImpact?.Invoke(hit.point, travelDirection, projectile.Color, projectile.Kind);
+                    if (--projectile.BodiesRemaining > 0) continue;
+                    Release(projectile); return;
+                }
                 if (!IsValid(enemy) || enemy.gameObject.scene != root.gameObject.scene) continue;
                 Vector2 point = hit.point;
                 if (enemy.TryGetComponent<EnemyDirectionalShield>(out var shield) && hit.collider == shield.ShieldCollider)
@@ -660,7 +677,7 @@ namespace Subject42.Combat.OrbitalStation
 #endif
             projectile.Active = false;
             projectile.Target = null;
-            projectile.Volley = null; projectile.HitBodies.Clear();
+            projectile.Volley = null; projectile.HitBodies.Clear(); projectile.HitBreakables.Clear();
             foreach (var trail in projectile.Trails) trail.Clear();
             foreach (var particles in projectile.Particles)
                 particles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);

@@ -32,7 +32,7 @@ public sealed class WorldLootChest : Interactable, ITacticalMapMarkerProvider
     private ChestState state;
     private static readonly List<WorldLootChest> activeInstances = new();
 
-    public override bool CanInteract => state == ChestState.Closed &&
+    public override bool CanInteract => isActiveAndEnabled && state == ChestState.Closed &&
         !TutorialController.IsTutorialSector &&
         !WorldLootRewardReel.IsActive;
     public ChestState State => state;
@@ -53,8 +53,21 @@ public sealed class WorldLootChest : Interactable, ITacticalMapMarkerProvider
         if (interactionCollider is CircleCollider2D circle)
             circle.radius = Mathf.Max(0.1f, interactionRadius);
 
+        SetPromptKey(string.Empty); // Walk into the chest; no separate F/click prompt.
+
         state = ChestState.Closed;
         ApplyClosedVisual();
+    }
+
+    private void OnTriggerEnter2D(Collider2D other) => TryOpenOnContact(other);
+    private void OnTriggerStay2D(Collider2D other) => TryOpenOnContact(other);
+
+    private void TryOpenOnContact(Collider2D other)
+    {
+        if (!CanInteract || other == null) return;
+        var player = other.GetComponentInParent<PlayerHealth>();
+        if (player == null || player.IsDead || player.CurrentHealth <= 0f) return;
+        Interact(); // Existing reservation owns the entire opening/reward transaction.
     }
 
     public override void Interact()
