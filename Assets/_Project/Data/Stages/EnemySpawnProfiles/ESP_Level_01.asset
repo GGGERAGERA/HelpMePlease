@@ -14,8 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EnemySpawnProfile
   phases:
   - startTime: 0
-    spawnInterval: 1.5
-    maxAlive: 10
+    spawnInterval: 1.15
+    maxAlive: 12
     healthMultiplier: 1
     speedMultiplier: 1
     enemies:
