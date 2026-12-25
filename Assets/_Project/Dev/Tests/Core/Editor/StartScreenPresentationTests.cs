@@ -82,17 +82,6 @@ public sealed class StartScreenPresentationTests
     [Test]
     public void NeonModalSurfacesReuseDarkDockAndRewardRim()
     {
-        var paths = new[] {
-            ("UI/Authored/DeathResultWindow.prefab", "DeathResultWindow")
-        };
-        var neutral = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/art/UI/Workshop42/Console/Inset.png");
-        foreach (var (path,name) in paths)
-        {
-            var asset = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/prefabs/" + path);
-            var image = asset.GetComponentsInChildren<Image>(true).Single(x => x.name == name);
-            Assert.That(image.sprite, Is.SameAs(neutral), path);
-            Assert.That(image.type, Is.EqualTo(Image.Type.Sliced));
-        }
         var settings = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/prefabs/UI/SettingsPanel/SettingsPanel.prefab");
         var settingsFrame = settings.GetComponentsInChildren<Image>(true).Single(x => x.name == "NeonFrame");
         Assert.That(settingsFrame.raycastTarget, Is.False);
@@ -107,6 +96,11 @@ public sealed class StartScreenPresentationTests
         Assert.That(rim.type, Is.EqualTo(Image.Type.Sliced));
         Assert.That(title.sprite, Is.SameAs(rim.sprite));
         Assert.That(settingsFrame.sprite, Is.SameAs(rim.sprite));
+        var death = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/prefabs/UI/Authored/DeathResultWindow.prefab");
+        var deathFrame = death.GetComponentsInChildren<Image>(true).Single(x => x.name == "NeonFrame");
+        Assert.That(deathFrame.sprite, Is.SameAs(rim.sprite));
+        Assert.That(deathFrame.raycastTarget, Is.False);
+        Assert.That(deathFrame.fillCenter, Is.False);
         Assert.That(iconFrame.sprite, Is.SameAs(rim.sprite));
         Assert.That(card.GetComponentsInChildren<Transform>(true).Single(x => x.name == "OutlineMask").gameObject.activeSelf, Is.False, "No moving rarity stripes.");
         Assert.That(rim.raycastTarget, Is.False);
@@ -130,6 +124,7 @@ public sealed class StartScreenPresentationTests
             ("UI/SurfaceMap/PF_SurfaceMap.prefab", "Launch"),
             ("UI/StartScreen/PF_TitleButton.prefab", "PF_TitleButton"),
             ("UI/Authored/DeathResultWindow.prefab", "BackButton"),
+            ("UI/Authored/DeathResultWindow.prefab", "PrimaryActionButton"),
             ("UI/Stations/OrbitalSlotPanel.prefab", "Close")
         };
         var mint = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/art/UI/Workshop42/Console/Mint.png");
@@ -139,7 +134,7 @@ public sealed class StartScreenPresentationTests
             var asset = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/prefabs/" + path);
             var button = asset.GetComponentsInChildren<Button>(true).Single(x => x.name == name);
             Assert.That(button, Is.TypeOf<PixelMenuButton>(), path + "/" + name);
-            if (path == "UI/Stations/CharacterSelectionWindow.prefab" || path == "UI/SurfaceMap/PF_SurfaceMap.prefab" || path == "UI/SettingsPanel/SettingsPanel.prefab")
+            if (path == "UI/Stations/CharacterSelectionWindow.prefab" || path == "UI/SurfaceMap/PF_SurfaceMap.prefab" || path == "UI/SettingsPanel/SettingsPanel.prefab" || path == "UI/Authored/DeathResultWindow.prefab")
             {
                 Assert.That(button.transition, Is.EqualTo(Selectable.Transition.ColorTint));
                 Assert.That(button.colors.highlightedColor.grayscale,
@@ -153,6 +148,24 @@ public sealed class StartScreenPresentationTests
         }
     }
 
+    [Test]
+    public void DeathButtonsUseOriginalFillInBothAuthoredAndGameplayPrefabs()
+    {
+        foreach (var path in new[] { "UI/Authored/DeathResultWindow.prefab", "UI/HUD/GameplayHUD.prefab", "UI/HUD/PF_CombatHUD.prefab" })
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/prefabs/" + path);
+            var death = asset.GetComponentsInChildren<Transform>(true).Single(x => x.name == "DeathResultWindow");
+            foreach (var button in death.GetComponentsInChildren<Button>(true))
+            {
+                var face = (Image)button.targetGraphic;
+                Assert.That(AssetDatabase.TryGetGUIDAndLocalFileIdentifier(face.sprite, out string guid, out long spriteId), Is.True);
+                AssetDatabase.TryGetGUIDAndLocalFileIdentifier(face, out string faceGuid, out long faceId);
+                Debug.Log($"Death prefab face {path}/{button.name}: {face.sprite.name}, {guid}, {spriteId}; face {faceGuid}/{faceId}");
+                Assert.That(guid, Is.EqualTo("3913b1f1fea8fa14db133feab25f3250"), path + "/" + button.name);
+                Assert.That(spriteId, Is.EqualTo(1787446774L));
+            }
+        }
+    }
     [Test]
     public void SharedSettingsOfferWindowMode()
     {

@@ -244,6 +244,9 @@ MonoBehaviour:
   - key: result.retry
     ru: "ПОВТОРИТЬ"
     en: "RETRY"
+  - key: result.retryContract
+    ru: "Повторить контракт"
+    en: "RETRY CONTRACT"
   - key: result.bunker
     ru: "ВЕРНУТЬСЯ В БУНКЕР"
     en: "RETURN TO BUNKER"

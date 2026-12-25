@@ -185,12 +185,86 @@ public sealed class ExpeditionCoreFlowTests
         Assert.That(stations.Single(s => Read<BunkerStationType>(s, "stationType") == BunkerStationType.StartRun).CanInteract, Is.True);
     }
 
+    [UnityTest] public IEnumerator PaidContractDeathRetryKeepsContractAndSettlesOnce()
+    {
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);
+        yield return new EnterPlayMode();
+        // Allocate captured callbacks only after Unity reloads the domain.
+        yield return VerifyPaidContractRetry();
+    }
+
+    private static IEnumerator VerifyPaidContractRetry()
+    {
+        yield return CoreTestSupport.LoadBunker();
+        LocalizationService.EnsureExists().SetLanguage(GameLanguage.Russian);
+        yield return Deploy(true);
+        var run = RunStateManager.Instance;
+        Assert.That(run, Is.Not.Null, "Production run state must survive the transition.");
+        Assert.That(CurrencyManager.Instance, Is.Not.Null, "Persistent currency must survive the transition.");
+        Assert.That(run.Expedition, Is.Not.Null);
+        Assert.That(run.Expedition.Task, Is.Not.Null);
+        int beforeGold = CurrencyManager.Instance.TotalGold;
+        int oldId = run.RunId;
+        string contract = run.Expedition.Task.Id;
+        while (RunStatsManager.Instance.Kills < 75) RunStatsManager.Instance.AddKill();
+        var health = Object.FindFirstObjectByType<CharacterSpawner>().SpawnedPlayer.GetComponent<PlayerHealth>();
+        typeof(PlayerHealth).GetField("isInvulnerable", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(health, false);
+        Assert.That(health.TakeDamage(1000000000, Vector2.zero), Is.True);
+        int earned = run.GetRunSummarySnapshot(RunEndReason.PlayerDied).GoldEarned;
+        Assert.That(earned, Is.GreaterThan(0));
+        yield return new WaitForSecondsRealtime(.9f);
+        var death = Object.FindFirstObjectByType<DeathResultPresentation>();
+        var retry = Read<Button>(death, "restartButton");
+        Assert.That(retry.GetComponentInChildren<TMP_Text>().text, Is.EqualTo(LocalizationService.Instance.Get("result.retryContract")));
+        Assert.That(Read<TMP_Text>(death, "gold").text, Is.EqualTo(earned.ToString()));
+        var back = Read<Button>(death, "bunkerButton");
+        Assert.That(back.targetGraphic.color, Is.EqualTo(Color.white), "A native tint button must not multiply a second dark face color.");
+        Assert.That(retry.targetGraphic.color, Is.EqualTo(Color.white));
+        Assert.That(((Image)back.targetGraphic).overrideSprite, Is.SameAs(((Image)back.targetGraphic).sprite));
+        foreach (var button in new[] { back, retry })
+        {
+            var face = (Image)button.targetGraphic;
+            Assert.That(AssetDatabase.TryGetGUIDAndLocalFileIdentifier(face.sprite, out string guid, out long spriteId), Is.True);
+            Assert.That(guid, Is.EqualTo("3913b1f1fea8fa14db133feab25f3250"), $"{button.name}: {face.sprite.name}");
+            Assert.That(spriteId, Is.EqualTo(1787446774L), button.name);
+        }
+        var pointer = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
+        back.OnPointerEnter(pointer);
+        yield return new WaitForSecondsRealtime(.15f);
+        Assert.That(back.targetGraphic.canvasRenderer.GetColor().grayscale, Is.GreaterThan(back.colors.normalColor.grayscale + .3f));
+        Assert.That(back.GetComponentInChildren<TMP_Text>().canvasRenderer.GetColor().grayscale, Is.LessThan(.3f));
+        yield return Capture("death-neon-hover");
+        back.OnPointerExit(pointer);
+        yield return new WaitForSecondsRealtime(.15f);
+        yield return Capture("death-neon");
+        retry.onClick.Invoke();
+        retry.onClick.Invoke();
+        yield return CoreTestSupport.Await(() => run.RunId != oldId && !SceneTransitionOverlay.IsTransitioning &&
+            Object.FindFirstObjectByType<OrbitalStationRuntime>() is { IsInitialized: true });
+        RememberReceipts();
+        Assert.That(run.Expedition.Task.Id, Is.EqualTo(contract));
+        var configProperty = typeof(RunStateManager).GetProperty(nameof(RunStateManager.CurrentConfig));
+        var selectedConfig = run.CurrentConfig;
+        try
+        {
+            configProperty.SetValue(run, RunConfig.Default);
+            Assert.That(run.CanRetryCurrentRun, Is.False, "A legacy taskless surface config cannot repeat.");
+            Assert.That(run.RestartRun(RunEndReason.PlayerDied, run.RunId), Is.False);
+        }
+        finally { configProperty.SetValue(run, selectedConfig); }
+        Assert.That(run.Expedition.IsCompleted, Is.False);
+        Assert.That(CurrencyManager.Instance.TotalGold, Is.EqualTo(beforeGold + earned));
+        Assert.That(CurrencyManager.Instance.TotalCores, Is.EqualTo(2));
+        RunEndService.Instance.ReturnToBunker();
+        yield return BunkerReady();
+        Assert.That(CurrencyManager.Instance.TotalCores, Is.EqualTo(2));
+    }
     [UnityTest] public IEnumerator SelectedTaskPaysBeforeRealDeathRepeatsOnVictoryAndReloadsInNewSession()
     {
         EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);
         yield return new EnterPlayMode();
         yield return CoreTestSupport.LoadBunker();
-        LocalizationService.Instance.SetLanguage(GameLanguage.Russian);
+        LocalizationService.EnsureExists().SetLanguage(GameLanguage.Russian);
         yield return Deploy(true, true);
         var run = RunStateManager.Instance;
         var hud = Object.FindFirstObjectByType<ExpeditionTaskHud>();

@@ -115,6 +115,10 @@ public sealed class DeathResultPresentation : MonoBehaviour
         modules.text = summary.OrbitalModuleCount.ToString();
         core.text = permanentGrid ? $"{summary.GridUnlockedCells}/{summary.GridSize * summary.GridSize - 1}"
             : grid ? $"{summary.GridSize}×{summary.GridSize}" : "0";
+        var run = RunStateManager.Instance;
+        restartButton.interactable = run != null && run.CanRetryCurrentRun;
+        restartButton.GetComponentInChildren<LocalizedText>(true)?.SetKey(
+            run?.CurrentConfig.ExpeditionTask != null ? "result.retryContract" : "result.retry");
         coreRewards.Show(summary.Cores);
         StartCoroutine(RevealAfterCollapse());
     }

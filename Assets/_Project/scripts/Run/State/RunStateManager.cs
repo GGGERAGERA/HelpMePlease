@@ -106,6 +106,9 @@ public sealed class RunStateManager : MonoBehaviour
     public bool IsDevelopmentRun => developmentRun;
     public TrialSession Trial { get; private set; }
     public bool IsTrialRun => Trial != null;
+    // A genuine surface retry repeats the chosen contract; legacy taskless runs must return to the picker.
+    public bool CanRetryCurrentRun => IsDevelopmentRun || IsTrialRun || TutorialController.IsTutorialSector ||
+        CurrentDepthId != DepthCatalog.SurfaceId || CurrentConfig.ExpeditionTask != null;
     // Surface runtime objects die with their scene. A seamless trial has an explicit, temporary scene-local owner instead.
     public Transform LocalTrialRuntimeRoot { get; private set; }
     public void SetLocalTrialRuntimeRoot(Transform root)
@@ -881,7 +884,7 @@ public sealed class RunStateManager : MonoBehaviour
 
     public bool RestartRun(RunEndReason reason, int expectedRunId)
     {
-        if (!IsActiveRun(expectedRunId)) return false;
+        if (!IsActiveRun(expectedRunId) || !CanRetryCurrentRun) return false;
         var character = SelectedCharacter;
         var stage = startingStageProfile;
         var rule = startingWorldRule;

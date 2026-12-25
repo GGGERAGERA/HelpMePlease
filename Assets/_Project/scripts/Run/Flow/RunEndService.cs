@@ -108,6 +108,7 @@ public sealed class RunEndService : MonoBehaviour
     public void RestartRun(RunEndReason reason)
     {
         if (IsLocalTrial) { EndRun(reason); return; }
+        if (RunStateManager.Instance is { CanRetryCurrentRun: false }) { EndRun(reason); return; }
         var runState = RunStateManager.Instance;
         string scene = SceneManager.GetActiveScene().name;
         if (isEndingRun || runState == null || !runState.IsActiveRun(runId) ||

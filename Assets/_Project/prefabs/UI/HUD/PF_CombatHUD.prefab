@@ -3038,30 +3038,6 @@ PrefabInstance:
       propertyPath: m_sharedMaterial
       value:
       objectReference: {fileID: -2392475114657990575, guid: 489b4f8965e12a14a9ebe9bc5d466257, type: 2}
-    - target: {fileID: 2351746193997025349, guid: 3fa48dbca266e684781688376fff63ad, type: 3}
-      propertyPath: m_Color.a
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 2351746193997025349, guid: 3fa48dbca266e684781688376fff63ad, type: 3}
-      propertyPath: m_Color.b
-      value: 1.0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2351746193997025349, guid: 3fa48dbca266e684781688376fff63ad, type: 3}
-      propertyPath: m_Color.g
-      value: 1.0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2351746193997025349, guid: 3fa48dbca266e684781688376fff63ad, type: 3}
-      propertyPath: m_Color.r
-      value: 1.0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2351746193997025349, guid: 3fa48dbca266e684781688376fff63ad, type: 3}
-      propertyPath: m_Sprite
-      value:
-      objectReference: {fileID: 21300000, guid: 9507ea421ef71a96d380277ddf47890c, type: 3}
-    - target: {fileID: 2351746193997025349, guid: 3fa48dbca266e684781688376fff63ad, type: 3}
-      propertyPath: m_Type
-      value: 1
-      objectReference: {fileID: 0}
     - target: {fileID: 2354728151806798782, guid: 3fa48dbca266e684781688376fff63ad, type: 3}
       propertyPath: m_fontAsset
       value:
@@ -3574,30 +3550,6 @@ PrefabInstance:
       propertyPath: m_sharedMaterial
       value:
       objectReference: {fileID: -2392475114657990575, guid: 489b4f8965e12a14a9ebe9bc5d466257, type: 2}
-    - target: {fileID: 5169955420514519970, guid: 3fa48dbca266e684781688376fff63ad, type: 3}
-      propertyPath: m_Color.a
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 5169955420514519970, guid: 3fa48dbca266e684781688376fff63ad, type: 3}
-      propertyPath: m_Color.b
-      value: 1.0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5169955420514519970, guid: 3fa48dbca266e684781688376fff63ad, type: 3}
-      propertyPath: m_Color.g
-      value: 1.0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5169955420514519970, guid: 3fa48dbca266e684781688376fff63ad, type: 3}
-      propertyPath: m_Color.r
-      value: 1.0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5169955420514519970, guid: 3fa48dbca266e684781688376fff63ad, type: 3}
-      propertyPath: m_Sprite
-      value:
-      objectReference: {fileID: 21300000, guid: e52f9b70fab22bbcb7a4118e896c8f6e, type: 3}
-    - target: {fileID: 5169955420514519970, guid: 3fa48dbca266e684781688376fff63ad, type: 3}
-      propertyPath: m_Type
-      value: 1
-      objectReference: {fileID: 0}
     - target: {fileID: 5397417730089255826, guid: 3fa48dbca266e684781688376fff63ad, type: 3}
       propertyPath: m_AnchoredPosition.x
       value: 23
