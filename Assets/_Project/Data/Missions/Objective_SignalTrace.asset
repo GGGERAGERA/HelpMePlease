@@ -13,5 +13,5 @@ MonoBehaviour:
   m_Name: Objective_SignalTrace
   m_EditorClassIdentifier: Assembly-CSharp::CompleteEventObjectiveDefinition
   id: investigate-signal
-  description: Investigate False Signal
+  description: mission.signal.objective
   content: {fileID: 11400000, guid: 262d3eb5420fe3d4c8a57e1bab094d29, type: 2}

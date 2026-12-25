@@ -15,7 +15,10 @@ public sealed class BunkerMissionPanel : MonoBehaviour
     {
         Unsubscribe(); provider=source; service=MetaProgressionManager.Instance?.Missions;
         mission=provider!=null?provider.GetMission():null;
-        if(service==null||mission==null)return;
+        if(service==null||provider==null)return;
+        if(mission==null||(service.GetState(mission.MissionId)==MissionState.Available&&!service.IsAvailable(mission.MissionId)))
+            mission=provider.GetLockedOffer()??mission;
+        if(mission==null)return;
         gameObject.SetActive(true); service.Changed+=Refresh;
         LocalizationService.EnsureExists().LanguageChanged += RefreshLanguage; Refresh();
     }
@@ -32,6 +35,12 @@ public sealed class BunkerMissionPanel : MonoBehaviour
         string title=L(mission.Title);
         string completion=string.IsNullOrEmpty(mission.CompletionText)?string.Empty:L(mission.CompletionText)+"\n\n";
         var actionLabel=actionButton.GetComponentInChildren<TMP_Text>();
+        if(state==MissionState.Available&&MissionProvider.OfferLocked(mission))
+        {
+            actionButton.gameObject.SetActive(false); actionButton.interactable=false;
+            body.text=L("mission.ui.locked_title")+"\n\n"+F("mission.ui.locked_sector",mission.TargetSectorId);
+            return;
+        }
         if (state!=MissionState.Completed && !service.IsAvailable(mission.MissionId))
         {
             actionButton.gameObject.SetActive(false); actionButton.interactable=false;
@@ -54,7 +63,7 @@ public sealed class BunkerMissionPanel : MonoBehaviour
     {
         if(service==null||mission==null||provider==null||!provider.CanInteract)return;
         var state=service.GetState(mission.MissionId);
-        if(state==MissionState.Available)service.Accept(mission.MissionId);
+        if(state==MissionState.Available&&!MissionProvider.OfferLocked(mission))service.Accept(mission.MissionId);
         else if(state==MissionState.ReadyToTurnIn)service.Claim(mission.MissionId);
     }
     public void Hide() { gameObject.SetActive(false); }

@@ -53,7 +53,7 @@ public sealed class MissionProvider : MonoBehaviour, IBunkerInteractable
     public System.Collections.Generic.IReadOnlyList<string> MissionIds => missionIds;
     public string InteractionText => providerName;
     // Match ordinary bunker stations: cursor hover and interaction are not proximity-gated.
-    public bool CanInteract => isActiveAndEnabled&&GetMission()!=null;
+    public bool CanInteract => isActiveAndEnabled&&(GetMission()!=null||GetLockedOffer()!=null);
     public MissionDefinition GetMission()
     {
         var service=MetaProgressionManager.Instance?.Missions;
@@ -75,7 +75,21 @@ public sealed class MissionProvider : MonoBehaviour, IBunkerInteractable
         }
         return selected ?? unavailable;
     }
-    private static bool OfferLocked(MissionDefinition definition) => definition != null && definition.OfferAfterTargetUnlocked &&
+    // Keep unavailable archived missions separate from genuine future offers.
+    internal MissionDefinition GetLockedOffer()
+    {
+        if(!showUnavailableStatus)return null;
+        var service=MetaProgressionManager.Instance?.Missions;
+        if(service==null)return null;
+        foreach(string id in missionIds)
+        {
+            var definition=service.Find(id);
+            if(service.IsAvailable(id) && service.GetState(id)==MissionState.Available && OfferLocked(definition))
+                return definition;
+        }
+        return null;
+    }
+    internal static bool OfferLocked(MissionDefinition definition) => definition != null && definition.OfferAfterTargetUnlocked &&
         (MetaProgressionManager.Instance?.SurfaceMap == null || MetaProgressionManager.Instance.SurfaceMap.GetStatus(definition.TargetSectorId) == SurfaceSectorStatus.Locked);
     public void Interact()
     { if(CanInteract)panelManager.OpenMission(this); }

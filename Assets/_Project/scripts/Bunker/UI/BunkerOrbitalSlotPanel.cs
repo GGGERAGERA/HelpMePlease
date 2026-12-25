@@ -160,7 +160,7 @@ public sealed class BunkerOrbitalSlotPanel : MonoBehaviour
                     tick = true;
                 }
                 float travel = Mathf.Clamp01((nextChange[i] - elapsed) / .14f);
-                reels[i].rectTransform.anchoredPosition = new Vector2(0, travel * 16f);
+                reels[i].rectTransform.anchoredPosition = new Vector2(0, Mathf.SmoothStep(0f, 9f, travel));
             }
             if (tick) PlayCue(AudioCueId.UIHover);
             elapsed += Time.unscaledDeltaTime;
@@ -206,29 +206,19 @@ public sealed class BunkerOrbitalSlotPanel : MonoBehaviour
     {
         bool jackpot = Triple && result[0] != OrbitalSlotSymbol.Skull;
         bool skull = Triple && !jackpot;
-        Color color = jackpot ? Cyan : skull ? Violet : Pair ? Cyan : Color.black;
+        Color settled = jackpot ? Cyan : skull ? Violet : IdleBorder;
+        Color accent = jackpot || skull ? Color.Lerp(settled, Color.white, .22f) : Pair ? Cyan : IdleBorder;
         if (jackpot) PlayCue(AudioCueId.RewardSelect);
-        for (float t = 0; t < .28f; t += Time.unscaledDeltaTime)
+        // Keep feedback local to the reels; no full-panel flashes, shake or bouncing text.
+        for (float t = 0; t < .32f; t += Time.unscaledDeltaTime)
         {
-            float fade = 1f - t / .28f;
-            flash.color = new Color(color.r, color.g, color.b, fade * (jackpot ? .45f : .18f));
-            if (jackpot || skull)
-            {
-                panelBody.anchoredPosition = bodyPosition + new Vector2(
-                    Mathf.Sin(t * 155f), Mathf.Cos(t * 117f)) * fade * (skull ? 5f : 3f);
-                statusText.rectTransform.localScale = Vector3.one * (1f + fade * .12f);
-            }
-            if (skull)
-                flash.color = Color.Lerp(new Color(1f,.1f,.2f,.22f*fade),
-                    new Color(Violet.r,Violet.g,Violet.b,.25f*fade), Mathf.PingPong(t * 30f, 1f));
+            float pulse = Mathf.Sin(Mathf.Clamp01(t / .32f) * Mathf.PI);
             for (int i = 0; i < 3; i++)
-                reelBorders[i].color = Color.Lerp(jackpot ? Cyan : skull ? Violet : IdleBorder,
-                    color, fade);
+                reelBorders[i].color = Color.Lerp(settled, accent, pulse);
             yield return null;
         }
-        flash.color = Color.clear;
-        panelBody.anchoredPosition = bodyPosition;
-        statusText.rectTransform.localScale = Vector3.one;
+        for (int i = 0; i < 3; i++)
+            reelBorders[i].color = settled;
     }
 
     private void Refresh(int unused)
@@ -268,8 +258,8 @@ public sealed class BunkerOrbitalSlotPanel : MonoBehaviour
     {
         SetIcon(reels[index], symbol, 1f);
         reels[index].rectTransform.anchoredPosition = Vector2.zero;
-        SetIcon(upperSymbols[index], OrbitalSlotMachine.Neighbour(symbol, -1), .22f);
-        SetIcon(lowerSymbols[index], OrbitalSlotMachine.Neighbour(symbol, 1), .22f);
+        SetIcon(upperSymbols[index], OrbitalSlotMachine.Neighbour(symbol, -1), .13f);
+        SetIcon(lowerSymbols[index], OrbitalSlotMachine.Neighbour(symbol, 1), .13f);
         reelLabels[index].text = OrbitalSlotMachine.Label(symbol);
     }
 

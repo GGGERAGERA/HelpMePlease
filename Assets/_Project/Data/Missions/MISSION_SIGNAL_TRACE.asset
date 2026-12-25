@@ -14,12 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MissionDefinition
   missionId: MISSION_SIGNAL_TRACE
   targetSectorId: D1
-  title: SIGNAL TRACE
-  offerText: "\u041C\u044B \u043F\u043E\u0439\u043C\u0430\u043B\u0438 \u043D\u0435\u0441\u0442\u0430\u0431\u0438\u043B\u044C\u043D\u044B\u0439
-    \u0441\u0438\u0433\u043D\u0430\u043B.\n\u041F\u0440\u043E\u0432\u0435\u0440\u044C
-    \u0441\u0435\u043A\u0442\u043E\u0440 D1 \u0438 \u043D\u0430\u0439\u0434\u0438
-    \u0438\u0441\u0442\u043E\u0447\u043D\u0438\u043A."
-  description: Locate the signal source.
+  title: mission.signal.title
+  offerText: mission.signal.offer
+  description: mission.signal.description
   objectives:
   - {fileID: 11400000, guid: 3843de95a835d154abaffda132f72afd, type: 2}
   reward: {fileID: 11400000, guid: 68da59c00541b674484415bd061fa727, type: 2}

@@ -61,8 +61,7 @@ public sealed class MissionProductionFlowTests
         var authored=AssetDatabase.LoadAssetAtPath<MissionDefinition>(MissionProductionAuthoring.MissionPath);
         if(!authored.AvailableInProduction)
         {
-            Assert.That(definition,Is.Null,"Unavailable missions are not offered.");
-            Assert.That(provider.CanInteract,Is.False);
+            Assert.That(provider.HasActionableMission,Is.False,"Unavailable missions and target-locked offers are not actionable.");
             Assert.That(missions.Accept(authored.MissionId),Is.False);
             map.TrySelect(authored.TargetSectorId); Assert.That(map.TryBuildRunConfig(out var paused),Is.True);
             Assert.That(paused.Content.GuaranteedEvents,Is.Empty); Assert.That(paused.Content.Objectives,Is.Empty);
@@ -122,7 +121,7 @@ public sealed class MissionProductionFlowTests
         provider=Object.FindFirstObjectByType<MissionProvider>(); arrow=provider.transform.Find("PF_InteractionArrow"); Assert.That(arrow.gameObject.activeSelf,Is.True,"ReadyToTurnIn should show arrow."); player=Read<Transform>(Object.FindFirstObjectByType<BunkerPlayerLoadoutController>(),"controlledPlayerRoot");
         player.position=provider.transform.position+new Vector3(0,-1); Physics2D.SyncTransforms(); Assert.That(provider.CanInteract,Is.True,"Provider must work immediately after the production return"); provider.Interact(); panel=Object.FindFirstObjectByType<BunkerMissionPanel>();
         Assert.That(panel,Is.Not.Null);
-        Assert.That(Read<TMP_Text>(panel,"body").text,Does.Contain("SIGNAL TRACE COMPLETE"));
+        Assert.That(Read<TMP_Text>(panel,"body").text,Does.Contain(LocalizationService.Instance.Get("mission.signal.title")));
         System.IO.Directory.CreateDirectory("Artifacts/GeneratedQA/Missions");
         ScreenCapture.CaptureScreenshot("Artifacts/GeneratedQA/Missions/mission-turn-in.png"); yield return null;
         int before=CurrencyManager.Instance.TotalGold; Read<Button>(panel,"actionButton").onClick.Invoke();
@@ -182,6 +181,24 @@ public sealed class RelayInvestigationFlowTests
         var provider = Object.FindFirstObjectByType<MissionProvider>();
         Assert.That(provider, Is.Not.Null);
         Assert.That(provider.GetMission()?.MissionId, Is.Not.EqualTo(Id), "D2 investigation must not be offered while D2 is locked.");
+        // Prior to D2, explain the real unlock condition instead of an archived D1 offer.
+        provider.Interact(); yield return null;
+        var lockedPanel=Object.FindFirstObjectByType<BunkerMissionPanel>();
+        Assert.That(lockedPanel,Is.Not.Null);
+        var lockedBody=Read<TMP_Text>(lockedPanel,"body");
+        var lockedButton=Read<Button>(lockedPanel,"actionButton");
+        foreach(var locale in new[]{GameLanguage.Russian,GameLanguage.English})
+        {
+            LocalizationService.Instance.SetLanguage(locale); yield return null;
+            Assert.That(lockedBody.text,Does.Contain(string.Format(LocalizationService.Instance.Get("mission.ui.locked_sector"),"D2")));
+            Assert.That(lockedBody.text,Does.Not.Contain("SIGNAL TRACE"));
+            lockedBody.ForceMeshUpdate(); Assert.That(lockedBody.isTextOverflowing,Is.False);
+        }
+        Assert.That(lockedButton.gameObject.activeSelf,Is.False);
+        Assert.That(lockedButton.interactable,Is.False);
+        lockedButton.onClick.Invoke();
+        Assert.That(missions.GetState(Id),Is.EqualTo(MissionState.Available));
+        lockedPanel.Hide();
         // Seed the already-tested first victory to concentrate this test on the next expedition.
         Assert.That(map.TrySelect("D1"), Is.True);
         Assert.That(map.TryBuildRunConfig(out var first), Is.True);

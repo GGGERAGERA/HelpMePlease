@@ -14,8 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SurfaceSectorContent
   id: mission-signal-trace
   marker: {fileID: 11400000, guid: d1239a588ddb95741be8848b97ef062a, type: 2}
-  title: SIGNAL TRACE
-  description: Locate the signal source.
+  title: mission.signal.title
+  description: mission.signal.description
   requiredEvent: {fileID: 520000000000000004, guid: f51a1e2d8b0c4d0a9e07f4e27b6d1201, type: 3}
   requiredEventTag: signal
   completionState: 1
