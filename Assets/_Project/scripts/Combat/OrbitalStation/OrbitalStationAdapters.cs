@@ -146,19 +146,23 @@ namespace Subject42.Combat.OrbitalStation
             if (settings.Presentation != null)
             {
                 var style = settings.Presentation;
-                shot.BodySize = style.BodySize * settings.ProjectileVisualScale;
+                shot.BodySize = (settings.SweptBodySizeOverride.x > 0 && settings.SweptBodySizeOverride.y > 0 ? settings.SweptBodySizeOverride : style.BodySize) * settings.ProjectileVisualScale;
                 Color shotColor = settings.ChargedLinePresentation ? new Color(1.5f, 1.8f, 2f, style.Color.a) : style.Color;
                 shot.Color = shotColor;
                 foreach (var sprite in shot.Sprites)
                 {
+                    if (style.BodySprite != null) sprite.sprite = style.BodySprite;
+                    if (sprite.sprite == null) continue;
                     Vector2 size = sprite.sprite.bounds.size;
-                    sprite.transform.localScale = new Vector3(style.BodySize.x / size.x, style.BodySize.y / size.y, 1f);
-                    sprite.color = shotColor;
+                    Vector2 visual = style.VisualBodySize.x > 0 && style.VisualBodySize.y > 0 ? style.VisualBodySize : style.BodySize;
+                    sprite.transform.localScale = new Vector3(visual.x / size.x, visual.y / size.y, 1f);
+                    sprite.color = style.UseAuthoredBodyColor ? Color.white : shotColor;
                 }
                 foreach (var trail in shot.Trails)
                 {
                     trail.time = style.TrailSeconds;
                     trail.widthMultiplier = style.TrailWidth * settings.ProjectileVisualScale;
+                    if (style.UseAuthoredTrailColors) continue;
                     Color head = shotColor; head.a *= style.TrailOpacity;
                     Color tail = head; tail.a = 0f;
                     trail.startColor = head; trail.endColor = tail;
@@ -226,6 +230,7 @@ namespace Subject42.Combat.OrbitalStation
             public ParticleSystem[] Particles;
             public TrailRenderer[] Trails;
             public SpriteRenderer[] Sprites;
+            public Sprite[] AuthoredSprites;
             public Vector3[] AuthoredSpriteScales;
             public Color[] AuthoredSpriteColors;
             public float[] AuthoredTrailWidths;
@@ -269,6 +274,7 @@ namespace Subject42.Combat.OrbitalStation
             root = runtimeRoot;
             projectilePrefab = OrbitalPresentationConfig.Active.PistolProjectilePrefab;
             nearestComparison = CompareNearestTargets;
+            PrewarmLabProjectiles(OrbitalPresentationConfig.Active.PistolProjectilePrefab, 16);
             PrewarmLabProjectiles(OrbitalPresentationConfig.Active.WeaponProjectilePrefab,
                 OrbitalPresentationConfig.Active.ProjectilePrewarmCount);
         }
@@ -291,10 +297,12 @@ namespace Subject42.Combat.OrbitalStation
             projectile.Particles = gameObject.GetComponentsInChildren<ParticleSystem>(true);
             projectile.Trails = gameObject.GetComponentsInChildren<TrailRenderer>(true);
             projectile.Sprites = gameObject.GetComponentsInChildren<SpriteRenderer>(true);
+            projectile.AuthoredSprites = new Sprite[projectile.Sprites.Length];
             projectile.AuthoredSpriteScales = new Vector3[projectile.Sprites.Length];
             projectile.AuthoredSpriteColors = new Color[projectile.Sprites.Length];
             for (int i = 0; i < projectile.Sprites.Length; i++)
             {
+                projectile.AuthoredSprites[i] = projectile.Sprites[i].sprite;
                 projectile.AuthoredSpriteScales[i] = projectile.Sprites[i].transform.localScale;
                 projectile.AuthoredSpriteColors[i] = projectile.Sprites[i].color;
             }
@@ -434,6 +442,7 @@ namespace Subject42.Combat.OrbitalStation
             projectile.GameObject.transform.localScale = projectile.AuthoredScale;
             for (int i = 0; i < projectile.Sprites.Length; i++)
             {
+                projectile.Sprites[i].sprite = projectile.AuthoredSprites[i];
                 projectile.Sprites[i].transform.localScale = projectile.AuthoredSpriteScales[i];
                 projectile.Sprites[i].color = projectile.AuthoredSpriteColors[i];
             }
@@ -655,11 +664,12 @@ namespace Subject42.Combat.OrbitalStation
             if (style == null) return;
             // BodySize, casts and travel data are captured at spawn. Live edits own color and trails only.
             projectile.Color = style.Color;
-            foreach (var sprite in projectile.Sprites) sprite.color = style.Color;
+            foreach (var sprite in projectile.Sprites) sprite.color = style.UseAuthoredBodyColor ? Color.white : style.Color;
             foreach (var trail in projectile.Trails)
             {
                 trail.time = style.TrailSeconds;
                 trail.widthMultiplier = style.TrailWidth * projectile.PresentationScale;
+                if (style.UseAuthoredTrailColors) continue;
                 Color head = style.Color; head.a *= style.TrailOpacity;
                 Color tail = head; tail.a = 0f;
                 trail.startColor = head; trail.endColor = tail;

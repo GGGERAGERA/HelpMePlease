@@ -9,14 +9,21 @@ public sealed class OrbitalWeaponSettings
     public sealed class ProjectileStyle
     {
         public Color Color = new(.1f, .95f, 1f);
-        [Tooltip("Full body size in metres, along/across flight. Also defines the swept hit shape.")]
+        [Tooltip("Full swept hit shape. Art may use a different visual-only size.")]
         public Vector2 BodySize = new(.24f, .16f);
+        public Sprite BodySprite;
+        [Tooltip("Visual sprite size only; zero keeps the swept body size.")]
+        public Vector2 VisualBodySize;
+        public bool UseAuthoredBodyColor;
+        public bool UseAuthoredTrailColors;
         [Min(0f)] public float TrailSeconds = .045f;
         [Min(0f)] public float TrailWidth = .035f;
         [Range(0f, 1f)] public float TrailOpacity = .3f;
     }
     // Supplied by the presentation asset; legacy/lab profiles retain their authored visuals.
     public ProjectileStyle Presentation;
+    // Constructor profiles retain their authored swept shape when sharing canonical visual settings.
+    [NonSerialized] public Vector2 SweptBodySizeOverride;
     [NonSerialized] public bool ChargedLinePresentation;
     public OrbitalUpgradeCategory Category;
     public OrbitalModuleKind Kind;

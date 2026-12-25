@@ -104,7 +104,7 @@ namespace Subject42.Combat.Telekinetic
             var profile=new OrbitalWeaponSettings
             {
                 Kind=s.Kind,Category=s.Category,WeaponVisual=s.WeaponVisual,ProjectileVisual=s.ProjectileVisual,
-                Presentation=s.Presentation,ShotSound=s.ShotSound,ProjectileVisualScale=s.ProjectileVisualScale,ProjectileTrailSeconds=s.ProjectileTrailSeconds,
+                Presentation=s.Presentation,SweptBodySizeOverride=s.SweptBodySizeOverride,ShotSound=s.ShotSound,ProjectileVisualScale=s.ProjectileVisualScale,ProjectileTrailSeconds=s.ProjectileTrailSeconds,
                 Damage=s.Damage,FireInterval=s.FireInterval,Range=s.Range,ProjectileSpeed=s.ProjectileSpeed,ProjectileRadius=s.ProjectileRadius,
                 BurstShots=s.BurstShots,BurstInterval=s.BurstInterval,Pellets=s.Pellets,SpreadDegrees=s.SpreadDegrees,
                 BodyPierces=s.BodyPierces+Mathf.RoundToInt(Modules.PierceBodies*modifiers.PierceStrength),

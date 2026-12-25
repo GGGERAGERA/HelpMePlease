@@ -67,6 +67,9 @@ namespace Subject42.Combat.Telekinetic
         {
             Character = character;
             station=owner; combat=(ProductionOrbitalCombatAdapter)owner.Combat;
+            BindProjectilePresentation(Pistol, OrbitalModuleKind.Pistol);
+            BindProjectilePresentation(Shotgun, OrbitalModuleKind.Shotgun);
+            BindProjectilePresentation(Sniper, OrbitalModuleKind.Sniper);
             locomotion = owner.Owner.Transform.GetComponent<CharacterMovement2D>();
             movementTempo = 0f;
             Construction=new GameObject("Telekinetic rig / common phase").transform;
@@ -75,6 +78,18 @@ namespace Subject42.Combat.Telekinetic
             StructureView.Bind(this,Construction); BindEffectCallbacks();
             ready=true; SyncViews(); ApplyPose();
         }
+        private static void BindProjectilePresentation(OrbitalWeaponSettings profile, OrbitalModuleKind kind)
+        {
+            // The prefab owns damage, cadence, range and the actual swept hit shape; presentation has one source.
+            if (profile == null) return;
+            if (profile.SweptBodySizeOverride == Vector2.zero && profile.Presentation != null)
+                profile.SweptBodySizeOverride = profile.Presentation.BodySize;
+            var authored = OrbitalPresentationConfig.Active.GetWeaponSettings(kind);
+            profile.Presentation = authored.Presentation;
+            profile.ProjectileVisual = authored.ProjectileVisual;
+            profile.Color = authored.Color;
+        }
+
         public void SetEditing(bool value)
         {
             if (value) station.Interaction.OpenConstructor(); else station.Interaction.CloseConstructor();

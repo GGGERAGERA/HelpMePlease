@@ -24,6 +24,18 @@ PrefabInstance:
       propertyPath: m_LocalScale.z
       value: 1.4
       objectReference: {fileID: 0}
+    - target: {fileID: 6335993390864361481, guid: c85e1d8ec23ffba47836a61f5644eb61, type: 3}
+      propertyPath: m_SortingLayerID
+      value: -1183170747
+      objectReference: {fileID: 0}
+    - target: {fileID: 6335993390864361481, guid: c85e1d8ec23ffba47836a61f5644eb61, type: 3}
+      propertyPath: m_SortingOrder
+      value: 11
+      objectReference: {fileID: 0}
+    - target: {fileID: 8619604673528188960, guid: c85e1d8ec23ffba47836a61f5644eb61, type: 3}
+      propertyPath: m_SortingOrder
+      value: 12
+      objectReference: {fileID: 0}
     m_RemovedComponents:
     - {fileID: 5510090586318982139, guid: c85e1d8ec23ffba47836a61f5644eb61, type: 3}
     - {fileID: 6245927344960744017, guid: c85e1d8ec23ffba47836a61f5644eb61, type: 3}

@@ -315,7 +315,8 @@ namespace Subject42.Combat.OrbitalStation
                     OrbitalModuleKind.Sniper => SniperProjectile,
                     _ => PistolProjectile
                 };
-                settings.ProjectileVisual = WeaponProjectilePrefab;
+                settings.ProjectileVisual = kind == OrbitalModuleKind.Pistol && PistolProjectilePrefab != null
+                    ? PistolProjectilePrefab : WeaponProjectilePrefab;
                 settings.Color = settings.Presentation.Color;
             }
             return settings;
