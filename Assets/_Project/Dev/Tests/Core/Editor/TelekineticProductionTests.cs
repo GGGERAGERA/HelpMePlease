@@ -82,6 +82,35 @@ public sealed class TelekineticWeaponTooltipTests
     }
 
     [Test]
+    public void DirectedMergeButtonStaysVisibleBeforeSelectionAndEnablesForMatchingPair()
+    {
+        var owner = new GameObject("Directed merge discoverability fixture");
+        try
+        {
+            var rig = CreateRig(owner);
+            Assert.That(rig.Build.TrySetPermanentField(PermanentGridProgression.DefaultMask), Is.True);
+            var gun = rig.Build.Grant(TelekineticPart.Pistol);
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/prefabs/UI/OrbitalWeaponPanel.prefab");
+            var panel = Object.Instantiate(prefab, owner.transform).GetComponent<TelekineticConstructorPanel>();
+            Assert.That(panel, Is.Not.Null);
+            typeof(TelekineticConstructorPanel).GetField("rig", InstanceFields).SetValue(panel, rig);
+            var button = (UnityEngine.UI.Button)typeof(TelekineticConstructorPanel).GetField("merge", InstanceFields).GetValue(panel);
+            var actions = typeof(TelekineticConstructorPanel).GetMethod("Actions", InstanceFields);
+            actions.Invoke(panel, new object[] { false, null, false });
+            Assert.That(button.gameObject.activeSelf, Is.True, "Players must see merge before choosing a weapon");
+            Assert.That(button.interactable, Is.False);
+            actions.Invoke(panel, new object[] { false, gun, false });
+            Assert.That(button.gameObject.activeSelf, Is.True);
+            Assert.That(button.interactable, Is.False, "A single weapon must not be consumed");
+            rig.Build.Grant(TelekineticPart.Pistol);
+            actions.Invoke(panel, new object[] { false, gun, false });
+            Assert.That(button.gameObject.activeSelf, Is.True);
+            Assert.That(button.interactable, Is.True, "Matching pair makes the action available");
+        }
+        finally { Object.DestroyImmediate(owner); }
+    }
+
+    [Test]
     public void DirectedMergeModeCanStartFromStockAndCancelWithoutConsumption()
     {
         var owner = new GameObject("Directed merge UI fixture");

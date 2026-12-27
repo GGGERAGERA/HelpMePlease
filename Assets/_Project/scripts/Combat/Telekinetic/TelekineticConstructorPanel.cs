@@ -201,7 +201,17 @@ namespace Subject42.Combat.Telekinetic
                 mergeLabel.text = "M   " + Text(merging ? "constructor.pair" : "constructor.merge");
             }
             bool canMerge = rig.CanStartMerge(selection);
-            if (merge.gameObject.activeSelf != canMerge) merge.gameObject.SetActive(canMerge);
+            bool directed = rig.Build.HasPermanentField;
+            bool showMerge = directed || canMerge;
+            if (merge.gameObject.activeSelf != showMerge) merge.gameObject.SetActive(showMerge);
+            if (merge.interactable != canMerge) merge.interactable = canMerge;
+            if (directed)
+            {
+                string key = merging ? "constructor.pair" : canMerge ? "constructor.merge" :
+                    selection == null || !selection.IsWeapon ? "constructor.mergeSelect" : "constructor.mergeNoPair";
+                string label = (canMerge ? "M   " : "") + Text(key);
+                if (mergeLabel.text != label) mergeLabel.text = label;
+            }
             bool canStow = selection != null && !merging && rig.Build.IsInstalled(selection);
             if (stow.gameObject.activeSelf != canStow) stow.gameObject.SetActive(canStow);
         }

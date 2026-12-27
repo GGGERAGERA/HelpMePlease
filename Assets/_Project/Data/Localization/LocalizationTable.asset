@@ -2269,6 +2269,12 @@ MonoBehaviour:
   - key: constructor.merge
     ru: "Объединить"
     en: "Merge"
+  - key: constructor.mergeSelect
+    ru: "Слияние: выбери оружие"
+    en: "Merge: select a weapon"
+  - key: constructor.mergeNoPair
+    ru: "Слияние: нет пары"
+    en: "Merge: no match"
   - key: constructor.pairHint
     ru: "Выберите такой же модуль на поле или в запасе   ·   M — отмена"
     en: "Choose a matching module on the grid or in reserve   ·   M — cancel"
