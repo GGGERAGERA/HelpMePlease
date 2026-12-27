@@ -20,7 +20,17 @@ public static class TutorialVerificationRunner
     {
         string request = Output + "/run-tests.request";
         if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling || EditorApplication.isUpdating ||
-            SessionState.GetBool(AnyRunKey, false) || !File.Exists(request)) return;
+            SessionState.GetBool(AnyRunKey, false)) return;
+        // Local developer-only refresh request. Never saves or replaces an open scene; the guard above avoids play mode and running tests.
+        string refresh = Output + "/refresh.request";
+        if (File.Exists(refresh))
+        {
+            File.Delete(refresh);
+            File.WriteAllText(Output + "/refresh-result.txt", System.DateTime.UtcNow.ToString("O"));
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            return;
+        }
+        if (!File.Exists(request)) return;
         string filter = File.ReadAllText(request).Trim();
         File.Delete(request);
         var selection = new Filter { testMode = TestMode.EditMode };
