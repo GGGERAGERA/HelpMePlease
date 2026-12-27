@@ -196,7 +196,74 @@ public sealed partial class TelekineticVisualCorrectionTests
         Assert.That(rig.Remove(first), Is.True);
         Assert.That(rig.RateFactor(gun), Is.EqualTo(firstRate).Within(.001f));
         Subject42GoldenPathTests.AssertDirectedCacheEquivalent(rig);
+        yield return CheckDirectedWeaponQualityInMvp(station);
+    }
+
+    private static IEnumerator CheckDirectedWeaponQualityInMvp(OrbitalStationRuntime station)
+    {
+        var rig = station.Rig;
+        var build = rig.Build;
+        var gray = build.Items.Single(item => item.IsWeapon);
+        Assert.That(gray.Kind, Is.EqualTo(Part.Pistol));
+        Assert.That(gray.Level, Is.EqualTo(1));
+        var free = new[] { Vector2Int.right, Vector2Int.up, Vector2Int.left, Vector2Int.down }
+            .Where(cell => build.At(cell) == null && build.IsUnlockedCell(cell)).ToArray();
+        Assert.That(free.Length, Is.GreaterThanOrEqualTo(2));
+        build.Grant(Part.Pistol);
+        Assert.That(rig.Place(Part.Pistol, free[0]), Is.True);
+        var blue = build.At(free[0]);
+        build.Grant(Part.Pistol);
+        Assert.That(rig.Place(Part.Pistol, free[1]), Is.True);
+        var purple = build.At(free[1]);
+
+        var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var selected = typeof(TelekineticRig).GetField("selected", flags);
+        var merging = typeof(TelekineticRig).GetField("merging", flags);
+        var toggle = typeof(TelekineticRig).GetMethod("ToggleMerge", flags);
+        var finish = typeof(TelekineticRig).GetMethod("FinishMerge", flags);
+        var views = (System.Collections.Generic.Dictionary<int, GameObject>)typeof(TelekineticRig)
+            .GetField("views", flags).GetValue(rig);
+        var bodies = (System.Collections.Generic.Dictionary<int, SpriteRenderer[]>)typeof(TelekineticRig)
+            .GetField("weaponBodies", flags).GetValue(rig);
+        var scale = views[blue.Id].transform.localScale;
+        var beforeColors = bodies[blue.Id].Select(renderer => renderer.color).ToArray();
+        float baseDamage = rig.BaseDamage(gray);
+        void MergeByUi(TelekineticItem keep, TelekineticItem consume)
+        {
+            selected.SetValue(rig, keep);
+            toggle.Invoke(rig, null);
+            Assert.That(merging.GetValue(rig), Is.True);
+            finish.Invoke(rig, new object[] { consume });
+            Assert.That(merging.GetValue(rig), Is.False);
+            Assert.That(build.Items.Contains(consume) || build.Reserve.Contains(consume), Is.False);
+        }
+        MergeByUi(blue, build.Grant(Part.Pistol));
+        Assert.That(blue.Level, Is.EqualTo(2));
+        MergeByUi(purple, build.Grant(Part.Pistol));
+        var stock = build.Grant(Part.Pistol);
+        MergeByUi(stock, build.Grant(Part.Pistol));
+        MergeByUi(purple, stock);
+        Assert.That(purple.Level, Is.EqualTo(3));
+        Assert.That(rig.BaseDamage(blue), Is.EqualTo(baseDamage * 1.8f).Within(.001f));
+        Assert.That(rig.BaseDamage(purple), Is.EqualTo(baseDamage * 3.24f).Within(.001f));
+        Assert.That(views[blue.Id].transform.localScale, Is.EqualTo(scale));
+        Assert.That(bodies[blue.Id].Select(renderer => renderer.color).ToArray(), Is.Not.EqualTo(beforeColors));
+        Assert.That(build.ValidateInventory(), Is.True);
+        Subject42GoldenPathTests.AssertDirectedCacheEquivalent(rig);
+        rig.CancelSelection();
+        foreach (var row in Object.FindObjectsByType<TelekineticStockRow>(FindObjectsSortMode.None))
+        {
+            var label = row.GetComponentInChildren<TMP_Text>();
+            if (label != null) UnityEngine.Debug.Log($"[QualityStock] {label.text}: font={label.font?.name}, material={label.fontSharedMaterial?.name}, atlas={label.font?.atlasTexture?.name}, materialTex={label.fontSharedMaterial?.mainTexture?.name}");
+        }
+        var mesh = (Mesh)typeof(TelekineticStructureView).GetField("chassisMesh", flags).GetValue(rig.StructureView);
+        Assert.That(mesh.colors32, Does.Contain(new Color32(94, 177, 255, 255)), "Blue socket must have a distinct visible grade color");
+        Assert.That(mesh.colors32, Does.Contain(new Color32(197, 137, 255, 255)), "Purple socket must have a distinct visible grade color");
+        yield return Capture("weapon-quality-board");
+        int shots = rig.ShotsFired;
         station.Interaction.CloseConstructor();
+        yield return CoreTestSupport.Await(() => rig.ShotsFired > shots);
+        yield return Capture("weapon-quality-combat");
     }
 
     private static void CheckConstructorPreviewLanguage(TelekineticRig rig)

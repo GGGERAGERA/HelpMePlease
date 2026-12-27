@@ -163,7 +163,7 @@ namespace Subject42.Combat.Telekinetic
         private void FootprintPlate(TelekineticItem item)
         {
             float half=lab.CellSpacing*.5f,padding=PlatePadding;
-            Color tint=TelekineticRig.FrameTint(item.Kind);
+            Color tint=TelekineticRig.ItemFrameTint(lab.Build, item);
             if (SimpleLinks) tint.a *= .62f;
             Color fill = TelekineticRig.PlateTint(item.Kind);
             if (SimpleLinks) fill.a *= .26f;
@@ -244,7 +244,7 @@ namespace Subject42.Combat.Telekinetic
             Vector2 center = item.Center * lab.CellSpacing;
             float radius = SocketRadius(item);
             metal.Disk(center, radius, Metal, 16);
-            Ring(metal, center, radius, LinkWidth, TelekineticRig.FrameTint(item.Kind), 16);
+            Ring(metal, center, radius, LinkWidth, TelekineticRig.ItemFrameTint(lab.Build, item), 16);
         }
 
         private void Core()
@@ -276,7 +276,7 @@ namespace Subject42.Combat.Telekinetic
             int degree=0; for (int i=0;i<4;i++) if ((mask&(1<<i))!=0) degree++;
             bool frame=cell.Kind==TelekineticPart.Frame, power=cell.Kind==TelekineticPart.Energy;
             float radius=frame ? (degree>=3?.21f:.15f) : cell.IsWeapon ? .43f : power ? .34f : .3f;
-            Color tint=TelekineticRig.FrameTint(cell.Kind);
+            Color tint=TelekineticRig.ItemFrameTint(lab.Build, cell);
             metal.Disk(p,radius+.045f,tint); metal.Disk(p,radius,TelekineticRig.PlateTint(cell.Kind));
             int first=energy.Vertices.Count;
             Ring(energy,p,radius+.02f,.13f,Alpha(tint,cell.IsWeapon?.065f:.015f),16);

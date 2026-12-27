@@ -7,6 +7,9 @@ namespace Subject42.Combat.Telekinetic
     {
         public static bool WeaponKind(TelekineticPart kind) => kind>=TelekineticPart.Pistol && kind<=TelekineticPart.Saw || kind==TelekineticPart.Sniper;
         public static Color FrameTint(TelekineticPart kind) => WeaponKind(kind)?new Color(.28f,.92f,1,1):new Color(.4f,.43f,.48f,.62f);
+        internal static Color ItemFrameTint(TelekineticBuild build, TelekineticItem item) =>
+            build.HasPermanentField && item.Kind is TelekineticPart.Pistol or TelekineticPart.Shotgun or TelekineticPart.Sniper
+                ? QualityColor(item.Level) : FrameTint(item.Kind);
         public static Color PlateTint(TelekineticPart kind) => WeaponKind(kind)?new Color(.045f,.19f,.25f,.96f):new Color(.12f,.13f,.16f,.32f);
         private Sprite PartSprite(TelekineticPart kind) => kind switch
         {

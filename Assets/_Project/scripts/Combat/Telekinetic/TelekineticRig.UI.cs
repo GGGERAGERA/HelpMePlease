@@ -264,9 +264,10 @@ namespace Subject42.Combat.Telekinetic
                 bool candidate = merging && IsMergeTarget(selected, item);
                 bool inspecting = item == focus || inspectedLinks.Contains(item);
                 Color outline = projected || candidate ? Good :
-                    Build.HasPermanentField ? (item == selected ? Amber : inspecting ? Cyan : FrameTint(item.Kind)) :
+                    Build.HasPermanentField ? (item == selected ? Amber : inspecting ? Cyan : ItemFrameTint(layout, item)) :
                     inspecting ? Amber : item == selected ? Cyan : FrameTint(item.Kind);
-                Color fill = Color.Lerp(inspecting ? Brass : PlateTint(item.Kind), Good, flash * .52f);
+                Color plate = UsesWeaponQuality(item) ? Color.Lerp(PlateTint(item.Kind), QualityColor(item.Level), .105f) : PlateTint(item.Kind);
+                Color fill = Color.Lerp(inspecting ? Brass : plate, Good, flash * .52f);
                 outline = Color.Lerp(outline, Good, flash);
                 if (merging && item == selected) outline = Cyan;
                 if (projected) fill = Color.Lerp(fill, Good, .22f);

@@ -90,9 +90,10 @@ namespace Subject42.Combat.Telekinetic
             // Per-shot presentation only: retain authored pixels and all collision dimensions.
             return new OrbitalWeaponSettings.ProjectileStyle
             {
-                Color = style.Color, BodySize = style.BodySize, BodySprite = style.BodySprite,
+                Color = Color.Lerp(style.Color, QualityColor(item.Level), item.Level >= 3 ? .72f : .48f),
+                BodySize = style.BodySize, BodySprite = style.BodySprite,
                 VisualBodySize = style.VisualBodySize, UseAuthoredBodyColor = style.UseAuthoredBodyColor,
-                UseAuthoredTrailColors = style.UseAuthoredTrailColors, TrailSeconds = style.TrailSeconds * emphasis,
+                UseAuthoredTrailColors = false, TrailSeconds = style.TrailSeconds * emphasis,
                 TrailWidth = style.TrailWidth * emphasis, TrailOpacity = Mathf.Clamp01(style.TrailOpacity * emphasis)
             };
         }

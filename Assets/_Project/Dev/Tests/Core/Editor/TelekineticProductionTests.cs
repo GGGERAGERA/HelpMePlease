@@ -121,7 +121,7 @@ public sealed class TelekineticWeaponTooltipTests
             Assert.That(rig.Build.TrySetPermanentField(PermanentGridProgression.DefaultMask), Is.True);
             var gun = rig.Build.Grant(TelekineticPart.Pistol);
             Assert.That(rig.Build.Install(gun, Vector2Int.right), Is.True);
-            var style = new OrbitalWeaponSettings.ProjectileStyle { TrailSeconds = .08f, TrailWidth = .05f };
+            var style = new OrbitalWeaponSettings.ProjectileStyle { TrailSeconds = .08f, TrailWidth = .05f, UseAuthoredTrailColors = true };
             rig.Pistol.Presentation = style;
             var capture = typeof(TelekineticRig).GetMethod("CaptureAttack", InstanceFields);
             var gray = capture.Invoke(rig, new object[] { gun });
@@ -133,6 +133,9 @@ public sealed class TelekineticWeaponTooltipTests
             Assert.That(blueProfile.Presentation, Is.Not.SameAs(style));
             Assert.That(blueProfile.Presentation.TrailSeconds, Is.GreaterThan(grayProfile.Presentation.TrailSeconds));
             Assert.That(blueProfile.Presentation.TrailWidth, Is.GreaterThan(grayProfile.Presentation.TrailWidth));
+            Assert.That(blueProfile.Presentation.Color, Is.Not.EqualTo(grayProfile.Presentation.Color));
+            Assert.That(blueProfile.Presentation.UseAuthoredTrailColors, Is.False);
+            Assert.That(style.UseAuthoredTrailColors, Is.True);
             Assert.That(style.TrailSeconds, Is.EqualTo(.08f));
             Assert.That(style.TrailWidth, Is.EqualTo(.05f));
             Assert.That(blueProfile.Presentation.BodySize, Is.EqualTo(grayProfile.Presentation.BodySize));
