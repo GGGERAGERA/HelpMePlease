@@ -311,6 +311,85 @@ public sealed class TelekineticWeaponTooltipTests
     }
 }
 
+public sealed class DirectedWeaponMergeTests
+{
+    private static TelekineticBuild Fresh()
+    {
+        var build = new TelekineticBuild();
+        Assert.That(build.TrySetPermanentField(PermanentGridProgression.DefaultMask), Is.True);
+        return build;
+    }
+
+    [Test]
+    public void MergeIdenticalPistolsFromStockIntoFullBoard()
+    {
+        var build = Fresh();
+        var keep = build.Grant(TelekineticPart.Pistol);
+        Assert.That(build.Install(keep, Vector2Int.right), Is.True);
+        var cells = new[] { Vector2Int.up, Vector2Int.left, Vector2Int.down,
+            new Vector2Int(1, 1), new Vector2Int(-1, 1), new Vector2Int(-1, -1), new Vector2Int(1, -1) };
+        foreach (var p in cells)
+            Assert.That(build.Install(build.Grant(TelekineticPart.Pistol), p), Is.True);
+        var spare = build.Grant(TelekineticPart.Pistol);
+        int id = keep.Id;
+        keep.ShotRemaining = .41f;
+        Assert.That(build.Merge(keep, spare), Is.True);
+        Assert.That(keep.Id, Is.EqualTo(id));
+        Assert.That(keep.Level, Is.EqualTo(2));
+        Assert.That(keep.Position, Is.EqualTo(Vector2Int.right));
+        Assert.That(keep.ShotRemaining, Is.EqualTo(.41f));
+        Assert.That(keep.CellCount, Is.EqualTo(1));
+        Assert.That(build.Items.Count, Is.EqualTo(8));
+        Assert.That(build.Reserve, Is.Empty);
+        Assert.That(build.ValidateInventory(), Is.True);
+    }
+
+    [Test]
+    public void MergeReservePairAndPreserveQualityWhenRestored()
+    {
+        var build = Fresh();
+        var first = build.Grant(TelekineticPart.Shotgun);
+        var second = build.Grant(TelekineticPart.Shotgun);
+        Assert.That(build.Merge(first, second), Is.True);
+        Assert.That(first.Level, Is.EqualTo(2));
+        Assert.That(first.CellCount, Is.EqualTo(2));
+        var third = build.Grant(TelekineticPart.Shotgun);
+        var fourth = build.Grant(TelekineticPart.Shotgun);
+        Assert.That(build.Merge(third, fourth), Is.True);
+        Assert.That(build.Merge(first, third), Is.True);
+        Assert.That(first.Level, Is.EqualTo(3));
+        Assert.That(build.Reserve.Single(), Is.SameAs(first));
+        var restored = JsonUtility.FromJson<TelekineticBuild>(JsonUtility.ToJson(build));
+        Assert.That(restored.Reserve.Single().Id, Is.EqualTo(first.Id));
+        Assert.That(restored.Reserve.Single().Level, Is.EqualTo(3));
+        Assert.That(restored.ValidateInventory(), Is.True);
+    }
+
+    [Test]
+    public void MergeCannotConsumeTheOnlyBridgeOrMismatchedItems()
+    {
+        var build = Fresh();
+        var keep = build.Grant(TelekineticPart.Pistol);
+        var bridge = build.Grant(TelekineticPart.Pistol);
+        var branch = build.Grant(TelekineticPart.FR);
+        Assert.That(build.Install(keep, Vector2Int.down), Is.True);
+        Assert.That(build.Install(bridge, Vector2Int.right), Is.True);
+        Assert.That(build.Install(branch, new Vector2Int(1, 1)), Is.True);
+        var shotgun = build.Grant(TelekineticPart.Shotgun);
+        string before = JsonUtility.ToJson(build);
+        Assert.That(build.Merge(keep, bridge), Is.False);
+        Assert.That(build.Merge(keep, shotgun), Is.False);
+        Assert.That(build.Merge(keep, keep), Is.False);
+        Assert.That(JsonUtility.ToJson(build), Is.EqualTo(before));
+        var spare = build.Grant(TelekineticPart.Pistol);
+        Assert.That(build.Merge(keep, spare), Is.True);
+        before = JsonUtility.ToJson(build);
+        Assert.That(build.Merge(keep, bridge), Is.False);
+        Assert.That(JsonUtility.ToJson(build), Is.EqualTo(before));
+        Assert.That(build.ValidateInventory(), Is.True);
+    }
+}
+
 public sealed class TelekineticProductionTests
 {
     [Test]

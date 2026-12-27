@@ -236,9 +236,25 @@ namespace Subject42.Combat.Telekinetic
             keep != null && consume != null && keep != consume && keep.CanMerge &&
             keep.Level is 1 or 2 && keep.Level == consume.Level && keep.Kind == consume.Kind;
 
+        public bool CanMergeWeapons(TelekineticItem keep, TelekineticItem consume) =>
+            HasPermanentField && keep != null && consume != null && keep != consume &&
+            keep.Kind is TelekineticPart.Pistol or TelekineticPart.Shotgun or TelekineticPart.Sniper &&
+            keep.Kind == consume.Kind && keep.Level is 1 or 2 && keep.Level == consume.Level &&
+            (items.Contains(keep) || reserve.Contains(keep)) &&
+            (reserve.Contains(consume) || CanRemove(consume));
+
         public bool Merge(TelekineticItem keep, TelekineticItem consume)
         {
-            if (HasPermanentField) return false;
+            if (HasPermanentField)
+            {
+                if (!CanMergeWeapons(keep, consume))
+                    return Reject("Нужно два одинаковых оружия одного качества и связная конструкция.");
+                if (!reserve.Remove(consume) && !items.Remove(consume)) return false;
+                keep.Level++;
+                Disconnected.Clear();
+                Message = Label(keep.Kind) + " → " + Roman(keep.Level);
+                return true;
+            }
             Disconnected.Clear();
             if (!IsMergePair(keep, consume) || !items.Contains(keep) || !items.Contains(consume) && !reserve.Contains(consume))
                 return Reject("Выберите второй модуль того же типа и уровня I или II.");
