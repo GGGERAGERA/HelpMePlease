@@ -81,60 +81,29 @@ public sealed class TelekineticWeaponTooltipTests
         finally { Object.DestroyImmediate(owner); }
     }
 
-    [Test]
-    public void DirectedMergeButtonStaysVisibleBeforeSelectionAndEnablesForMatchingPair()
+    [TestCase(true)]
+    [TestCase(false)]
+    public void DirectedDragMergeOffersConfirmationWithoutChangingInventory(bool permanent)
     {
-        var owner = new GameObject("Directed merge discoverability fixture");
+        var owner = new GameObject("Directed drag merge fixture");
         try
         {
             var rig = CreateRig(owner);
-            Assert.That(rig.Build.TrySetPermanentField(PermanentGridProgression.DefaultMask), Is.True);
-            var gun = rig.Build.Grant(TelekineticPart.Pistol);
-            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/prefabs/UI/OrbitalWeaponPanel.prefab");
-            var panel = Object.Instantiate(prefab, owner.transform).GetComponent<TelekineticConstructorPanel>();
-            Assert.That(panel, Is.Not.Null);
-            typeof(TelekineticConstructorPanel).GetField("rig", InstanceFields).SetValue(panel, rig);
-            var button = (UnityEngine.UI.Button)typeof(TelekineticConstructorPanel).GetField("merge", InstanceFields).GetValue(panel);
-            var actions = typeof(TelekineticConstructorPanel).GetMethod("Actions", InstanceFields);
-            actions.Invoke(panel, new object[] { false, null, false });
-            Assert.That(button.gameObject.activeSelf, Is.True, "Players must see merge before choosing a weapon");
-            Assert.That(button.interactable, Is.False);
-            actions.Invoke(panel, new object[] { false, gun, false });
-            Assert.That(button.gameObject.activeSelf, Is.True);
-            Assert.That(button.interactable, Is.False, "A single weapon must not be consumed");
-            rig.Build.Grant(TelekineticPart.Pistol);
-            actions.Invoke(panel, new object[] { false, gun, false });
-            Assert.That(button.gameObject.activeSelf, Is.True);
-            Assert.That(button.interactable, Is.True, "Matching pair makes the action available");
-        }
-        finally { Object.DestroyImmediate(owner); }
-    }
-
-    [Test]
-    public void DirectedMergeModeCanStartFromStockAndCancelWithoutConsumption()
-    {
-        var owner = new GameObject("Directed merge UI fixture");
-        try
-        {
-            var rig = CreateRig(owner);
-            Assert.That(rig.Build.TrySetPermanentField(PermanentGridProgression.DefaultMask), Is.True);
-            var heldGun = rig.Build.Grant(TelekineticPart.Pistol);
-            var other = rig.Build.Grant(TelekineticPart.Pistol);
+            if (permanent) Assert.That(rig.Build.TrySetPermanentField(PermanentGridProgression.DefaultMask), Is.True);
+            var keep = rig.Build.Grant(TelekineticPart.Pistol);
+            Assert.That(rig.Build.Install(keep, Vector2Int.right), Is.True);
+            var consume = rig.Build.Grant(TelekineticPart.Pistol);
+            Assert.That(rig.Build.CanMergeWeapons(keep, consume), Is.True, "Development runs must also support weapon quality");
             var begin = typeof(TelekineticRig).GetMethod("BeginHold", InstanceFields);
-            var selected = typeof(TelekineticRig).GetField("selected", InstanceFields);
-            var held = typeof(TelekineticRig).GetField("held", InstanceFields);
-            var merging = typeof(TelekineticRig).GetField("merging", InstanceFields);
-            var toggle = typeof(TelekineticRig).GetMethod("ToggleMerge", InstanceFields);
-            begin.Invoke(rig, new object[] { heldGun, heldGun.Position, true, Vector2.zero });
-            Assert.That(selected.GetValue(rig), Is.SameAs(heldGun), "Stock can be selected without installing");
-            held.SetValue(rig, null);
+            var finish = typeof(TelekineticRig).GetMethod("FinishHold", InstanceFields);
             string before = JsonUtility.ToJson(rig.Build);
-            toggle.Invoke(rig, null);
-            Assert.That(merging.GetValue(rig), Is.True);
-            Assert.That(rig.Build.Reserve, Does.Contain(other));
-            Assert.That(JsonUtility.ToJson(rig.Build), Is.EqualTo(before));
+            begin.Invoke(rig, new object[] { consume, consume.Position, true, Vector2.zero });
+            finish.Invoke(rig, new object[] { new Vector2(100, 100), keep.Position, true });
+            Assert.That(JsonUtility.ToJson(rig.Build), Is.EqualTo(before), "Drop must not consume or swap before confirmation");
+            var pending = typeof(TelekineticRig).GetField("mergeKeep", InstanceFields);
+            Assert.That(pending.GetValue(rig), Is.SameAs(keep));
             Assert.That(rig.CancelSelection(), Is.True);
-            Assert.That(merging.GetValue(rig), Is.False);
+            Assert.That(pending.GetValue(rig), Is.Null);
             Assert.That(JsonUtility.ToJson(rig.Build), Is.EqualTo(before));
         }
         finally { Object.DestroyImmediate(owner); }

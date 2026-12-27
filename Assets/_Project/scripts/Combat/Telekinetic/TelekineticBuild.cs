@@ -237,15 +237,27 @@ namespace Subject42.Combat.Telekinetic
             keep.Level is 1 or 2 && keep.Level == consume.Level && keep.Kind == consume.Kind;
 
         public bool CanMergeWeapons(TelekineticItem keep, TelekineticItem consume) =>
-            HasPermanentField && keep != null && consume != null && keep != consume &&
+            keep != null && consume != null && keep != consume &&
             keep.Kind is TelekineticPart.Pistol or TelekineticPart.Shotgun or TelekineticPart.Sniper &&
             keep.Kind == consume.Kind && keep.Level is 1 or 2 && keep.Level == consume.Level &&
             (items.Contains(keep) || reserve.Contains(keep)) &&
             (reserve.Contains(consume) || CanRemove(consume));
 
+        internal bool PreviewWeaponMerge(TelekineticItem keep, TelekineticItem consume, out TelekineticBuild layout)
+        {
+            layout = null;
+            if (!CanMergeWeapons(keep, consume)) return false;
+            layout = new TelekineticBuild { AvailableRadius = AvailableRadius, permanentField = permanentField, nextId = nextId };
+            layout.items.AddRange(items.Select(item => item.CopyForPlacement()));
+            layout.reserve.AddRange(reserve.Select(item => item.CopyForPlacement()));
+            var kept = layout.Items.Concat(layout.Reserve).First(item => item.Id == keep.Id);
+            var donor = layout.Items.Concat(layout.Reserve).First(item => item.Id == consume.Id);
+            return layout.Merge(kept, donor);
+        }
+
         public bool Merge(TelekineticItem keep, TelekineticItem consume)
         {
-            if (HasPermanentField)
+            if (HasPermanentField || keep?.IsWeapon == true)
             {
                 if (!CanMergeWeapons(keep, consume))
                     return Reject("Нужно два одинаковых оружия одного качества и связная конструкция.");

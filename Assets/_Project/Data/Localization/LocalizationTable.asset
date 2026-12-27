@@ -2269,12 +2269,24 @@ MonoBehaviour:
   - key: constructor.merge
     ru: "Объединить"
     en: "Merge"
-  - key: constructor.mergeSelect
-    ru: "Слияние: выбери оружие"
-    en: "Merge: select a weapon"
-  - key: constructor.mergeNoPair
-    ru: "Слияние: нет пары"
-    en: "Merge: no match"
+  - key: constructor.dragMergeReady
+    ru: "Отпусти, чтобы улучшить оружие"
+    en: "Release to upgrade the weapon"
+  - key: constructor.mergeTitle
+    ru: "УЛУЧШЕНИЕ ОРУЖИЯ"
+    en: "UPGRADE WEAPON"
+  - key: constructor.mergeDamage
+    ru: "Урон: {0:0.##} → {1:0.##}"
+    en: "Damage: {0:0.##} → {1:0.##}"
+  - key: constructor.mergeRange
+    ru: "Дальность: {0:0.##} → {1:0.##} м"
+    en: "Range: {0:0.##} → {1:0.##} m"
+  - key: constructor.mergeConfirm
+    ru: "УЛУЧШИТЬ"
+    en: "UPGRADE"
+  - key: constructor.mergeCancel
+    ru: "ОТМЕНА"
+    en: "CANCEL"
   - key: constructor.pairHint
     ru: "Выберите такой же модуль на поле или в запасе   ·   M — отмена"
     en: "Choose a matching module on the grid or in reserve   ·   M — cancel"

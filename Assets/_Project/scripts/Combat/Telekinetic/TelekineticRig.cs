@@ -60,6 +60,9 @@ namespace Subject42.Combat.Telekinetic
         }
         private TelekineticItem selected, held;
         private bool heldFromReserve, merging;
+        internal bool DirectedWeaponMerge => Build.HasPermanentField || UsesDirectedAim;
+        private TelekineticItem mergeKeep, mergeConsume;
+        private TelekineticBuild mergeProposal;
 
         internal CharacterData Character { get; private set; }
 
@@ -116,7 +119,8 @@ namespace Subject42.Combat.Telekinetic
         }
         public bool CancelSelection()
         {
-            bool had = held != null || selected != null || merging;
+            bool had = held != null || selected != null || merging || mergeKeep != null;
+            ClearWeaponMerge();
             held = selected = hovered = null;
             preview = null;
             previewTitle = previewEffects = null;

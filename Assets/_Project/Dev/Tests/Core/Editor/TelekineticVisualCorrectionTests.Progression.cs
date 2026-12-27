@@ -217,10 +217,11 @@ public sealed partial class TelekineticVisualCorrectionTests
         var purple = build.At(free[1]);
 
         var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
-        var selected = typeof(TelekineticRig).GetField("selected", flags);
-        var merging = typeof(TelekineticRig).GetField("merging", flags);
-        var toggle = typeof(TelekineticRig).GetMethod("ToggleMerge", flags);
-        var finish = typeof(TelekineticRig).GetMethod("FinishMerge", flags);
+        var pending = typeof(TelekineticRig).GetField("mergeKeep", flags);
+        var begin = typeof(TelekineticRig).GetMethod("BeginHold", flags);
+        var finish = typeof(TelekineticRig).GetMethod("FinishHold", flags);
+        var offer = typeof(TelekineticRig).GetMethod("TryOfferWeaponMerge", flags);
+        var resolve = typeof(TelekineticRig).GetMethod("ResolveWeaponMerge", flags);
         var views = (System.Collections.Generic.Dictionary<int, GameObject>)typeof(TelekineticRig)
             .GetField("views", flags).GetValue(rig);
         var bodies = (System.Collections.Generic.Dictionary<int, SpriteRenderer[]>)typeof(TelekineticRig)
@@ -228,15 +229,31 @@ public sealed partial class TelekineticVisualCorrectionTests
         var scale = views[blue.Id].transform.localScale;
         var beforeColors = bodies[blue.Id].Select(renderer => renderer.color).ToArray();
         float baseDamage = rig.BaseDamage(gray);
+        void OfferByUi(TelekineticItem keep, TelekineticItem consume)
+        {
+            string before = JsonUtility.ToJson(build);
+            if (build.Items.Contains(keep))
+            {
+                begin.Invoke(rig, new object[] { consume, consume.Position, !build.Items.Contains(consume), Vector2.zero });
+                finish.Invoke(rig, new object[] { new Vector2(100, 100), keep.Position, true });
+            }
+            else Assert.That(offer.Invoke(rig, new object[] { keep, consume }), Is.EqualTo(true));
+            Assert.That(pending.GetValue(rig), Is.SameAs(keep));
+            Assert.That(JsonUtility.ToJson(build), Is.EqualTo(before));
+        }
         void MergeByUi(TelekineticItem keep, TelekineticItem consume)
         {
-            selected.SetValue(rig, keep);
-            toggle.Invoke(rig, null);
-            Assert.That(merging.GetValue(rig), Is.True);
-            finish.Invoke(rig, new object[] { consume });
-            Assert.That(merging.GetValue(rig), Is.False);
+            OfferByUi(keep, consume);
+            Assert.That(resolve.Invoke(rig, new object[] { true }), Is.EqualTo(true));
+            Assert.That(pending.GetValue(rig), Is.Null);
             Assert.That(build.Items.Contains(consume) || build.Reserve.Contains(consume), Is.False);
         }
+        OfferByUi(blue, purple);
+        yield return Capture("weapon-merge-confirm");
+        Assert.That(resolve.Invoke(rig, new object[] { false }), Is.EqualTo(false));
+        Assert.That(blue.Level, Is.EqualTo(1));
+        Assert.That(purple.Level, Is.EqualTo(1));
+        Assert.That(build.Items.Contains(purple), Is.True);
         MergeByUi(blue, build.Grant(Part.Pistol));
         Assert.That(blue.Level, Is.EqualTo(2));
         MergeByUi(purple, build.Grant(Part.Pistol));

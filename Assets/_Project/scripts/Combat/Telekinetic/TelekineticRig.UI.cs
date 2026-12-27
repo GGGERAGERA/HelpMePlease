@@ -42,7 +42,7 @@ namespace Subject42.Combat.Telekinetic
             for (int x = -radius; x <= radius; x++)
             {
                 var cell = new Vector2Int(x, y);
-                if (InsideUnlocked(cell) && Build.PreviewDrop(held, cell - heldOffset, heldTurns, heldAim, out _))
+                if (InsideUnlocked(cell) && (DirectedWeaponMerge && IsMergeTarget(Build.At(cell), held) || Build.PreviewDrop(held, cell - heldOffset, heldTurns, heldAim, out _)))
                     legalDropTargets.Add(cell);
             }
         }
@@ -116,6 +116,11 @@ namespace Subject42.Combat.Telekinetic
         {
             Event e = Event.current;
             Vector2 mouse = e.mousePosition;
+            if (mergeKeep != null && e.type != EventType.Repaint)
+            {
+                DrawWeaponMergeConfirmation();
+                return;
+            }
             hovered = null;
             if (held != null && e.type == EventType.MouseDrag)
             {
@@ -130,7 +135,7 @@ namespace Subject42.Combat.Telekinetic
                 var stock = panelView.StockAt(mouse);
                 if (stock != null)
                 {
-                    if (held == null) hovered = stock.At(mouse);
+                    if (held == null || DirectedWeaponMerge) hovered = stock.At(mouse);
                     if (e.type == EventType.ScrollWheel)
                     {
                         stock.Scroll(e.delta.y);
@@ -138,13 +143,18 @@ namespace Subject42.Combat.Telekinetic
                     }
                 }
             }
-            HandleConstructorInput(e, cell, onBoard);
+            if (mergeKeep == null) HandleConstructorInput(e, cell, onBoard);
             if (!Editing) return;
 
             if (held != null && moving && e.type == EventType.Repaint)
             {
                 PointerCell(heldPointer, out var target);
-                UpdatePreview(target - heldOffset);
+                if (DirectedWeaponMerge && IsMergeTarget(hovered, held))
+                {
+                    preview = null;
+                    previewValid = false;
+                }
+                else UpdatePreview(target - heldOffset);
             }
             bool showingPreview = held != null && moving && previewValid && e.type == EventType.Repaint;
             var layout = showingPreview ? preview : Build;
@@ -179,17 +189,20 @@ namespace Subject42.Combat.Telekinetic
                 PointerCell(heldPointer, out var heldCell);
                 DrawHeld(heldPointer, heldCell);
             }
+            if (mergeKeep != null) DrawWeaponMergeConfirmation();
         }
 
         private void PresentPanel(Vector2 mouse)
         {
             bool dragging = held != null && moving;
             var target = dragging && !heldFromReserve ? panelView.Stock(held.IsWeapon) : null;
-            panelView.PresentStock(hovered, held, merging ? selected : null, target, canStowHeld, mouse);
+            panelView.PresentStock(hovered, held, DirectedWeaponMerge && dragging ? held : merging ? selected : null, target, canStowHeld, mouse);
             panelView.Actions(AutoRotate, held == null ? selected : null, merging);
-            if (dragging && previewValid)
+            if (dragging && DirectedWeaponMerge && IsMergeTarget(hovered, held))
+                panelView.Notice(Text("constructor.dragMergeReady"));
+            else if (dragging && previewValid)
                 panelView.Notice(previewTitle, previewEffects == Text("constructor.same") ? null : previewEffects);
-            else if (dragging && PreviewBounds.Contains(heldPointer))
+            else if (dragging && preview != null && PreviewBounds.Contains(heldPointer))
                 panelView.Notice(preview.Message, error: true);
             else if (Time.unscaledTime - rejectedAt < 2.4f)
                 panelView.Notice(rejection, error: true);
@@ -261,10 +274,10 @@ namespace Subject42.Combat.Telekinetic
                 bool projected = layout == preview && item.Id == held.Id;
                 bool lifted = held == item && moving;
                 float flash = item == flashed ? 1 - Mathf.Clamp01((now - flashAt) * 3) : 0;
-                bool candidate = merging && IsMergeTarget(selected, item);
+                bool candidate = DirectedWeaponMerge && moving && IsMergeTarget(item, held) || merging && IsMergeTarget(selected, item);
                 bool inspecting = item == focus || inspectedLinks.Contains(item);
                 Color outline = projected || candidate ? Good :
-                    Build.HasPermanentField ? (item == selected ? Amber : inspecting ? Cyan : ItemFrameTint(layout, item)) :
+                    DirectedWeaponMerge ? (item == selected ? Amber : inspecting ? Cyan : UsesWeaponQuality(item) ? QualityColor(item.Level) : ItemFrameTint(layout, item)) :
                     inspecting ? Amber : item == selected ? Cyan : FrameTint(item.Kind);
                 Color plate = UsesWeaponQuality(item) ? Color.Lerp(PlateTint(item.Kind), QualityColor(item.Level), .105f) : PlateTint(item.Kind);
                 Color fill = Color.Lerp(inspecting ? Brass : plate, Good, flash * .52f);
@@ -413,7 +426,7 @@ namespace Subject42.Combat.Telekinetic
                             else if (selected != null) Feedback(selected, Rotate(selected));
                             break;
                         case KeyCode.Delete: StowSelected(); break;
-                        case KeyCode.M when held == null: ToggleMerge(); break;
+                        case KeyCode.M when held == null && !DirectedWeaponMerge: ToggleMerge(); break;
                         case KeyCode.F when !UsesDirectedAim: AutoRotate = !AutoRotate; break;
                         default: return;
                     }
@@ -446,7 +459,12 @@ namespace Subject42.Combat.Telekinetic
             var item = held;
             held = null;
             preview = null;
-            if (!moving && (mouse - pickupPoint).sqrMagnitude < 16) return;
+            if ((mouse - pickupPoint).sqrMagnitude < 16) return;
+            if (DirectedWeaponMerge)
+            {
+                var target = onBoard ? Build.At(cell) : panelView?.StockAt(mouse)?.At(mouse);
+                if (TryOfferWeaponMerge(target, item)) return;
+            }
             if (onBoard)
             {
                 Vector2Int anchor = cell - heldOffset;
@@ -578,7 +596,7 @@ namespace Subject42.Combat.Telekinetic
                 return;
             }
 
-            if (PreviewBounds.Contains(mouse))
+            if (PreviewBounds.Contains(mouse) && !(DirectedWeaponMerge && IsMergeTarget(hovered, held)))
             {
                 var ghost = new TelekineticItem(0, held.Kind, cell - heldOffset, heldTurns);
                 DrawFootprint(ghost, new Color(Bad.r, Bad.g, Bad.b, .19f), Bad, 2);
@@ -590,7 +608,7 @@ namespace Subject42.Combat.Telekinetic
             Rect hand = new(handCenter - Vector2.one * 21, Vector2.one * 42);
             Fill(hand, new Color(.035f, .075f, .104f, .95f));
             Border(hand, held.IsWeapon ? Cyan : PartColor(held.Kind), 1);
-            DrawIcon(Inset(hand, 4), held.Kind);
+            DrawIcon(Inset(hand, 4), held);
         }
 
         private void DrawOutsidePreviewCell(Vector2Int cell)
@@ -607,16 +625,15 @@ namespace Subject42.Combat.Telekinetic
             Link(rect.center - opposite, rect.center + opposite, Bad, 2);
         }
 
-        internal bool IsMergeTarget(TelekineticItem source, TelekineticItem target) => Build.HasPermanentField
+        internal bool IsMergeTarget(TelekineticItem source, TelekineticItem target) => DirectedWeaponMerge
             ? Build.CanMergeWeapons(source, target) : TelekineticBuild.IsMergePair(source, target);
 
-        internal bool CanStartMerge(TelekineticItem selection) => selection != null &&
-            (Build.HasPermanentField ? Build.Items.Concat(Build.Reserve).Any(item => IsMergeTarget(selection, item))
-                : selection.CanMerge && selection.Level < 3);
+        internal bool CanStartMerge(TelekineticItem selection) => !DirectedWeaponMerge &&
+            selection != null && selection.CanMerge && selection.Level < 3;
 
         internal void ToggleMerge()
         {
-            merging = !merging && CanStartMerge(selected);
+            merging = !DirectedWeaponMerge && !merging && CanStartMerge(selected);
             rejectedAt = -10;
         }
 
@@ -626,6 +643,101 @@ namespace Subject42.Combat.Telekinetic
             Feedback(selected, merged);
             if (merged) merging = false;
             else if (Build.HasPermanentField) rejection = Text("constructor.weaponMergeInvalid");
+        }
+
+        // Dropping on a matching weapon preserves its position; no live inventory mutation
+        // is allowed until the modal's explicit confirmation.
+        private bool TryOfferWeaponMerge(TelekineticItem target, TelekineticItem donor)
+        {
+            if (target == null || donor == null || target == donor || !UsesWeaponQuality(target) ||
+                target.Kind != donor.Kind || target.Level != donor.Level || target.Level >= 3) return false;
+            if (!Build.PreviewWeaponMerge(target, donor, out var proposal))
+            {
+                rejectedAt = Time.unscaledTime;
+                rejection = Text("constructor.weaponMergeInvalid");
+                return true;
+            }
+            mergeKeep = target;
+            mergeConsume = donor;
+            mergeProposal = proposal;
+            selected = target;
+            preview = null;
+            previewValid = moving = false;
+            panelView?.SetMergeModal(true);
+            return true;
+        }
+
+        private void ClearWeaponMerge()
+        {
+            if (mergeKeep != null) panelView?.SetMergeModal(false);
+            mergeKeep = mergeConsume = null;
+            mergeProposal = null;
+        }
+
+        private bool ResolveWeaponMerge(bool confirmed)
+        {
+            var target = mergeKeep;
+            var donor = mergeConsume;
+            ClearWeaponMerge();
+            if (target == null || !confirmed) return false;
+            bool changed = Build.CanMergeWeapons(target, donor) && Merge(target, donor);
+            if (changed) selected = target;
+            Feedback(target, changed);
+            if (!changed) rejection = Text("constructor.weaponMergeInvalid");
+            return changed;
+        }
+
+        private void DrawWeaponMergeConfirmation()
+        {
+            if (mergeKeep == null) return;
+            var target = mergeKeep;
+            var upgraded = mergeProposal.Items.Concat(mergeProposal.Reserve).First(item => item.Id == target.Id);
+            var before = DescribeAttack(target, Build.IsInstalled(target) ? ActiveModifiers(target, Build) : new WeaponModifiers());
+            var after = DescribeAttack(upgraded, mergeProposal.IsInstalled(upgraded) ? ActiveModifiers(upgraded, mergeProposal) : new WeaponModifiers());
+            var e = Event.current;
+            if (e.type == EventType.Repaint)
+            {
+                Fill(new Rect(0, 0, UiWidth, UiHeight), new Color(0, 0, 0, .74f));
+                var window = new Rect(475, 240, 650, 400);
+                Fill(window, OpenTile);
+                Border(window, Cyan, 2);
+                GUI.Label(new Rect(495, 258, 610, 42), Text("constructor.mergeTitle"), actionStyle);
+                var oldColor = actionStyle.normal.textColor;
+                void Card(Rect r, TelekineticItem item)
+                {
+                    Fill(r, PlateTint(item.Kind));
+                    Border(r, QualityColor(item.Level), 2);
+                    DrawIcon(new Rect(r.x + 14, r.y + 8, r.width - 28, 72), item);
+                    actionStyle.normal.textColor = QualityColor(item.Level);
+                    GUI.Label(new Rect(r.x, r.y + 82, r.width, 30), ItemName(item, true), actionStyle);
+                    actionStyle.normal.textColor = oldColor;
+                }
+                Card(new Rect(525, 311, 205, 118), target);
+                GUI.Label(new Rect(742, 342, 116, 52), "×2  →", actionStyle);
+                Card(new Rect(870, 311, 205, 118), upgraded);
+                GUI.Label(new Rect(500, 449, 600, 32),
+                    string.Format(Text("constructor.mergeDamage"), before.Damage, after.Damage), actionStyle);
+                GUI.Label(new Rect(500, 484, 600, 32),
+                    string.Format(Text("constructor.mergeRange"), before.Profile.Range, after.Profile.Range), actionStyle);
+            }
+            var cancel = new Rect(525, 554, 255, 54);
+            var confirm = new Rect(820, 554, 255, 54);
+            if (e.type == EventType.Repaint)
+            {
+                Fill(cancel, new Color(.13f, .22f, .26f));
+                Border(cancel, AreaBorder, 1);
+                Fill(confirm, confirm.Contains(e.mousePosition) ? new Color(.18f, .57f, .57f) : new Color(.10f, .34f, .37f));
+                Border(confirm, Cyan, 2);
+            }
+            if (GUI.Button(cancel, Text("constructor.mergeCancel"), actionStyle)) ResolveWeaponMerge(false);
+            else if (GUI.Button(confirm, Text("constructor.mergeConfirm"), actionStyle)) ResolveWeaponMerge(true);
+            else if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape)
+            {
+                ResolveWeaponMerge(false);
+                e.Use();
+            }
+            else if (e.type is EventType.MouseDown or EventType.MouseUp or EventType.MouseDrag or EventType.ScrollWheel)
+                e.Use();
         }
 
         internal void StowSelected()

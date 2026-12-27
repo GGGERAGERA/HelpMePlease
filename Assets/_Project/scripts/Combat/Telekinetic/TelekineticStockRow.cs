@@ -52,7 +52,7 @@ namespace Subject42.Combat.Telekinetic
             if (!show) return;
 
             bool hot = held == null && Item == hovered;
-            bool pair = owner != null && owner.IsMergeTarget(mergeSource, Item);
+            bool pair = owner != null && (owner.DirectedWeaponMerge ? owner.IsMergeTarget(Item, mergeSource) : owner.IsMergeTarget(mergeSource, Item));
             if (hover.activeSelf != hot) hover.SetActive(hot);
             if (merge.activeSelf != pair) merge.SetActive(pair);
         }
