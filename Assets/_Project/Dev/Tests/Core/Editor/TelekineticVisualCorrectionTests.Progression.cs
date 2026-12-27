@@ -227,7 +227,8 @@ public sealed partial class TelekineticVisualCorrectionTests
         var bodies = (System.Collections.Generic.Dictionary<int, SpriteRenderer[]>)typeof(TelekineticRig)
             .GetField("weaponBodies", flags).GetValue(rig);
         var scale = views[blue.Id].transform.localScale;
-        var beforeColors = bodies[blue.Id].Select(renderer => renderer.color).ToArray();
+        var beforeSprites = bodies[blue.Id].Select(renderer => renderer.sprite).ToArray();
+        var beforeBounds = bodies[blue.Id].Select(renderer => renderer.sprite.bounds.size).ToArray();
         float baseDamage = rig.BaseDamage(gray);
         void OfferByUi(TelekineticItem keep, TelekineticItem consume)
         {
@@ -264,7 +265,8 @@ public sealed partial class TelekineticVisualCorrectionTests
         Assert.That(rig.BaseDamage(blue), Is.EqualTo(baseDamage * 1.8f).Within(.001f));
         Assert.That(rig.BaseDamage(purple), Is.EqualTo(baseDamage * 3.24f).Within(.001f));
         Assert.That(views[blue.Id].transform.localScale, Is.EqualTo(scale));
-        Assert.That(bodies[blue.Id].Select(renderer => renderer.color).ToArray(), Is.Not.EqualTo(beforeColors));
+        Assert.That(bodies[blue.Id].Select(renderer => renderer.sprite).ToArray(), Is.Not.EqualTo(beforeSprites));
+        Assert.That(bodies[blue.Id].Select(renderer => renderer.sprite.bounds.size).ToArray(), Is.EqualTo(beforeBounds));
         Assert.That(build.ValidateInventory(), Is.True);
         Subject42GoldenPathTests.AssertDirectedCacheEquivalent(rig);
         rig.CancelSelection();

@@ -7,6 +7,7 @@ namespace Subject42.Combat.Telekinetic { public sealed partial class Telekinetic
         private const int ChassisOrder=0, ModuleOrder=1, WeaponOrder=3;
         private readonly Dictionary<int,ParticleSystem[]> shotParticles=new();
         private readonly Dictionary<int,Color[]> authoredWeaponColors=new();
+        private readonly Dictionary<int,Sprite[]> authoredWeaponSprites=new();
         private void PrepareWeaponEffects(TelekineticItem item,Subject42.Combat.OrbitalStation.OrbitalModuleView view)
         {
             if (item.Kind == TelekineticPart.Saw) return;
@@ -92,6 +93,7 @@ namespace Subject42.Combat.Telekinetic { public sealed partial class Telekinetic
                 itemZones.Remove(id);
                 weaponBodies.Remove(id);
                 authoredWeaponColors.Remove(id);
+                authoredWeaponSprites.Remove(id);
                 shotParticles.Remove(id);
             }
             presentationRadius=CellSpacing*.65f;
@@ -109,6 +111,7 @@ namespace Subject42.Combat.Telekinetic { public sealed partial class Telekinetic
                         PrepareWeaponEffects(c,authoredBody); art.SetActive(true);
                         weaponBodies[c.Id]=authoredBody.Body.GetComponentsInChildren<SpriteRenderer>(true);
                         authoredWeaponColors[c.Id]=weaponBodies[c.Id].Select(renderer=>renderer.color).ToArray();
+                        authoredWeaponSprites[c.Id]=weaponBodies[c.Id].Select(renderer=>renderer.sprite).ToArray();
                     }
                     else
                     {
@@ -122,9 +125,27 @@ namespace Subject42.Combat.Telekinetic { public sealed partial class Telekinetic
                 if (UsesWeaponQuality(c) && weaponBodies.TryGetValue(c.Id, out var gradedBodies) &&
                     authoredWeaponColors.TryGetValue(c.Id, out var colors))
                 {
-                    float tint = c.Level >= 3 ? .30f : c.Level == 2 ? .18f : 0f;
+                    var originals = authoredWeaponSprites[c.Id];
                     for (int i = 0; i < gradedBodies.Length; i++)
-                        gradedBodies[i].color = Color.Lerp(colors[i], QualityColor(c.Level), tint);
+                    {
+                        var renderer = gradedBodies[i];
+                        var variant = WeaponQualityArt.Get(originals[i], c.Level);
+                        if (variant != renderer.sprite && variant != null)
+                        {
+                            renderer.sprite = variant;
+                            var properties = new MaterialPropertyBlock();
+                            renderer.GetPropertyBlock(properties);
+                            properties.SetTexture("_MainTex", variant.texture);
+                            renderer.SetPropertyBlock(properties);
+                        }
+                        renderer.color = variant == originals[i] ? Color.Lerp(colors[i], QualityColor(c.Level), .48f) : colors[i];
+                    }
+                    if (shotParticles.TryGetValue(c.Id, out var flashes) && c.Level > 1)
+                        foreach (var particle in flashes)
+                        {
+                            var main = particle.main;
+                            main.startColor = Color.Lerp(WeaponQualityArt.Energy(c.Level), Color.white, .22f);
+                        }
                 }
                 go.transform.localPosition=c.Center*CellSpacing;
                 go.transform.localRotation=Quaternion.Euler(0,0,c.IsWeapon ? ConstructorHeading(c) : 0);

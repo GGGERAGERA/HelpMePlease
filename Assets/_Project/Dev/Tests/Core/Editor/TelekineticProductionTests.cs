@@ -109,6 +109,32 @@ public sealed class TelekineticWeaponTooltipTests
         finally { Object.DestroyImmediate(owner); }
     }
 
+    [TestCase(TelekineticPart.Pistol)]
+    [TestCase(TelekineticPart.Shotgun)]
+    [TestCase(TelekineticPart.Sniper)]
+    public void WeaponQualityUsesDistinctPixelArtWithSameBounds(TelekineticPart kind)
+    {
+        var owner = new GameObject("Weapon quality art fixture");
+        try
+        {
+            var rig = CreateRig(owner);
+            Assert.That(rig.Build.TrySetPermanentField(PermanentGridProgression.DefaultMask), Is.True);
+            var weapon = rig.Build.Grant(kind);
+            var icon = typeof(TelekineticRig).GetMethod("GetItemIcon", InstanceFields, null, new[] { typeof(TelekineticItem) }, null);
+            Sprite gray = ((OrbitalRewardIconResolver.Icon)icon.Invoke(rig, new object[] { weapon })).Sprite;
+            weapon.Level = 2;
+            Sprite blue = ((OrbitalRewardIconResolver.Icon)icon.Invoke(rig, new object[] { weapon })).Sprite;
+            weapon.Level = 3;
+            Sprite purple = ((OrbitalRewardIconResolver.Icon)icon.Invoke(rig, new object[] { weapon })).Sprite;
+            Assert.That(blue, Is.Not.SameAs(gray), "The icon must differ in its pixels, not just its frame or renderer tint");
+            Assert.That(purple, Is.Not.SameAs(blue));
+            Assert.That(blue.bounds.size, Is.EqualTo(gray.bounds.size));
+            Assert.That(purple.bounds.size, Is.EqualTo(gray.bounds.size));
+            Assert.That(((OrbitalRewardIconResolver.Icon)icon.Invoke(rig, new object[] { weapon })).Sprite, Is.SameAs(purple), "Visual variants must be cached");
+        }
+        finally { Object.DestroyImmediate(owner); }
+    }
+
     [Test]
     public void DirectedProjectileQualityEnhancesTrailWithoutMutatingSharedStyle()
     {
@@ -137,7 +163,53 @@ public sealed class TelekineticWeaponTooltipTests
             Assert.That(style.TrailSeconds, Is.EqualTo(.08f));
             Assert.That(style.TrailWidth, Is.EqualTo(.05f));
             Assert.That(blueProfile.Presentation.BodySize, Is.EqualTo(grayProfile.Presentation.BodySize));
+            Assert.That(blueProfile.Presentation.VisualBodySize.magnitude, Is.GreaterThan(grayProfile.Presentation.BodySize.magnitude), "Quality changes the visible projectile without expanding its sweep");
             Assert.That(blueProfile.ProjectileVisualScale, Is.EqualTo(grayProfile.ProjectileVisualScale));
+        }
+        finally { Object.DestroyImmediate(owner); }
+    }
+
+    [Test]
+    public void DirectedPistolQualityChangesActualParticlesAndRestoresReusedShot()
+    {
+        var owner = new GameObject("Pooled pistol art fixture");
+        try
+        {
+            var rig = CreateRig(owner);
+            Assert.That(rig.Build.TrySetPermanentField(PermanentGridProgression.DefaultMask), Is.True);
+            var gun = rig.Build.Grant(TelekineticPart.Pistol);
+            Assert.That(rig.Build.Install(gun, Vector2Int.right), Is.True);
+            rig.Pistol = OrbitalPresentationConfig.Active.GetWeaponSettings(OrbitalModuleKind.Pistol);
+            var capture = typeof(TelekineticRig).GetMethod("CaptureAttack", InstanceFields);
+            var adapter = new ProductionOrbitalCombatAdapter(owner.transform, null);
+            var pool = (IEnumerable)typeof(ProductionOrbitalCombatAdapter).GetField("projectiles", InstanceFields).GetValue(adapter);
+            object Fire(int grade)
+            {
+                gun.Level = grade;
+                var attack = capture.Invoke(rig, new object[] { gun });
+                var profile = (OrbitalWeaponSettings)attack.GetType().GetField("Profile", InstanceFields).GetValue(attack);
+                adapter.SpawnRigDirectionalProjectile(Vector2.zero, Vector2.right, profile, null, 0f, gun.Id, 0);
+                return pool.Cast<object>().Single(shot => (bool)shot.GetType().GetField("Active").GetValue(shot));
+            }
+            var gray = Fire(1);
+            var particles = (ParticleSystem[])gray.GetType().GetField("Particles").GetValue(gray);
+            Assert.That(particles.Length, Is.GreaterThan(0), "The original pistol really uses particles");
+            var originalColor = particles[0].main.startColor.Evaluate(.5f,.5f);
+            float originalSize = particles[0].main.startSizeXMultiplier;
+            var hitSize = (Vector2)gray.GetType().GetField("BodySize").GetValue(gray);
+            adapter.DebugClearProjectiles();
+            var purple = Fire(3);
+            Assert.That(purple, Is.SameAs(gray));
+            var changedColor = particles[0].main.startColor.Evaluate(.5f,.5f);
+            Assert.That(changedColor.b, Is.GreaterThan(changedColor.g));
+            Assert.That(changedColor.r, Is.GreaterThan(changedColor.g));
+            Assert.That(particles[0].main.startSizeXMultiplier, Is.GreaterThan(originalSize));
+            Assert.That((Vector2)purple.GetType().GetField("BodySize").GetValue(purple), Is.EqualTo(hitSize));
+            adapter.DebugClearProjectiles();
+            Assert.That(Fire(1), Is.SameAs(gray));
+            Assert.That(particles[0].main.startColor.Evaluate(.5f,.5f), Is.EqualTo(originalColor));
+            Assert.That(particles[0].main.startSizeXMultiplier, Is.EqualTo(originalSize));
+            adapter.DebugClearProjectiles();
         }
         finally { Object.DestroyImmediate(owner); }
     }

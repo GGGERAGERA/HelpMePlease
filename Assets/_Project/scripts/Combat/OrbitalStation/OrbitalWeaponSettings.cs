@@ -16,6 +16,8 @@ public sealed class OrbitalWeaponSettings
         public Vector2 VisualBodySize;
         public bool UseAuthoredBodyColor;
         public bool UseAuthoredTrailColors;
+        [NonSerialized] public int VisualQuality;
+        [NonSerialized] public float ParticleVisualScale = 1f;
         [Min(0f)] public float TrailSeconds = .045f;
         [Min(0f)] public float TrailWidth = .035f;
         [Range(0f, 1f)] public float TrailOpacity = .3f;

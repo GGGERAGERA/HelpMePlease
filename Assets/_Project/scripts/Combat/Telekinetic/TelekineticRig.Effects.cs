@@ -86,13 +86,16 @@ namespace Subject42.Combat.Telekinetic
         private OrbitalWeaponSettings.ProjectileStyle QualityPresentation(TelekineticItem item, OrbitalWeaponSettings.ProjectileStyle style)
         {
             if (style == null || !UsesWeaponQuality(item) || item.Level < 2) return style;
-            float emphasis = item.Level >= 3 ? 1.65f : 1.28f;
-            // Per-shot presentation only: retain authored pixels and all collision dimensions.
+            float emphasis = item.Level >= 3 ? 2.15f : 1.58f;
+            float visibleScale = item.Level >= 3 ? 1.55f : 1.24f;
+            Vector2 originalVisual = style.VisualBodySize.x > 0 && style.VisualBodySize.y > 0 ? style.VisualBodySize : style.BodySize;
+            // Per-shot presentation only: body art, particles and trails change; collision stays authored.
             return new OrbitalWeaponSettings.ProjectileStyle
             {
-                Color = Color.Lerp(style.Color, QualityColor(item.Level), item.Level >= 3 ? .72f : .48f),
+                Color = WeaponQualityArt.Energy(item.Level),
                 BodySize = style.BodySize, BodySprite = style.BodySprite,
-                VisualBodySize = style.VisualBodySize, UseAuthoredBodyColor = style.UseAuthoredBodyColor,
+                VisualBodySize = originalVisual * visibleScale, UseAuthoredBodyColor = true,
+                VisualQuality = item.Level, ParticleVisualScale = visibleScale,
                 UseAuthoredTrailColors = false, TrailSeconds = style.TrailSeconds * emphasis,
                 TrailWidth = style.TrailWidth * emphasis, TrailOpacity = Mathf.Clamp01(style.TrailOpacity * emphasis)
             };

@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.Rendering.Universal;
+using Subject42.Combat.Telekinetic;
 
 namespace Subject42.Combat.OrbitalStation
 {
@@ -153,6 +155,7 @@ namespace Subject42.Combat.OrbitalStation
                 {
                     if (style.BodySprite != null) sprite.sprite = style.BodySprite;
                     if (sprite.sprite == null) continue;
+                    if (style.VisualQuality > 1) sprite.sprite = WeaponQualityArt.Get(sprite.sprite, style.VisualQuality);
                     Vector2 size = sprite.sprite.bounds.size;
                     Vector2 visual = style.VisualBodySize.x > 0 && style.VisualBodySize.y > 0 ? style.VisualBodySize : style.BodySize;
                     sprite.transform.localScale = new Vector3(visual.x / size.x, visual.y / size.y, 1f);
@@ -166,7 +169,17 @@ namespace Subject42.Combat.OrbitalStation
                     Color head = shotColor; head.a *= style.TrailOpacity;
                     Color tail = head; tail.a = 0f;
                     trail.startColor = head; trail.endColor = tail;
+                    if (style.VisualQuality > 1)
+                    {
+                        gradeTrailBlock.Clear();
+                        trail.GetPropertyBlock(gradeTrailBlock);
+                        gradeTrailBlock.SetColor("_BaseColor", Color.white);
+                        gradeTrailBlock.SetColor("_Color", Color.white);
+                        gradeTrailBlock.SetColor("_EmissionColor", shotColor * .7f);
+                        trail.SetPropertyBlock(gradeTrailBlock);
+                    }
                 }
+                if (style.VisualQuality > 1) ApplyGradedProjectileParticles(shot, style);
             }
             if (settings.Presentation == null && settings.ProjectileTrailSeconds >= 0f)
                 foreach (var trail in shot.Trails) trail.time = settings.ProjectileTrailSeconds;
@@ -228,6 +241,13 @@ namespace Subject42.Combat.OrbitalStation
             public float Damage;
             public bool Active;
             public ParticleSystem[] Particles;
+            public ParticleSystem.MinMaxGradient[] AuthoredParticleColors, AuthoredParticleLifetimeColors;
+            public ParticleSystem.MinMaxGradient[][] GradedParticleColors, GradedParticleLifetimeColors;
+            public Vector3[] AuthoredParticleSizes;
+            public Light2D[] Lights;
+            public Color[] AuthoredLightColors;
+            public float[] AuthoredLightIntensities;
+            public MaterialPropertyBlock[] AuthoredTrailBlocks;
             public TrailRenderer[] Trails;
             public SpriteRenderer[] Sprites;
             public Sprite[] AuthoredSprites;
@@ -257,6 +277,7 @@ namespace Subject42.Combat.OrbitalStation
         private readonly Transform root;
         private GameObject projectilePrefab;
         private readonly List<Projectile> projectiles = new();
+        private readonly MaterialPropertyBlock gradeTrailBlock = new();
         // Borrowed by the synchronous Arc attack until the next query on this adapter.
         private readonly List<EnemyHealth> nearestTargets = new();
         private readonly System.Comparison<EnemyHealth> nearestComparison;
@@ -295,7 +316,25 @@ namespace Subject42.Combat.OrbitalStation
 #endif
             };
             projectile.Particles = gameObject.GetComponentsInChildren<ParticleSystem>(true);
+            projectile.GradedParticleColors = new ParticleSystem.MinMaxGradient[4][];
+            projectile.GradedParticleLifetimeColors = new ParticleSystem.MinMaxGradient[4][];
+            projectile.AuthoredParticleColors = new ParticleSystem.MinMaxGradient[projectile.Particles.Length];
+            projectile.AuthoredParticleLifetimeColors = new ParticleSystem.MinMaxGradient[projectile.Particles.Length];
+            projectile.AuthoredParticleSizes = new Vector3[projectile.Particles.Length];
+            for (int i = 0; i < projectile.Particles.Length; i++)
+            {
+                var main = projectile.Particles[i].main;
+                projectile.AuthoredParticleColors[i] = main.startColor;
+                projectile.AuthoredParticleLifetimeColors[i] = projectile.Particles[i].colorOverLifetime.color;
+                projectile.AuthoredParticleSizes[i] = new Vector3(main.startSizeXMultiplier, main.startSizeYMultiplier, main.startSizeZMultiplier);
+            }
+            projectile.Lights = gameObject.GetComponentsInChildren<Light2D>(true);
+            projectile.AuthoredLightColors = new Color[projectile.Lights.Length];
+            projectile.AuthoredLightIntensities = new float[projectile.Lights.Length];
+            for (int i = 0; i < projectile.Lights.Length; i++)
+            { projectile.AuthoredLightColors[i] = projectile.Lights[i].color; projectile.AuthoredLightIntensities[i] = projectile.Lights[i].intensity; }
             projectile.Trails = gameObject.GetComponentsInChildren<TrailRenderer>(true);
+            projectile.AuthoredTrailBlocks = new MaterialPropertyBlock[projectile.Trails.Length];
             projectile.Sprites = gameObject.GetComponentsInChildren<SpriteRenderer>(true);
             projectile.AuthoredSprites = new Sprite[projectile.Sprites.Length];
             projectile.AuthoredSpriteScales = new Vector3[projectile.Sprites.Length];
@@ -314,6 +353,8 @@ namespace Subject42.Combat.OrbitalStation
                 projectile.AuthoredTrailTimes[i] = projectile.Trails[i].time;
                 projectile.AuthoredTrailWidths[i] = projectile.Trails[i].widthMultiplier;
                 projectile.AuthoredTrailColors[i] = projectile.Trails[i].colorGradient;
+                projectile.AuthoredTrailBlocks[i] = new MaterialPropertyBlock();
+                projectile.Trails[i].GetPropertyBlock(projectile.AuthoredTrailBlocks[i]);
             }
             projectile.SourcePrefab = source != null ? source : projectilePrefab;
             projectile.AuthoredScale = gameObject.transform.localScale;
@@ -451,7 +492,9 @@ namespace Subject42.Combat.OrbitalStation
                 projectile.Trails[i].time = projectile.AuthoredTrailTimes[i];
                 projectile.Trails[i].widthMultiplier = projectile.AuthoredTrailWidths[i];
                 projectile.Trails[i].colorGradient = projectile.AuthoredTrailColors[i];
+                projectile.Trails[i].SetPropertyBlock(projectile.AuthoredTrailBlocks[i]);
             }
+            RestoreProjectileParticles(projectile);
             if (projectile.Straight)
             {
                 projectile.Position = origin;
@@ -657,6 +700,88 @@ namespace Subject42.Combat.OrbitalStation
 
         private static bool IsValid(EnemyHealth enemy) =>
             enemy != null && enemy.isActiveAndEnabled && !enemy.IsDead;
+
+        private static ParticleSystem.MinMaxGradient RecolorParticleGradient(ParticleSystem.MinMaxGradient source, Color tint)
+        {
+            Color Map(Color c) => new Color(tint.r, tint.g, tint.b, c.a);
+            Gradient MapGradient(Gradient original)
+            {
+                var result = new Gradient { mode = original.mode };
+                var keys = original.colorKeys;
+                for (int i = 0; i < keys.Length; i++) keys[i].color = Map(keys[i].color);
+                result.SetKeys(keys, original.alphaKeys);
+                return result;
+            }
+            return source.mode switch
+            {
+                ParticleSystemGradientMode.TwoColors => new ParticleSystem.MinMaxGradient(Map(source.colorMin), Map(source.colorMax)),
+                ParticleSystemGradientMode.Gradient => new ParticleSystem.MinMaxGradient(MapGradient(source.gradient)),
+                ParticleSystemGradientMode.TwoGradients => new ParticleSystem.MinMaxGradient(MapGradient(source.gradientMin), MapGradient(source.gradientMax)),
+                ParticleSystemGradientMode.RandomColor => new ParticleSystem.MinMaxGradient(MapGradient(source.gradient)) { mode = ParticleSystemGradientMode.RandomColor },
+                _ => new ParticleSystem.MinMaxGradient(Map(source.color))
+            };
+        }
+
+        private static void SetParticleSize(ParticleSystem.MainModule main, Vector3 size)
+        {
+            if (main.startSize3D)
+            {
+                main.startSizeXMultiplier = size.x;
+                main.startSizeYMultiplier = size.y;
+                main.startSizeZMultiplier = size.z;
+            }
+            else main.startSizeMultiplier = size.x;
+        }
+
+        private static void RestoreProjectileParticles(Projectile projectile)
+        {
+            for (int i = 0; i < projectile.Particles.Length; i++)
+            {
+                var particle = projectile.Particles[i]; var main = particle.main;
+                main.startColor = projectile.AuthoredParticleColors[i];
+                var lifetime = particle.colorOverLifetime;
+                lifetime.color = projectile.AuthoredParticleLifetimeColors[i];
+                SetParticleSize(main, projectile.AuthoredParticleSizes[i]);
+            }
+            for (int i = 0; i < projectile.Lights.Length; i++)
+            {
+                projectile.Lights[i].color = projectile.AuthoredLightColors[i];
+                projectile.Lights[i].intensity = projectile.AuthoredLightIntensities[i];
+            }
+        }
+
+        private static void ApplyGradedProjectileParticles(Projectile projectile, OrbitalWeaponSettings.ProjectileStyle style)
+        {
+            // The authored pistol is a particle projectile, not a SpriteRenderer.
+            // Recolor its core/glow and light, retaining original gradient alpha and timing.
+            // Allocate gradient variants once per pooled object and tier, not each shot.
+            int grade = Mathf.Clamp(style.VisualQuality, 1, 3);
+            if (projectile.GradedParticleColors[grade] == null)
+            {
+                projectile.GradedParticleColors[grade] = new ParticleSystem.MinMaxGradient[projectile.Particles.Length];
+                projectile.GradedParticleLifetimeColors[grade] = new ParticleSystem.MinMaxGradient[projectile.Particles.Length];
+                for (int i = 0; i < projectile.Particles.Length; i++)
+                {
+                    projectile.GradedParticleColors[grade][i] = RecolorParticleGradient(projectile.AuthoredParticleColors[i], style.Color);
+                    projectile.GradedParticleLifetimeColors[grade][i] = RecolorParticleGradient(projectile.AuthoredParticleLifetimeColors[i], Color.white);
+                }
+            }
+            for (int i = 0; i < projectile.Particles.Length; i++)
+            {
+                var particle = projectile.Particles[i]; var main = particle.main;
+                particle.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+                main.startColor = projectile.GradedParticleColors[grade][i];
+                var lifetime = particle.colorOverLifetime;
+                lifetime.color = projectile.GradedParticleLifetimeColors[grade][i];
+                SetParticleSize(main, projectile.AuthoredParticleSizes[i] * style.ParticleVisualScale);
+                particle.Play(false);
+            }
+            for (int i = 0; i < projectile.Lights.Length; i++)
+            {
+                projectile.Lights[i].color = style.Color;
+                projectile.Lights[i].intensity = projectile.AuthoredLightIntensities[i] * Mathf.Min(1.35f,style.ParticleVisualScale);
+            }
+        }
 
         private static void RefreshProjectilePresentation(Projectile projectile)
         {
