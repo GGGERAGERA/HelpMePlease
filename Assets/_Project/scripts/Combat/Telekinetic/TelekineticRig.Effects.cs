@@ -75,8 +75,16 @@ namespace Subject42.Combat.Telekinetic
         public int ActiveSlows => slowed.Count;
         public float SlowFactor(EnemyHealth target) => slowed.TryGetValue(target,out var state)?state.Multiplier:1;
         public float CriticalFactor(TelekineticItem item) => ActiveModifiers(item).CritMultiplier;
+        private bool UsesWeaponQuality(TelekineticItem item) => Build.HasPermanentField &&
+            item.Kind is TelekineticPart.Pistol or TelekineticPart.Shotgun or TelekineticPart.Sniper;
+        private float WeaponQualityDamage(TelekineticItem item) => UsesWeaponQuality(item)
+            ? item.Level switch { 2 => 1.8f, >= 3 => 3.24f, _ => 1f }
+            : 1 + .25f * (item.Level - 1);
+        private float WeaponQualityRange(TelekineticItem item) => UsesWeaponQuality(item)
+            ? item.Level switch { 2 => 1.15f, >= 3 => 1.32f, _ => 1f } : 1f;
+
         public float BaseDamage(TelekineticItem item) => Settings(item).Damage*station.GetModuleMetaDamageMultiplier(Settings(item).Kind)*
-            (item.Kind==TelekineticPart.Saw ? station.State.ContactDamageMultiplier : station.State.ShootingDamageMultiplier)*(1+.25f*(item.Level-1));
+            (item.Kind==TelekineticPart.Saw ? station.State.ContactDamageMultiplier : station.State.ShootingDamageMultiplier)*WeaponQualityDamage(item);
         public static bool Affects(TelekineticPart module,TelekineticItem weapon) => weapon.IsWeapon &&
             (weapon.Kind!=TelekineticPart.Saw || module!=TelekineticPart.RIC && module!=TelekineticPart.Pierce);
 
@@ -105,7 +113,7 @@ namespace Subject42.Combat.Telekinetic
             {
                 Kind=s.Kind,Category=s.Category,WeaponVisual=s.WeaponVisual,ProjectileVisual=s.ProjectileVisual,
                 Presentation=s.Presentation,SweptBodySizeOverride=s.SweptBodySizeOverride,ShotSound=s.ShotSound,ProjectileVisualScale=s.ProjectileVisualScale,ProjectileTrailSeconds=s.ProjectileTrailSeconds,
-                Damage=s.Damage,FireInterval=s.FireInterval,Range=s.Range,ProjectileSpeed=s.ProjectileSpeed,ProjectileRadius=s.ProjectileRadius,
+                Damage=s.Damage,FireInterval=s.FireInterval,Range=s.Range*WeaponQualityRange(item),ProjectileSpeed=s.ProjectileSpeed,ProjectileRadius=s.ProjectileRadius,
                 BurstShots=s.BurstShots,BurstInterval=s.BurstInterval,Pellets=s.Pellets,SpreadDegrees=s.SpreadDegrees,
                 BodyPierces=s.BodyPierces+Mathf.RoundToInt(Modules.PierceBodies*modifiers.PierceStrength),
                 BypassShields=s.BypassShields || modifiers.BypassShields,

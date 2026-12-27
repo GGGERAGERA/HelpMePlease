@@ -49,6 +49,38 @@ public sealed class TelekineticWeaponTooltipTests
         return rig;
     }
 
+    [TestCase(2, 1.8f, 1.15f)]
+    [TestCase(3, 3.24f, 1.32f)]
+    public void DirectedWeaponQualityChangesDamageAndRangeOnce(int level, float damage, float range)
+    {
+        var owner = new GameObject("Directed quality fixture");
+        try
+        {
+            var rig = CreateRig(owner);
+            Assert.That(rig.Build.TrySetPermanentField(PermanentGridProgression.DefaultMask), Is.True);
+            var gun = rig.Build.Grant(TelekineticPart.Pistol);
+            Assert.That(rig.Build.Install(gun, Vector2Int.right), Is.True);
+            var capture = typeof(TelekineticRig).GetMethod("CaptureAttack", InstanceFields);
+            var before = capture.Invoke(rig, new object[] { gun });
+            var profileField = before.GetType().GetField("Profile", InstanceFields);
+            var damageField = before.GetType().GetField("Damage", InstanceFields);
+            var original = (OrbitalWeaponSettings)profileField.GetValue(before);
+            float originalDamage = (float)damageField.GetValue(before);
+            gun.Level = level;
+            var after = capture.Invoke(rig, new object[] { gun });
+            var upgraded = (OrbitalWeaponSettings)profileField.GetValue(after);
+            Assert.That((float)damageField.GetValue(after), Is.EqualTo(originalDamage * damage).Within(.001f));
+            Assert.That(upgraded.Range, Is.EqualTo(original.Range * range).Within(.001f));
+            Assert.That(upgraded.Pellets, Is.EqualTo(original.Pellets));
+            Assert.That(upgraded.FireInterval, Is.EqualTo(original.FireInterval));
+            Assert.That(upgraded.ProjectileRadius, Is.EqualTo(original.ProjectileRadius));
+            Assert.That(upgraded.SweptBodySizeOverride, Is.EqualTo(original.SweptBodySizeOverride));
+            Assert.That(rig.Settings(gun).Range, Is.EqualTo(original.Range), "Authored settings are not mutated");
+            Assert.That((float)damageField.GetValue(before), Is.EqualTo(originalDamage), "Previously captured shot remains unchanged");
+        }
+        finally { Object.DestroyImmediate(owner); }
+    }
+
     [TestCase(GameLanguage.Russian, "Дробовик", " за дробину", "В упор", "Отталкивание")]
     [TestCase(GameLanguage.English, "Shotgun", " per pellet", "Point blank", "Knockback")]
     public void FirstShotgunUsesSelectedLanguage(GameLanguage language, string name, string unit, string burst, string knockback)
