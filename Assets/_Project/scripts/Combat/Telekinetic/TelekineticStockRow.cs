@@ -11,14 +11,19 @@ namespace Subject42.Combat.Telekinetic
         [SerializeField] private RectTransform[] cells;
         [SerializeField] private GameObject hover, merge;
 
+        private TelekineticRig owner;
+        private Color labelBase;
+        private void Awake() => labelBase = label.color;
         internal TelekineticItem Item { get; private set; }
         internal RectTransform Rect => (RectTransform)transform;
 
         internal void Bind(TelekineticRig rig, TelekineticItem item)
         {
+            owner = rig;
             Item = item;
-            OrbitalRewardIconView.Set(icon, rig.GetItemIcon(item.Kind));
-            label.text = TelekineticRig.ItemName(item, !rig.Build.HasPermanentField);
+            OrbitalRewardIconView.Set(icon, rig.GetItemIcon(item));
+            label.text = TelekineticRig.ItemName(item, !rig.Build.HasPermanentField || rig.UsesWeaponQuality(item));
+            label.color = rig.UsesWeaponQuality(item) ? TelekineticRig.QualityColor(item.Level) : labelBase;
 
             // Use the rotated footprint, including parts stored after a swap.
             var min = item.Cell(0);
@@ -47,7 +52,7 @@ namespace Subject42.Combat.Telekinetic
             if (!show) return;
 
             bool hot = held == null && Item == hovered;
-            bool pair = TelekineticBuild.IsMergePair(mergeSource, Item);
+            bool pair = owner != null && owner.IsMergeTarget(mergeSource, Item);
             if (hover.activeSelf != hot) hover.SetActive(hot);
             if (merge.activeSelf != pair) merge.SetActive(pair);
         }

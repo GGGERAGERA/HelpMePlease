@@ -194,7 +194,7 @@ namespace Subject42.Combat.Telekinetic
             else if (Time.unscaledTime - rejectedAt < 2.4f)
                 panelView.Notice(rejection, error: true);
             else if (merging)
-                panelView.Notice(Text("constructor.pairHint"));
+                panelView.Notice(Text(Build.HasPermanentField ? "constructor.weaponPairHint" : "constructor.pairHint"));
             else if (Build.HasPermanentField && held == null && hovered == null && TryGetCellHint(mouse, out string hint))
                 panelView.Notice(hint);
             else if (TutorialController.Active?.Step == TutorialStep.OrbitalPlacement)
@@ -261,7 +261,7 @@ namespace Subject42.Combat.Telekinetic
                 bool projected = layout == preview && item.Id == held.Id;
                 bool lifted = held == item && moving;
                 float flash = item == flashed ? 1 - Mathf.Clamp01((now - flashAt) * 3) : 0;
-                bool candidate = merging && TelekineticBuild.IsMergePair(selected, item);
+                bool candidate = merging && IsMergeTarget(selected, item);
                 bool inspecting = item == focus || inspectedLinks.Contains(item);
                 Color outline = projected || candidate ? Good :
                     Build.HasPermanentField ? (item == selected ? Amber : inspecting ? Cyan : FrameTint(item.Kind)) :
@@ -292,12 +292,15 @@ namespace Subject42.Combat.Telekinetic
                     Link(corner - new Vector2(4, 4), corner + new Vector2(4, 4), Bad, 2);
                     Link(corner - new Vector2(4, -4), corner + new Vector2(4, -4), Bad, 2);
                 }
-                if (item.Level > 1)
+                if (item.Level > 1 || UsesWeaponQuality(item))
                 {
                     var badge = new Rect(CellRect(item.Position).min + Vector2.one * 2, new Vector2(21, 18));
                     Fill(badge, OpenTile);
                     Border(badge, AreaBorder, 1);
+                    var previousColor = levelStyle.normal.textColor;
+                    if (UsesWeaponQuality(item)) levelStyle.normal.textColor = QualityColor(item.Level);
                     GUI.Label(badge, TelekineticBuild.Roman(item.Level), levelStyle);
+                    levelStyle.normal.textColor = previousColor;
                 }
             }
 
@@ -409,7 +412,7 @@ namespace Subject42.Combat.Telekinetic
                             else if (selected != null) Feedback(selected, Rotate(selected));
                             break;
                         case KeyCode.Delete: StowSelected(); break;
-                        case KeyCode.M when held == null && !Build.HasPermanentField: ToggleMerge(); break;
+                        case KeyCode.M when held == null: ToggleMerge(); break;
                         case KeyCode.F when !UsesDirectedAim: AutoRotate = !AutoRotate; break;
                         default: return;
                     }
@@ -422,7 +425,7 @@ namespace Subject42.Combat.Telekinetic
         {
             held = item;
             legalDropItem = null;
-            selected = fromReserve ? null : item;
+            selected = fromReserve && !Build.HasPermanentField ? null : item;
             heldFromReserve = fromReserve;
             canStowHeld = !fromReserve && Build.CanRemove(item);
             heldOffset = cell - item.Position;
@@ -603,9 +606,16 @@ namespace Subject42.Combat.Telekinetic
             Link(rect.center - opposite, rect.center + opposite, Bad, 2);
         }
 
+        internal bool IsMergeTarget(TelekineticItem source, TelekineticItem target) => Build.HasPermanentField
+            ? Build.CanMergeWeapons(source, target) : TelekineticBuild.IsMergePair(source, target);
+
+        internal bool CanStartMerge(TelekineticItem selection) => selection != null &&
+            (Build.HasPermanentField ? Build.Items.Concat(Build.Reserve).Any(item => IsMergeTarget(selection, item))
+                : selection.CanMerge && selection.Level < 3);
+
         internal void ToggleMerge()
         {
-            merging = !Build.HasPermanentField && !merging && selected != null && selected.CanMerge && selected.Level < 3;
+            merging = !merging && CanStartMerge(selected);
             rejectedAt = -10;
         }
 
@@ -614,11 +624,12 @@ namespace Subject42.Combat.Telekinetic
             bool merged = Merge(selected, target);
             Feedback(selected, merged);
             if (merged) merging = false;
+            else if (Build.HasPermanentField) rejection = Text("constructor.weaponMergeInvalid");
         }
 
         internal void StowSelected()
         {
-            if (selected == null || held != null) return;
+            if (selected == null || held != null || !Build.IsInstalled(selected)) return;
             if (Remove(selected))
             {
                 Feedback(selected, true);
@@ -770,7 +781,7 @@ namespace Subject42.Combat.Telekinetic
         {
             var matrix = GUI.matrix;
             if (item.IsWeapon) RotateUiAroundPivot(-ConstructorHeading(item), point);
-            DrawIcon(new Rect(point - Vector2.one * (size * .5f), Vector2.one * size), item.Kind);
+            DrawIcon(new Rect(point - Vector2.one * (size * .5f), Vector2.one * size), item);
             GUI.matrix = matrix;
         }
 

@@ -50,9 +50,11 @@ namespace Subject42.Combat.Telekinetic
         private float displayedStep;
         private bool gridDirty = true;
         private bool autoRotate, pairing;
+        private Color itemNameBase;
 
         private void Awake()
         {
+            itemNameBase = itemName.color;
             boardTiles = new Image[cells.Length];
             for (int i = 0; i < cells.Length; i++) boardTiles[i] = cells[i].root.GetComponent<Image>();
             close.onClick.AddListener(() => rig.SetEditing(false));
@@ -162,8 +164,9 @@ namespace Subject42.Combat.Telekinetic
             details.SetActive(item != null);
             if (item != null)
             {
-                OrbitalRewardIconView.Set(icon, rig.GetItemIcon(item.Kind));
-                itemName.text = TelekineticRig.ItemName(item, !rig.Build.HasPermanentField);
+                OrbitalRewardIconView.Set(icon, rig.GetItemIcon(item));
+                itemName.text = TelekineticRig.ItemName(item, !rig.Build.HasPermanentField || rig.UsesWeaponQuality(item));
+                itemName.color = rig.UsesWeaponQuality(item) ? TelekineticRig.QualityColor(item.Level) : itemNameBase;
                 angle.text = !rig.UsesDirectedAim && item.IsWeapon && item.Kind != TelekineticPart.Saw
                     ? $"{Mathf.Repeat(item.Heading, 360):0.#}°" : "";
                 effect.text = rig.DescribeItem(item, layout, out string improvement);
@@ -180,7 +183,7 @@ namespace Subject42.Combat.Telekinetic
                 slot.label.gameObject.SetActive(visible);
                 if (!visible) continue;
                 var neighbour = neighbours[i];
-                OrbitalRewardIconView.Set(slot.icon, rig.GetItemIcon(neighbour.Kind));
+                OrbitalRewardIconView.Set(slot.icon, rig.GetItemIcon(neighbour));
                 slot.label.text = TelekineticRig.ItemName(neighbour, !rig.Build.HasPermanentField);
             }
         }
@@ -197,9 +200,9 @@ namespace Subject42.Combat.Telekinetic
                 pairing = merging;
                 mergeLabel.text = "M   " + Text(merging ? "constructor.pair" : "constructor.merge");
             }
-            bool canMerge = !rig.Build.HasPermanentField && selection != null && selection.CanMerge && selection.Level < 3;
+            bool canMerge = rig.CanStartMerge(selection);
             if (merge.gameObject.activeSelf != canMerge) merge.gameObject.SetActive(canMerge);
-            bool canStow = selection != null && !merging;
+            bool canStow = selection != null && !merging && rig.Build.IsInstalled(selection);
             if (stow.gameObject.activeSelf != canStow) stow.gameObject.SetActive(canStow);
         }
 

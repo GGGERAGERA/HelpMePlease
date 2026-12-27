@@ -25,9 +25,25 @@ namespace Subject42.Combat.Telekinetic
         internal OrbitalRewardIconResolver.Icon GetItemIcon(TelekineticPart kind) =>
             new(PartSprite(kind), kind == TelekineticPart.FR ? Color.white : PartColor(kind), WeaponKind(kind));
 
-        private void DrawIcon(Rect rect, TelekineticPart kind)
+        internal static Color QualityColor(int level) => level switch
         {
-            var icon = GetItemIcon(kind);
+            2 => new Color32(94, 177, 255, 255),
+            >= 3 => new Color32(197, 137, 255, 255),
+            _ => new Color32(179, 190, 196, 255)
+        };
+
+        internal OrbitalRewardIconResolver.Icon GetItemIcon(TelekineticItem item)
+        {
+            var icon = GetItemIcon(item.Kind);
+            if (!UsesWeaponQuality(item) || item.Level < 2) return icon;
+            return new OrbitalRewardIconResolver.Icon(icon.Sprite,
+                Color.Lerp(icon.ImageTint, QualityColor(item.Level), item.Level >= 3 ? .30f : .18f));
+        }
+
+        private void DrawIcon(Rect rect, TelekineticPart kind) => DrawIcon(rect, GetItemIcon(kind));
+        private void DrawIcon(Rect rect, TelekineticItem item) => DrawIcon(rect, GetItemIcon(item));
+        private static void DrawIcon(Rect rect, OrbitalRewardIconResolver.Icon icon)
+        {
             Vector2 size = icon.Sprite.textureRect.size;
             size *= Mathf.Min(rect.width / size.x, rect.height / size.y);
             DrawSprite(new Rect(rect.center - size * .5f, size), icon.Sprite, icon.ImageTint);

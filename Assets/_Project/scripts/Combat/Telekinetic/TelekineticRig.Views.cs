@@ -6,6 +6,7 @@ namespace Subject42.Combat.Telekinetic { public sealed partial class Telekinetic
         // Local bands inside the rig; authored gun groups retain their own internal ordering.
         private const int ChassisOrder=0, ModuleOrder=1, WeaponOrder=3;
         private readonly Dictionary<int,ParticleSystem[]> shotParticles=new();
+        private readonly Dictionary<int,Color[]> authoredWeaponColors=new();
         private void PrepareWeaponEffects(TelekineticItem item,Subject42.Combat.OrbitalStation.OrbitalModuleView view)
         {
             if (item.Kind == TelekineticPart.Saw) return;
@@ -90,6 +91,7 @@ namespace Subject42.Combat.Telekinetic { public sealed partial class Telekinetic
                 views.Remove(id);
                 itemZones.Remove(id);
                 weaponBodies.Remove(id);
+                authoredWeaponColors.Remove(id);
                 shotParticles.Remove(id);
             }
             presentationRadius=CellSpacing*.65f;
@@ -106,6 +108,7 @@ namespace Subject42.Combat.Telekinetic { public sealed partial class Telekinetic
                         var authoredBody=art.GetComponent<Subject42.Combat.OrbitalStation.OrbitalModuleView>();
                         PrepareWeaponEffects(c,authoredBody); art.SetActive(true);
                         weaponBodies[c.Id]=authoredBody.Body.GetComponentsInChildren<SpriteRenderer>(true);
+                        authoredWeaponColors[c.Id]=weaponBodies[c.Id].Select(renderer=>renderer.color).ToArray();
                     }
                     else
                     {
@@ -115,6 +118,13 @@ namespace Subject42.Combat.Telekinetic { public sealed partial class Telekinetic
                         node.sortingLayerID=visualLayer; node.sortingOrder=ModuleOrder;
                         body.localScale=Vector3.one*.4f;
                     }
+                }
+                if (UsesWeaponQuality(c) && weaponBodies.TryGetValue(c.Id, out var gradedBodies) &&
+                    authoredWeaponColors.TryGetValue(c.Id, out var colors))
+                {
+                    float tint = c.Level >= 3 ? .30f : c.Level == 2 ? .18f : 0f;
+                    for (int i = 0; i < gradedBodies.Length; i++)
+                        gradedBodies[i].color = Color.Lerp(colors[i], QualityColor(c.Level), tint);
                 }
                 go.transform.localPosition=c.Center*CellSpacing;
                 go.transform.localRotation=Quaternion.Euler(0,0,c.IsWeapon ? ConstructorHeading(c) : 0);

@@ -81,6 +81,66 @@ public sealed class TelekineticWeaponTooltipTests
         finally { Object.DestroyImmediate(owner); }
     }
 
+    [Test]
+    public void DirectedMergeModeCanStartFromStockAndCancelWithoutConsumption()
+    {
+        var owner = new GameObject("Directed merge UI fixture");
+        try
+        {
+            var rig = CreateRig(owner);
+            Assert.That(rig.Build.TrySetPermanentField(PermanentGridProgression.DefaultMask), Is.True);
+            var heldGun = rig.Build.Grant(TelekineticPart.Pistol);
+            var other = rig.Build.Grant(TelekineticPart.Pistol);
+            var begin = typeof(TelekineticRig).GetMethod("BeginHold", InstanceFields);
+            var selected = typeof(TelekineticRig).GetField("selected", InstanceFields);
+            var held = typeof(TelekineticRig).GetField("held", InstanceFields);
+            var merging = typeof(TelekineticRig).GetField("merging", InstanceFields);
+            var toggle = typeof(TelekineticRig).GetMethod("ToggleMerge", InstanceFields);
+            begin.Invoke(rig, new object[] { heldGun, heldGun.Position, true, Vector2.zero });
+            Assert.That(selected.GetValue(rig), Is.SameAs(heldGun), "Stock can be selected without installing");
+            held.SetValue(rig, null);
+            string before = JsonUtility.ToJson(rig.Build);
+            toggle.Invoke(rig, null);
+            Assert.That(merging.GetValue(rig), Is.True);
+            Assert.That(rig.Build.Reserve, Does.Contain(other));
+            Assert.That(JsonUtility.ToJson(rig.Build), Is.EqualTo(before));
+            Assert.That(rig.CancelSelection(), Is.True);
+            Assert.That(merging.GetValue(rig), Is.False);
+            Assert.That(JsonUtility.ToJson(rig.Build), Is.EqualTo(before));
+        }
+        finally { Object.DestroyImmediate(owner); }
+    }
+
+    [Test]
+    public void DirectedProjectileQualityEnhancesTrailWithoutMutatingSharedStyle()
+    {
+        var owner = new GameObject("Directed projectile quality fixture");
+        try
+        {
+            var rig = CreateRig(owner);
+            Assert.That(rig.Build.TrySetPermanentField(PermanentGridProgression.DefaultMask), Is.True);
+            var gun = rig.Build.Grant(TelekineticPart.Pistol);
+            Assert.That(rig.Build.Install(gun, Vector2Int.right), Is.True);
+            var style = new OrbitalWeaponSettings.ProjectileStyle { TrailSeconds = .08f, TrailWidth = .05f };
+            rig.Pistol.Presentation = style;
+            var capture = typeof(TelekineticRig).GetMethod("CaptureAttack", InstanceFields);
+            var gray = capture.Invoke(rig, new object[] { gun });
+            var profileField = gray.GetType().GetField("Profile", InstanceFields);
+            var grayProfile = (OrbitalWeaponSettings)profileField.GetValue(gray);
+            gun.Level = 2;
+            var blue = capture.Invoke(rig, new object[] { gun });
+            var blueProfile = (OrbitalWeaponSettings)profileField.GetValue(blue);
+            Assert.That(blueProfile.Presentation, Is.Not.SameAs(style));
+            Assert.That(blueProfile.Presentation.TrailSeconds, Is.GreaterThan(grayProfile.Presentation.TrailSeconds));
+            Assert.That(blueProfile.Presentation.TrailWidth, Is.GreaterThan(grayProfile.Presentation.TrailWidth));
+            Assert.That(style.TrailSeconds, Is.EqualTo(.08f));
+            Assert.That(style.TrailWidth, Is.EqualTo(.05f));
+            Assert.That(blueProfile.Presentation.BodySize, Is.EqualTo(grayProfile.Presentation.BodySize));
+            Assert.That(blueProfile.ProjectileVisualScale, Is.EqualTo(grayProfile.ProjectileVisualScale));
+        }
+        finally { Object.DestroyImmediate(owner); }
+    }
+
     [TestCase(GameLanguage.Russian, "Дробовик", " за дробину", "В упор", "Отталкивание")]
     [TestCase(GameLanguage.English, "Shotgun", " per pellet", "Point blank", "Knockback")]
     public void FirstShotgunUsesSelectedLanguage(GameLanguage language, string name, string unit, string burst, string knockback)
@@ -185,7 +245,7 @@ public sealed class TelekineticWeaponTooltipTests
                 Assert.That(actual, Is.EqualTo(expected).Within(.001f));
                 var tooltip = (string)typeof(TelekineticRig).GetMethod("CompactEffect", InstanceFields).Invoke(rig, new object[] { pistol });
                 Assert.That(tooltip.Split('\n'), Does.Contain($"Урон: {expected:0.##}"));
-                Assert.That(tooltip.Split('\n').Count(line => line == "DMG I"), Is.EqualTo(connectedModules));
+                Assert.That(tooltip.Split('\n').Count(line => line == TelekineticBuild.LocalizedLabel(TelekineticPart.DMG) + " I"), Is.EqualTo(connectedModules));
             }
 
             AssertDamage(1.5f, 1);

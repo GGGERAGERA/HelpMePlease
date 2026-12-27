@@ -2272,6 +2272,12 @@ MonoBehaviour:
   - key: constructor.pairHint
     ru: "Выберите такой же модуль на поле или в запасе   ·   M — отмена"
     en: "Choose a matching module on the grid or in reserve   ·   M — cancel"
+  - key: constructor.weaponPairHint
+    ru: "Выберите оружие того же типа и качества · M — отмена"
+    en: "Choose a weapon of the same type and quality · M — cancel"
+  - key: constructor.weaponMergeInvalid
+    ru: "Оружие не подходит или потеряется связь с ядром"
+    en: "Weapon does not match or would disconnect the build"
   - key: constructor.stowHint
     ru: "Delete — в запас"
     en: "Delete — send to reserve"

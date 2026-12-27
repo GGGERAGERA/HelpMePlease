@@ -75,13 +75,27 @@ namespace Subject42.Combat.Telekinetic
         public int ActiveSlows => slowed.Count;
         public float SlowFactor(EnemyHealth target) => slowed.TryGetValue(target,out var state)?state.Multiplier:1;
         public float CriticalFactor(TelekineticItem item) => ActiveModifiers(item).CritMultiplier;
-        private bool UsesWeaponQuality(TelekineticItem item) => Build.HasPermanentField &&
+        internal bool UsesWeaponQuality(TelekineticItem item) => Build.HasPermanentField &&
             item.Kind is TelekineticPart.Pistol or TelekineticPart.Shotgun or TelekineticPart.Sniper;
         private float WeaponQualityDamage(TelekineticItem item) => UsesWeaponQuality(item)
             ? item.Level switch { 2 => 1.8f, >= 3 => 3.24f, _ => 1f }
             : 1 + .25f * (item.Level - 1);
         private float WeaponQualityRange(TelekineticItem item) => UsesWeaponQuality(item)
             ? item.Level switch { 2 => 1.15f, >= 3 => 1.32f, _ => 1f } : 1f;
+
+        private OrbitalWeaponSettings.ProjectileStyle QualityPresentation(TelekineticItem item, OrbitalWeaponSettings.ProjectileStyle style)
+        {
+            if (style == null || !UsesWeaponQuality(item) || item.Level < 2) return style;
+            float emphasis = item.Level >= 3 ? 1.65f : 1.28f;
+            // Per-shot presentation only: retain authored pixels and all collision dimensions.
+            return new OrbitalWeaponSettings.ProjectileStyle
+            {
+                Color = style.Color, BodySize = style.BodySize, BodySprite = style.BodySprite,
+                VisualBodySize = style.VisualBodySize, UseAuthoredBodyColor = style.UseAuthoredBodyColor,
+                UseAuthoredTrailColors = style.UseAuthoredTrailColors, TrailSeconds = style.TrailSeconds * emphasis,
+                TrailWidth = style.TrailWidth * emphasis, TrailOpacity = Mathf.Clamp01(style.TrailOpacity * emphasis)
+            };
+        }
 
         public float BaseDamage(TelekineticItem item) => Settings(item).Damage*station.GetModuleMetaDamageMultiplier(Settings(item).Kind)*
             (item.Kind==TelekineticPart.Saw ? station.State.ContactDamageMultiplier : station.State.ShootingDamageMultiplier)*WeaponQualityDamage(item);
@@ -112,7 +126,7 @@ namespace Subject42.Combat.Telekinetic
             var profile=new OrbitalWeaponSettings
             {
                 Kind=s.Kind,Category=s.Category,WeaponVisual=s.WeaponVisual,ProjectileVisual=s.ProjectileVisual,
-                Presentation=s.Presentation,SweptBodySizeOverride=s.SweptBodySizeOverride,ShotSound=s.ShotSound,ProjectileVisualScale=s.ProjectileVisualScale,ProjectileTrailSeconds=s.ProjectileTrailSeconds,
+                Presentation=QualityPresentation(item, s.Presentation),SweptBodySizeOverride=s.SweptBodySizeOverride,ShotSound=s.ShotSound,ProjectileVisualScale=s.ProjectileVisualScale,ProjectileTrailSeconds=s.ProjectileTrailSeconds,
                 Damage=s.Damage,FireInterval=s.FireInterval,Range=s.Range*WeaponQualityRange(item),ProjectileSpeed=s.ProjectileSpeed,ProjectileRadius=s.ProjectileRadius,
                 BurstShots=s.BurstShots,BurstInterval=s.BurstInterval,Pellets=s.Pellets,SpreadDegrees=s.SpreadDegrees,
                 BodyPierces=s.BodyPierces+Mathf.RoundToInt(Modules.PierceBodies*modifiers.PierceStrength),
