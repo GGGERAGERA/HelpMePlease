@@ -226,12 +226,70 @@ public sealed class Subject42GoldenPathTests
         yield return PlayDirectedRoute();
     }
 
-    private static IEnumerator PlayDirectedRoute()
+    // Opt in with -demoAudit. Each pair uses a fresh production profile, identical seed,
+    // movement and draft policy. Decisions and subsequent drops can diverge after combat.
+    private static readonly int[] AuditCases = Enumerable.Range(0, 16).ToArray();
+
+    [UnityTest, Timeout(480000)]
+    public IEnumerator DemoAudit([ValueSource(nameof(AuditCases))] int sample)
     {
-        GameplayRandom.Begin(49);
+        if (!System.Environment.GetCommandLineArgs().Contains("-demoAudit"))
+            Assert.Ignore("Manual demo run comparison");
+        PrepareStartScreen();
+        yield return new EnterPlayMode();
+        yield return PlayDirectedRoute(new Audit(sample));
+    }
+
+    private sealed class Audit
+    {
+        public readonly int Index;
+        public int Seed => 49 + Index / 2 * 17;
+        public bool FixedAim => Index % 2 == 1;
+        public bool LongRoute => Index / 2 % 2 != 0;
+        public TelekineticPart Focus => (Index / 4) switch
+        {
+            0 => TelekineticPart.Pistol,
+            1 => TelekineticPart.Shotgun,
+            2 => TelekineticPart.Sniper,
+            _ => TelekineticPart.FR
+        };
+        public int MaxWeapon = 1, MaxModule, Merges, Offers;
+        public float PhaseStart = -1;
+        public Audit(int index) => Index = index;
+        public void Note(string line) => Debug.Log($"[DemoAudit] {Index} {line}");
+        public int Score(TelekineticBuild build, UpgradeData card) =>
+            card is OrbitalRewardData orbital && OrbitalRewardProvider.GetRigPart(orbital.RewardKind) == Focus
+            && build.Items.Concat(build.Reserve).Where(p => p.Kind == Focus).Sum(p => 1 << (p.Level - 1)) < 4
+                ? 3000 : PartScore(build, card);
+
+        public void Combine(TelekineticRig rig)
+        {
+            var build = rig.Build;
+            // Do not dismantle a working board. First use a spare, then compact the reserve.
+            for (int level = 1; level <= 2; level++)
+            foreach (var donor in build.Reserve.Where(p => p.Level == level).ToArray())
+            {
+                if (!build.Reserve.Contains(donor)) continue;
+                var keep = build.Items.Concat(build.Reserve).FirstOrDefault(p =>
+                    p != donor && p.Kind == donor.Kind && p.Level == level);
+                if (keep != null && rig.Merge(keep, donor))
+                {
+                    Merges++;
+                    if (keep.IsWeapon) MaxWeapon = Mathf.Max(MaxWeapon, keep.Level);
+                    else MaxModule = Mathf.Max(MaxModule, keep.Level);
+                    Note($"merge={keep.Kind}.{keep.Level}");
+                }
+            }
+        }
+    }
+
+    private static IEnumerator PlayDirectedRoute(Audit audit = null)
+    {
+        GameplayRandom.Begin(audit?.Seed ?? 49);
+        audit?.Note($"seed={audit.Seed} fixed={audit.FixedAim} focus={audit.Focus} longer={audit.LongRoute}");
         Object.FindFirstObjectByType<StartScreenController>().Begin();
         yield return AwaitBunker();
-        Assert.That(PermanentGridProgression.TryPurchase(CurrencyManager.Instance, new Vector2Int(2, 0), 50), Is.True);
+        if (audit == null) Assert.That(PermanentGridProgression.TryPurchase(CurrencyManager.Instance, new Vector2Int(2, 0), 50), Is.True);
         string mask = PermanentGridProgression.ReadMask();
         int gold = CurrencyManager.Instance.TotalGold;
         yield return Launch();
@@ -244,10 +302,16 @@ public sealed class Subject42GoldenPathTests
         {
             for (int sector = 1; sector <= RunRoute.FinalSector; sector++)
             {
+                int before = rewardCount;
                 var node = run.CurrentSector.RouteNode;
                 var player = Object.FindFirstObjectByType<CharacterSpawner>();
                 var station = player.Station;
                 var rig = station.Rig;
+                if (audit != null && sector == 1)
+                {
+                    Assert.That(rig.Build.Reserve, Is.Empty);
+                    Assert.That(rig.Build.Items.Single().Kind, Is.EqualTo(TelekineticPart.Pistol));
+                }
                 var movement = player.SpawnedPlayer.GetComponent<CharacterMovement2D>();
                 var health = player.SpawnedPlayer.GetComponent<PlayerHealth>();
                 var flow = RunFlowController.Instance;
@@ -269,24 +333,41 @@ public sealed class Subject42GoldenPathTests
                         lastPressure = run.ThreatValue;
                         lastInstalled = rig.Build.Items.Count;
                         lastReserve = rig.Build.Reserve.Count;
-                        if (flow.FinalBoss != null) lastBossHp = flow.FinalBoss.CurrentHealth;
+                        if (flow.FinalBoss != null)
+                        {
+                            lastBossHp = flow.FinalBoss.CurrentHealth;
+                            if (audit != null && audit.PhaseStart < 0 && flow.FinalBoss.GetComponent<BossRocketAttack>().SecondPhase)
+                                audit.PhaseStart = Time.time;
+                        }
                         if (manager.IsChoosingUpgrade && manager.DebugCurrentChoices.Count > 0)
                         {
                             requestShift = false;
                             bot.Pause("Choosing build");
                             int oldCount = rig.Build.Items.Count + rig.Build.Reserve.Count;
                             var cards = manager.DebugCurrentChoices.ToArray();
-                            int selected = Enumerable.Range(0, cards.Length).OrderByDescending(i => PartScore(rig.Build, cards[i])).First();
+                            int selected = Enumerable.Range(0, cards.Length).OrderByDescending(i => audit?.Score(rig.Build, cards[i]) ?? PartScore(rig.Build, cards[i])).First();
+                            if (audit != null)
+                            {
+                                var offered = cards.OfType<OrbitalRewardData>().Select(c => OrbitalRewardProvider.GetRigPart(c.RewardKind)).ToArray();
+                                if (offered.Contains(audit.Focus)) audit.Offers++;
+                                audit.Note($"S{sector} t={lastElapsed:F1} cards={string.Join(",", offered)} pick={selected}");
+                            }
                             if (manager.DebugSelectCurrentChoice(selected))
                             {
                                 yield return null;
+                                if (audit != null && health.IsDead)
+                                {
+                                    rewardCount++;
+                                    break;
+                                }
                                 Assert.That(rig.Editing, Is.False, "Normal reward must not force Tab.");
                                 Assert.That(rig.Build.Items.Count + rig.Build.Reserve.Count, Is.EqualTo(oldCount + 1));
                                 rewardCount++;
-                                if (rig.Build.Reserve.Any(part => FindPlacement(rig.Build, part.Kind).HasValue) &&
+                                if ((audit != null || rig.Build.Reserve.Any(part => FindPlacement(rig.Build, part.Kind).HasValue)) &&
                                     station.InputOwner.TryToggleConstructor())
                                 {
                                     optionalBuilds++;
+                                    audit?.Combine(rig);
                                     foreach (var part in rig.Build.Reserve.OrderByDescending(p => PartPreference(rig.Build, p.Kind)).ToArray())
                                     {
                                         var place = FindPlacement(rig.Build, part.Kind);
@@ -304,7 +385,7 @@ public sealed class Subject42GoldenPathTests
                         if (flow.Phase is RunPhase.NormalSector or RunPhase.FinalBossCombat)
                         {
                             if (!station.BulletTime.IsActive && station.InputOwner.BulletTimeBlend < .001f)
-                                Time.timeScale = 4f; // Accelerate the simulation, not sector deadlines or damage.
+                                Time.timeScale = audit == null ? 4f : 6f; // Accelerate the simulation, not sector deadlines or damage.
                             var relay = events?.SpawnedEvents.OfType<OrbitalRelayEvent>().FirstOrDefault(e => e != null && e.IsStarted && !e.IsCompleted && e.ActiveNode != null);
                             var target = flow.FinalBoss != null && !flow.FinalBoss.IsDead ? flow.FinalBoss :
                                 EnemyHealth.ActiveInstances.Where(e => e != null && !e.IsDead)
@@ -312,6 +393,8 @@ public sealed class Subject42GoldenPathTests
                             if (relay != null && !flow.IsExitUnlocked && health.CurrentHealth > health.MaxHealth * .65f)
                                 station.TestRigAimWorld = relay.ActiveNode.transform.position;
                             else if (target != null) station.TestRigAimWorld = target.transform.position;
+                            if (audit?.FixedAim == true)
+                                station.TestRigAimWorld = (Vector2)player.SpawnedPlayer.transform.position + Vector2.right * 6;
                             if (Time.time >= nextThink)
                             {
                                 nextThink = Time.time + .12f;
@@ -331,8 +414,23 @@ public sealed class Subject42GoldenPathTests
                     }
                     requestShift = false;
                     if (station != null) { station.TestRigAimWorld = null; station.LabShiftInput = null; station.InputOwner?.ReleaseBulletTime(); station.BulletTime.Release(); }
-                    Time.timeScale = 1f;
+                    if (health == null || !health.IsDead) Time.timeScale = 1f;
                     Debug.Log($"[LiveRoute] S{sector}: hp={lastHp:F1}, elapsed={lastElapsed:F1}, pressure={lastPressure:F1}, bossHP={lastBossHp:F1}, kills={run.GetCurrentRunKills()}, parts={lastInstalled}/{lastReserve}, rewards={rewardCount}, victory={victoryCount}, bot={bot.State}");
+                    if (audit != null)
+                    {
+                        bool died = health != null && health.IsDead;
+                        float phase = audit.PhaseStart < 0 ? 0 : Time.time - audit.PhaseStart;
+                        audit.Note($"sector={sector} duration={node.DurationSeconds} end={lastElapsed:F1} hp={(died ? 0 : lastHp):F1} kills={run.GetCurrentRunKills()} rewards={rewardCount-before} offers={audit.Offers} merges={audit.Merges} weapon={audit.MaxWeapon} module={audit.MaxModule} phase={phase:F2} boss={lastBossHp:F1} win={victoryCount} dead={died}");
+                        if (died)
+                        {
+                            var death = Object.FindFirstObjectByType<DeathResultPresentation>();
+                            yield return CoreTestSupport.Await(() => Field<RectTransform>(death, "window").gameObject.activeInHierarchy);
+                            Click(Field<Button>(death, "bunkerButton"));
+                            yield return AwaitBunker();
+                            audit.Note("returned=death");
+                            yield break;
+                        }
+                    }
                     if (sector == RunRoute.FinalSector)
                         Assert.That(victoryCount, Is.EqualTo(1), $"Boss was not defeated; last HP={lastHp:F1}, boss HP={lastBossHp:F1}.");
                     else
@@ -345,7 +443,7 @@ public sealed class Subject42GoldenPathTests
                 if (sector < RunRoute.FinalSector)
                 {
                     yield return CoreTestSupport.Await(() => Object.FindFirstObjectByType<LevelChoiceManager>() is { IsChoosing: true });
-                    yield return EnterSector(node.Next.OrderBy(n => n.DurationSeconds).First());
+                    yield return EnterSector(node.Next.OrderBy(n => audit?.LongRoute == true ? -n.DurationSeconds : n.DurationSeconds).First());
                 }
             }
         }
@@ -359,9 +457,14 @@ public sealed class Subject42GoldenPathTests
         var summary = Field<RunSummary>(presenter, "displayedSummary");
         Assert.That(summary.EndReason, Is.EqualTo(RunEndReason.Victory));
         Assert.That(summary.CompletedLevels, Is.EqualTo(RunRoute.FinalSector));
-        Assert.That(summary.GridUnlockedCells, Is.EqualTo(9));
+        Assert.That(summary.GridUnlockedCells, Is.EqualTo(audit == null ? 9 : 8));
         Assert.That(goldAtVictory, Is.GreaterThanOrEqualTo(gold)); Assert.That(CurrencyManager.Instance.TotalGold, Is.EqualTo(goldAtVictory + summary.GoldEarned));
         Assert.That(run.EndRun(RunEndReason.Victory, id), Is.Null);
+        if (audit != null)
+        {
+            audit.Note($"returned=victory gold={summary.GoldEarned} cores={summary.Cores.Total}");
+            yield break;
+        }
         yield return Launch();
         Assert.That(run.ThreatValue, Is.Zero.Within(.1f));
         Assert.That(run.OrbitalStationState.Telekinetic.PermanentField, Is.EqualTo(mask));
