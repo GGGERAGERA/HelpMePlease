@@ -52,13 +52,40 @@ public sealed class DeathResultPresentation : MonoBehaviour
         displayedSummary = null;
         if (backdrop != null && viewValid) backdrop.color = resultBackdrop;
     }
+    private string retryHint;
+
+    private static string ChooseRetryHint(RunSummary summary)
+    {
+        if (summary.IsTrial || summary.SectorNumber == RunRoute.TutorialSector || summary.GridUnlockedCells <= 0)
+            return null;
+        if (RunFlowController.Instance?.FinalBoss is { } boss && boss != null)
+            return boss.GetComponent<BossRocketAttack>() is { SecondPhase: true }
+                ? "retry.guardianLead" : "retry.guardian";
+        var build = RunStateManager.Instance?.OrbitalStationState?.Telekinetic;
+        if (build != null)
+        {
+            foreach (var donor in build.Reserve)
+            {
+                foreach (var keep in build.Items)
+                    if (build.CanMergeQuality(keep, donor)) return "retry.merge";
+                foreach (var keep in build.Reserve)
+                    if (build.CanMergeQuality(keep, donor)) return "retry.merge";
+            }
+            if (build.Reserve.Count > 0) return "retry.reserve";
+        }
+        if (summary.OrbitalModuleCount == 0) return "retry.connect";
+        if (summary.Kills < 5) return "retry.aim";
+        return summary.Cores?.Total > 0 ? "retry.invest" : "retry.dodge";
+    }
+
     private void RefreshLanguage(GameLanguage language)
     {
         if (!viewValid || displayedSummary == null) return;
         if (subject != null) subjectName.text = $"{subject.LocalizedName.ToUpperInvariant()}   /   {(int)subject.Id:00}";
         sector.text = displayedSummary.IsTrial ? string.Format(LocalizationService.EnsureExists().Get("trial.death.wave"), Mathf.Min(3, (int)displayedSummary.RunTime / TrialSession.WaveDuration + 1)) : displayedSummary.SectorNumber == RunRoute.TutorialSector ? LocalizationService.EnsureExists().Get("run.tutorialSectorLabel") : string.Format(LocalizationService.EnsureExists().Get("hud.sector"),
             Mathf.Clamp(displayedSummary.SectorNumber, 1, RunRoute.TotalSectors), RunRoute.TotalSectors);
-        comment.text = AICommentGenerator.GetComment(false);
+        comment.text = retryHint == null ? AICommentGenerator.GetComment(false)
+            : LocalizationService.EnsureExists().Get(retryHint);
     }
     private bool viewValid;
     private Vector2 fittedCanvasSize;
@@ -86,6 +113,7 @@ public sealed class DeathResultPresentation : MonoBehaviour
     {
         if (!viewValid || summary == null || displayedSummary != null) return;
         displayedSummary = summary;
+        retryHint = ChooseRetryHint(summary);
         modalCanvas.enabled = true;
         modalRaycaster.enabled = true;
         int topOrder = 0;

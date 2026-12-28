@@ -2856,6 +2856,30 @@ MonoBehaviour:
   - key: escape.briefing.final_clearance
     ru: "Сигнал повторяет номер субъекта: 42. Открой F1."
     en: "The transmission repeats a subject number: 42. Open F1."
+  - key: retry.guardianLead
+    ru: "Вторая ракета летит на опережение. Смени направление после метки."
+    en: "The second rocket leads you. Change direction when the marker appears."
+  - key: retry.guardian
+    ru: "Оставь рывок для красных кругов Стража."
+    en: "Save a dash for the Guardian’s red circles."
+  - key: retry.merge
+    ru: "Нашлась пара. В TAB перетащи одну деталь на другую."
+    en: "You had a match. In TAB, drag one part onto the other."
+  - key: retry.reserve
+    ru: "Остались детали в запасе. Открой TAB и проверь сборку."
+    en: "Parts stayed in reserve. Open TAB to review your build."
+  - key: retry.connect
+    ru: "Попробуй поставить модуль вплотную к оружию. Углы не считаются."
+    en: "Place a module beside a weapon. Corners don’t connect."
+  - key: retry.aim
+    ru: "Целься мышью в ближайшего врага. Стрелять вручную не нужно."
+    en: "Aim at the closest enemy. Weapons fire automatically."
+  - key: retry.invest
+    ru: "Отнеси ядра к терминалу в бункере. Вклад сохранится."
+    en: "Invest cores at the bunker terminal. Your contribution carries over."
+  - key: retry.dodge
+    ru: "Попробуй уйти вбок рывком, когда враги сомкнутся."
+    en: "Dash sideways when enemies close in."
   - key: guide.exit
     ru: "ВЫЛАЗКА"
     en: "EXIT"

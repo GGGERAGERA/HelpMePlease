@@ -829,6 +829,10 @@ public sealed class Subject42GoldenPathTests
                 Assert.That(Field<TMP_Text>(death, "rings").text, Is.EqualTo("1"));
                 Assert.That(Field<TMP_Text>(death, "modules").text, Is.EqualTo("2"));
                 Assert.That(Field<TMP_Text>(death, "core").text, Is.EqualTo("8/80"), "Permanent field summary must show usable cells, not 9x9 envelope.");
+                var tip = Field<TMP_Text>(death, "comment");
+                tip.ForceMeshUpdate();
+                Assert.That(tip.text, Is.EqualTo(localization.Get("retry.merge")));
+                Assert.That(tip.isTextOverflowing, Is.False);
                 yield return Capture(language == GameLanguage.English ? "death" : "death-Russian");
             }
             localization.SetLanguage(originalLanguage);
