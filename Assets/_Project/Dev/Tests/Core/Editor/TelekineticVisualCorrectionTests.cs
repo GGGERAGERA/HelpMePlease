@@ -603,6 +603,98 @@ public sealed partial class TelekineticVisualCorrectionTests
         }
     }
 
+    [UnityTest, Timeout(420000)]
+    public IEnumerator MovingModuleMergesInMvp()
+    {
+        OpenStartScreen();
+        PlayerPrefs.SetString(PermanentGridProgression.SaveKey, new string('1', PermanentGridProgression.DefaultMask.Length));
+        yield return new EnterPlayMode();
+        yield return RunWeaponScenario(MeasureMovingModules);
+    }
+
+    private static IEnumerator MeasureMovingModules(CharacterSpawner player)
+    {
+        var station = player.Station;
+        var rig = station.Rig;
+        var build = rig.Build;
+        Vector2 start = station.Owner.Transform.position;
+        EnemyDebugAiFreeze.SetFrozen(false);
+        int fps = Environment.GetCommandLineArgs().Contains("-module30fps") ? 30 : 60;
+        Time.captureFramerate = fps;
+        var rows = new List<string> { "part,level,count,secondaryHP,frames,shots,hits,kills,damage,advance" };
+        foreach (var kind in new[] { Part.Pistol, Part.DMG, Part.FR, Part.Slow, Part.Knock, Part.Link, Part.Pierce,
+                     Part.RIC, Part.Splash, Part.Echo, Part.Chain })
+        foreach (int hp in kind == Part.Chain ? new[] { 7, 9 } : new[] { 500 })
+        for (int level = 1; level <= (kind == Part.Pistol ? 1 : 3); level++)
+        foreach (int count in kind == Part.Pistol ? new[] { 0 } : level == 3 ? new[] { 1 } : new[] { 1, 2 })
+        {
+            string label = $"{kind},{level},{count},{hp}";
+            Assert.That(station.Interaction.OpenConstructor(), Is.True, label);
+            StowAll(rig);
+            station.State.TelekineticAngle = 0;
+            void Place(Part type, int x, int y, int turns, int grade)
+            {
+                if (!build.Reserve.Any(p => p.Kind == type)) build.Grant(type);
+                build.Reserve.First(p => p.Kind == type).Level = grade;
+                Assert.That(rig.Place(type, new Vector2Int(x,y), turns), Is.True, label + build.Message);
+                var item = build.At(new Vector2Int(x,y));
+                Assert.That(item.Level, Is.EqualTo(grade));
+                item.ShotRemaining = 60;
+            }
+            Place(Part.Pistol, 1, 0, 0, 1);
+            if (kind == Part.Link) Place(Part.Pistol, 2, 0, 0, 1);
+            if (count > 0) Place(kind, 1, 1, kind is Part.Chain or Part.Echo or Part.RIC ? 0 : 1, level);
+            if (count > 1) Place(kind, 1, -1, 1, level);
+            foreach (var mod in build.Items.Where(i => i.IsModule))
+                Assert.That(rig.LinkedWeapons(mod), Is.EqualTo(kind == Part.Link ? 2 : 1), label);
+            station.Interaction.CloseConstructor();
+            station.TestRigAimWorld = start + Vector2.right * 7;
+            ((ProductionOrbitalCombatAdapter)station.Combat).DebugClearProjectiles();
+            yield return Frames(3);
+            int size = kind switch { Part.Pierce or Part.RIC => 7, Part.Splash or Part.Chain => 5, _ => 1 };
+            Vector2 Offset(int i) => kind switch
+            {
+                Part.Pierce => new Vector2(3.6f + .86f * i, 0),
+                Part.RIC => new Vector2(4.5f + i / 3, i % 3 == 0 ? 0 : i % 3 == 1 ? .95f : -.95f),
+                Part.Splash or Part.Chain => new Vector2(5 + (i + 1) / 2 * .7f, i == 0 ? 0 : i % 2 == 1 ? .76f : -.76f),
+                _ => new Vector2(7, 0)
+            };
+            var pack = Enumerable.Range(0, size).Select(i => Pursuer(start + Offset(i))).ToArray();
+            yield return Frames(8 * fps / 30);
+            float Distance() => Vector2.Distance(start, pack[0].transform.position);
+            float initial = Distance();
+            Assert.That(initial, Is.LessThan(Offset(0).x - .04f), label + " target must advance");
+            int hits = 0;
+            for (int i = 0; i < size; i++)
+            {
+                pack[i].SetRuntimeMaxHealth(i == 0 && kind == Part.Chain ? 8 : hp);
+                pack[i].HitFeedback += (_, _, _) => hits++;
+            }
+            int shots = rig.ShotsFired;
+            var guns = build.Items.Where(i => i.IsWeapon).ToArray();
+            foreach (var gun in guns) gun.ShotRemaining = 0;
+            int frames = kind switch { Part.FR => 90, Part.Echo => 84, Part.Slow or Part.Knock or Part.Pistol => 54, _ => 36 };
+            frames *= fps / 30;
+            for (int frame = 0; frame < frames; frame++)
+            {
+                yield return null;
+                if (kind != Part.FR && rig.ShotsFired > shots)
+                    foreach (var gun in guns) gun.ShotRemaining = 60;
+            }
+            int kills = pack.Count(e => e == null || e.IsDead);
+            float loss = (kind == Part.Chain ? 8 + (size - 1) * hp : size * hp)
+                - pack.Sum(e => e == null || e.IsDead ? 0f : e.CurrentHealth);
+            float advance = kills == 0 ? initial - Distance() : 0;
+            string row = FormattableString.Invariant($"{label},{frames},{rig.ShotsFired - shots},{hits},{kills},{loss:F2},{advance:F3}");
+            Debug.Log("[Module42] " + row);
+            rows.Add(row);
+            Assert.That(hits, Is.Positive, label);
+            foreach (var enemy in pack) if (enemy != null) Object.Destroy(enemy.gameObject);
+            yield return null;
+        }
+        File.WriteAllLines(Output + $"/moving-modules-{fps}.csv", rows);
+    }
+
     [UnityTest, Timeout(300000)]
     public IEnumerator CaptureMergeReel()
     {
