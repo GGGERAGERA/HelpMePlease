@@ -215,6 +215,8 @@ namespace Subject42.Combat.Telekinetic
                 panelView.Notice(hint);
             else if (TutorialController.Active?.Step == TutorialStep.OrbitalPlacement)
                 panelView.Notice(Text("tutorial.rigPlacement"));
+            else if (held == null && selected == null && panelView.MergeHint != null)
+                panelView.Notice(panelView.MergeHint);
             else if (Build.HasPermanentField && held == null && hovered == null && selected == null)
                 panelView.Notice(Text(Build.Reserve.Count > 0 ? "constructor.reserveMove" : "constructor.reserveEarn"));
             else

@@ -2362,6 +2362,15 @@ MonoBehaviour:
   - key: constructor.cellDisconnected
     ru: "Сначала соедини клетку с ядром или установленной деталью."
     en: "Connect this cell to the core or an installed part first."
+  - key: constructor.mergeInstalled
+    ru: "{0} ×2 · Перетащи копию из запаса на такую же деталь на поле"
+    en: "{0} ×2 · Drag the spare onto its match on the grid to upgrade"
+  - key: constructor.mergeReserve
+    ru: "{0} ×2 · Перетащи одну копию на другую прямо в запасе для слияния"
+    en: "{0} ×2 · Drag one copy onto the other in reserve to upgrade"
+  - key: constructor.mergeBoard
+    ru: "{0} ×2 · Для слияния перетащи одну деталь на другую на поле"
+    en: "{0} ×2 · Drag one copy onto the other on the grid to upgrade"
   - key: constructor.reserveMove
     ru: "Перетащи детали из запаса в открытые клетки."
     en: "Drag reserve parts into unlocked cells."

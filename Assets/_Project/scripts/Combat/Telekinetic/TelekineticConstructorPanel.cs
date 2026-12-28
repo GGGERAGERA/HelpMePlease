@@ -88,8 +88,33 @@ namespace Subject42.Combat.Telekinetic
 
         private void LanguageChanged(GameLanguage _) => Refresh();
 
+        internal string MergeHint { get; private set; }
+
+        private string FindMergeHint()
+        {
+            if (!rig.DirectedWeaponMerge || TutorialController.IsActive) return null;
+            var build = rig.Build;
+            // Keep the installed copy. A spare donor never breaks a connection.
+            foreach (var donor in build.Reserve)
+            {
+                if (!donor.SupportsQuality || donor.Level >= 3) continue;
+                foreach (var target in build.Items)
+                    if (build.CanMergeQuality(target, donor))
+                        return string.Format(Text("constructor.mergeInstalled"), TelekineticRig.ItemName(donor, true));
+                foreach (var target in build.Reserve)
+                    if (build.CanMergeQuality(target, donor))
+                        return string.Format(Text("constructor.mergeReserve"), TelekineticRig.ItemName(donor, true));
+            }
+            foreach (var donor in build.Items)
+                foreach (var target in build.Items)
+                    if (build.CanMergeQuality(target, donor))
+                        return string.Format(Text("constructor.mergeBoard"), TelekineticRig.ItemName(donor, true));
+            return null;
+        }
+
         internal void Refresh()
         {
+            MergeHint = FindMergeHint();
             weapons.Refresh(rig, true);
             modules.Refresh(rig, false);
             inspectedLayout = null;

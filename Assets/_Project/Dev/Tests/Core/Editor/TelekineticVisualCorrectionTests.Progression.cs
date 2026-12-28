@@ -167,6 +167,14 @@ public sealed partial class TelekineticVisualCorrectionTests
         build.Grant(Part.FR);
         build.Grant(Part.FR);
         CheckConstructorPreviewLanguage(rig);
+        var hintFlags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var hintPanel = typeof(TelekineticRig).GetField("panelView", hintFlags).GetValue(rig);
+        string Hint() => (string)typeof(TelekineticConstructorPanel).GetProperty("MergeHint", hintFlags).GetValue(hintPanel);
+        Assert.That(Hint(), Does.Contain("upgrade"));
+        LocalizationService.Instance.SetLanguage(GameLanguage.Russian);
+        Assert.That(Hint(), Does.Contain("Перетащи"));
+        yield return Capture("merge-stock-hint");
+        LocalizationService.Instance.SetLanguage(GameLanguage.English);
         var gun = build.Items.Single(item => item.IsWeapon);
         float baseRate = rig.RateFactor(gun);
         Assert.That(baseRate, Is.EqualTo(1f).Within(.001f));
