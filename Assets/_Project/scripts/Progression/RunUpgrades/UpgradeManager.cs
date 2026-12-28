@@ -62,6 +62,7 @@ public sealed partial class UpgradeManager : MonoBehaviour
     private const float CombatGap = 5f;
     private float nextLevelChoice;
     internal bool HasEarnedLevels => earnedLevels.Count != 0;
+    internal bool WithinChoiceGap => Time.time < nextLevelChoice;
     private readonly Queue<System.Action> idleCallbacks = new();
     private OrbitalRewardProvider orbitalRewardProvider;
     private OrbitalRewardFlowController orbitalRewardFlow;
@@ -515,7 +516,7 @@ public sealed partial class UpgradeManager : MonoBehaviour
             Time.timeScale <= 0f || SceneTransitionOverlay.IsTransitioning) return;
         var flow = RunFlowController.Instance;
         if (flow == null || flow.Phase == RunPhase.Stopped || flow.Phase == RunPhase.Victory) return;
-        if (flow.Phase == RunPhase.NormalSector && Time.time < nextLevelChoice) return;
+        if (flow.Phase == RunPhase.NormalSector && WithinChoiceGap) return;
         RequestUpgradeChoices(earnedLevels.Dequeue());
     }
 
@@ -531,7 +532,7 @@ public sealed partial class UpgradeManager : MonoBehaviour
         var run = RunStateManager.Instance;
         if (run != null && !run.IsDevelopmentRun && !run.IsTrialRun && !TutorialController.IsTutorialSector &&
             RunFlowController.Instance?.Phase == RunPhase.NormalSector &&
-            (HasEarnedLevels || isChoosingUpgrade || Time.time < nextLevelChoice))
+            (HasEarnedLevels || isChoosingUpgrade || WithinChoiceGap))
         {
             earnedLevels.Enqueue(request);
             return;

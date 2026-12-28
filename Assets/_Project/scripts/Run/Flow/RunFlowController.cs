@@ -128,6 +128,10 @@ public sealed class RunFlowController : MonoBehaviour
         if (SceneTransitionOverlay.IsTransitioning || !CanContinue || !RewardsResolved) return;
         var rewards = UpgradeManager.Instance;
         if (rewards == null || !rewards.CanAcceptWorldEventReward) return;
+        // A recent XP card can otherwise be followed immediately by the scripted offer.
+        // Leave the last second of either window free to deliver a still-missing part.
+        if (rewards.WithinChoiceGap && (openingWeaponPending ? SectorElapsedTime < 19f : ExitMinimumTimeRemaining > 1f))
+            return;
         var build = RunStateManager.Instance.OrbitalStationState?.Telekinetic;
         if (build == null || !build.HasPermanentField) return;
 

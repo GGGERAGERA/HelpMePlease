@@ -261,6 +261,44 @@ public sealed class Subject42GoldenPathTests
         Debug.Log($"[DemoSound] {shots[0].clip.name} pitch={shots[0].pitch}");
     }
 
+    [UnityTest, Timeout(150000)]
+    public IEnumerator OpeningModuleWaitsAfterLevelAtTwentyOneSeconds()
+    {
+        PrepareStartScreen();
+        yield return new EnterPlayMode();
+        yield return ExerciseLateOpening();
+    }
+
+    private static IEnumerator ExerciseLateOpening()
+    {
+        GameplayRandom.Begin(49);
+        Object.FindFirstObjectByType<StartScreenController>().Begin();
+        yield return AwaitBunker();
+        yield return Launch();
+        Object.FindFirstObjectByType<EnemySpawner>().StopSpawning();
+        var flow = RunFlowController.Instance;
+        var rewards = UpgradeManager.Instance;
+        yield return CoreTestSupport.Await(() => rewards.IsChoosingUpgrade);
+        Assert.That(rewards.DebugSelectCurrentChoice(0), Is.True);
+        yield return CoreTestSupport.Await(() => flow.SectorElapsedTime >= 21f);
+        rewards.ShowLevelUpChoices(2);
+        int weapon = rewards.DebugCurrentChoices.ToList().FindIndex(c => c is OrbitalRewardData part &&
+            OrbitalRewardProvider.GetRigPart(part.RewardKind) is TelekineticPart kind && TelekineticRig.WeaponKind(kind));
+        Assert.That(weapon, Is.GreaterThanOrEqualTo(0));
+        Assert.That(rewards.DebugSelectCurrentChoice(weapon), Is.True);
+        float start = flow.SectorElapsedTime;
+        yield return null;
+        yield return CoreTestSupport.Await(() => rewards.IsChoosingUpgrade);
+        float gap = flow.SectorElapsedTime - start;
+        Debug.Log($"[Opening42] late level at {start:F2}, next offer at {flow.SectorElapsedTime:F2}, gap {gap:F2}");
+        Assert.That(gap, Is.InRange(4.95f, 5.5f));
+        Assert.That(flow.IsExitUnlocked, Is.False);
+        Assert.That(rewards.DebugCurrentChoices, Is.Not.Empty);
+        Assert.That(rewards.DebugCurrentChoices.All(c => c is OrbitalRewardData part &&
+            OrbitalRewardProvider.GetRigPart(part.RewardKind) is TelekineticPart kind && !TelekineticRig.WeaponKind(kind)), Is.True);
+        Assert.That(rewards.DebugSelectCurrentChoice(0), Is.True);
+    }
+
     private static IEnumerator ExerciseEasyOpening()
     {
         GameplayRandom.Begin(49);
