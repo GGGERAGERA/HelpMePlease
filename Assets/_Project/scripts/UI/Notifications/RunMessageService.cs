@@ -33,15 +33,11 @@ public sealed class RunMessageService : MonoBehaviour
     private CharacterMovement2D movement;
     private OrbitalStationRuntime station;
 
-    private void Awake()
-    {
-        movementHint.SetActive(false);
-    }
-
     private void OnEnable()
     {
         Instance = this;
         displayedHint = -1;
+        movementHint.SetActive(false);
         LocalizationService.Instance.LanguageChanged += InvalidateHint;
         hintsReady = moved = sawEnemies = gainedExperience = false;
         hintIndex = 0;
@@ -79,13 +75,21 @@ public sealed class RunMessageService : MonoBehaviour
 
         if (runState == null || runState.CurrentSector == null ||
             PlayerPrefs.GetInt(TutorialController.CompletionKey, 0) != 0 ||
-            runState.CurrentSector.SectorNumber != RunRoute.FirstSector) yield break;
+            runState.CurrentSector.SectorNumber != RunRoute.FirstSector)
+        {
+            hintIndex = PreferenceKeys.Length;
+            yield break;
+        }
         hintsReady = true;
     }
 
     private void LateUpdate()
     {
-        if (TutorialController.IsActive) { if (movementHint.activeSelf) movementHint.SetActive(false); return; }
+        if (TutorialController.IsActive || hintIndex >= PreferenceKeys.Length)
+        {
+            if (movementHint.activeSelf) movementHint.SetActive(false);
+            return;
+        }
         var currentPlayer = PlayerRuntimeReference.CachedPlayer;
         if (currentPlayer != player)
         {
@@ -100,10 +104,11 @@ public sealed class RunMessageService : MonoBehaviour
         var xp = ExperienceManager.Instance;
         gainedExperience |= xp != null && (xp.CurrentExp > 0 || xp.CurrentLevel > 1);
 
+        if (!hintsReady) return;
         while (hintIndex < PreferenceKeys.Length && PlayerPrefs.GetInt(PreferenceKeys[hintIndex], 0) != 0)
             hintIndex++;
         bool visible = hud != null && hud.IsInformationVisible;
-        bool showHint = visible && hintsReady && hintIndex < PreferenceKeys.Length &&
+        bool showHint = visible && hintIndex < PreferenceKeys.Length &&
             (hintIndex == 0 || hintIndex == 1 && sawEnemies || hintIndex == 2 && gainedExperience ||
              hintIndex == 3 && station != null && station.IsInitialized && station.SlowFieldRadius > 0f);
         if (showHint)
@@ -151,6 +156,11 @@ public sealed class RunMessageService : MonoBehaviour
             return;
 
         view.Show(title, description, duration, useTypewriter);
+    }
+
+    public void ShowOutcome(string title, float duration)
+    {
+        if (view != null) view.ShowOutcome(title, duration);
     }
 
     public void ShowWorldEventFeedback(

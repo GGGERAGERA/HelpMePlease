@@ -11,6 +11,7 @@ public sealed class TutorialOverlayPresenter : MonoBehaviour
     private TutorialController tutorial;
     private Vector2Int captionSize;
     private readonly List<Rect> holes = new();
+    private readonly List<UpgradeCardView> rewardCards = new(3);
     private readonly Vector3[] corners = new Vector3[4];
     private Vector2 arrowTip, arrowDirection;
     private float scale;
@@ -31,6 +32,7 @@ public sealed class TutorialOverlayPresenter : MonoBehaviour
             !(tutorial.Step >= TutorialStep.SectorGoal && UpgradeManager.Instance != null && !UpgradeManager.Instance.IsRewardQueueIdle);
         caption.enabled = visible;
         holes.Clear();
+        rewardCards.Clear();
         arrowDirection = Vector2.zero;
         if (!visible) { ApplyView(visible); return; }
         var screenSize = new Vector2Int(Screen.width, Screen.height);
@@ -65,7 +67,8 @@ public sealed class TutorialOverlayPresenter : MonoBehaviour
 
         if (tutorial.Step == TutorialStep.FirstReward && tutorial.RewardPanel != null)
         {
-            foreach (var card in tutorial.RewardPanel.GetComponentsInChildren<UpgradeCardView>())
+            tutorial.RewardPanel.GetComponentsInChildren(false, rewardCards);
+            foreach (var card in rewardCards)
             {
                 var rect = (RectTransform)card.transform;
                 rect.GetWorldCorners(corners);

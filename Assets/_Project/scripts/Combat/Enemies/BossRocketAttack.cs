@@ -48,8 +48,6 @@ public sealed class BossRocketAttack : MonoBehaviour
 
     internal void PlayDefeat()
     {
-        CameraShake.Instance?.Shake(.38f, .22f);
-        AudioService.Instance?.PlayAt(AudioCueId.Explosion, transform.position);
         if (explosionPrefab == null) return;
         var burst = Instantiate(explosionPrefab, transform.position, Quaternion.identity);
         burst.transform.localScale *= 1.65f;
@@ -207,7 +205,7 @@ public sealed class BossRocketAttack : MonoBehaviour
     {
         SecondPhase = true;
         awaitingPhaseVolley = true;
-        RunMessageService.Instance?.ShowCustom("guardian.phase", "guardian.predict", 2f);
+        RunFlowController.Instance?.HandleBossSecondPhase(health);
     }
 
     private void BeginAttack()

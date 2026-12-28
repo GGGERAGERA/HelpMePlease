@@ -225,6 +225,14 @@ public sealed class RunFlowController : MonoBehaviour
             Instance = null;
     }
 
+    private const float VictoryHoldSeconds = .85f;
+
+    internal void HandleBossSecondPhase(EnemyHealth boss)
+    {
+        if (Phase == RunPhase.FinalBossCombat && boss != null && boss == finalBoss && !boss.IsDead)
+            RunMessageService.Instance?.ShowCustom("guardian.phase", "guardian.predict", 2f);
+    }
+
     public void HandleBossDefeated(EnemyHealth boss)
     {
         if (!CanContinue || Phase != RunPhase.FinalBossCombat ||
@@ -232,8 +240,13 @@ public sealed class RunFlowController : MonoBehaviour
             return;
 
         Phase = RunPhase.Victory;
-        RunMessageService.Instance?.View?.ShowOutcome("guardian.defeated", .85f);
-        if (boss.TryGetComponent<BossRocketAttack>(out var rockets)) rockets.PlayDefeat();
+        RunMessageService.Instance?.ShowOutcome("guardian.defeated", VictoryHoldSeconds);
+        if (boss.TryGetComponent<BossRocketAttack>(out var rockets))
+        {
+            CameraShake.Instance?.Shake(.38f, .22f);
+            AudioService.Instance?.PlayAt(AudioCueId.Explosion, boss.transform.position);
+            rockets.PlayDefeat();
+        }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         DebugVictoryConfirmed?.Invoke();
 #endif
@@ -244,7 +257,7 @@ public sealed class RunFlowController : MonoBehaviour
 
     private IEnumerator CompleteVictory()
     {
-        yield return new WaitForSecondsRealtime(.85f);
+        yield return new WaitForSecondsRealtime(VictoryHoldSeconds);
         if (RunStateManager.Instance != null && RunStateManager.Instance.IsActiveRun(runId))
             RunEndService.Instance?.CompleteRunVictory();
     }
