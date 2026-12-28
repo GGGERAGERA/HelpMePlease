@@ -557,8 +557,26 @@ MonoBehaviour:
     ru: "ЭКСПЕРИМЕНТ ПРЕРВАН"
     en: "EXPERIMENT INTERRUPTED"
   - key: bunker.summary_completed
-    ru: "ВЫХОД ЗАВЕРШЁН"
-    en: "RUN COMPLETE"
+    ru: "СТРАЖ УНИЧТОЖЕН"
+    en: "GUARDIAN DEFEATED"
+  - key: win.stats
+    ru: "{0:00}:{1:00}     Убийства  {2}     Урон по врагам  {3}     Уровень  {4}"
+    en: "{0:00}:{1:00}     Kills  {2}     Enemy damage taken  {3}     Level  {4}"
+  - key: win.build
+    ru: "ОРУЖИЕ  {0}     /     МОДУЛИ  {1}"
+    en: "WEAPONS  {0}     /     MODULES  {1}"
+  - key: win.loot
+    ru: "ЗОЛОТО  +{0}       ЯДРА  +{1}"
+    en: "GOLD  +{0}       CORES  +{1}"
+  - key: win.signal
+    ru: "Страж замолчал. Из глубины бункера пришёл ответный сигнал."
+    en: "The Guardian fell silent. A signal answered from deep inside the bunker."
+  - key: win.continue
+    ru: "В БУНКЕР"
+    en: "BACK TO BUNKER"
+  - key: win.steam
+    ru: "В ЖЕЛАЕМОЕ STEAM"
+    en: "WISHLIST ON STEAM"
   - key: bunker.summary_return
     ru: "ВОЗВРАЩЕНИЕ В БУНКЕР"
     en: "RETURNING TO BUNKER"

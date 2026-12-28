@@ -114,6 +114,7 @@ public sealed class Subject42GoldenPathTests
     [UnityTest, Timeout(180000)]
     public IEnumerator ProductionVictoryBunkerAndSecondRun()
     {
+        BunkerDebugTools.SetGameView1600();
         PrepareStartScreen();
         yield return new EnterPlayMode();
         yield return ExerciseOutcome(RunEndReason.Victory);
@@ -637,7 +638,15 @@ public sealed class Subject42GoldenPathTests
         string displayedGold = string.Format(LocalizationService.Instance.Get("bunker.summary_gold"), expectedGold);
         var notification = Field<CanvasGroup>(presenter, "notificationGroup");
         Assert.That(notification.alpha, Is.Positive);
-        Assert.That(notification.GetComponentsInChildren<TMP_Text>().Select(text => text.text), Does.Contain(displayedGold));
+        if (victory)
+        {
+            var labels = notification.GetComponentsInChildren<TMP_Text>();
+            Assert.That(labels.Single(label => label.name == "RunStats").text, Does.Contain(summary.Kills.ToString()));
+            Assert.That(labels.Single(label => label.name == "Loadout").text, Does.Contain(" I"));
+            Assert.That(labels.Single(label => label.name == "GoldEarned").text,
+                Is.EqualTo(string.Format(LocalizationService.Instance.Get("win.loot"), expectedGold, summary.Cores.Total)));
+        }
+        else Assert.That(notification.GetComponentsInChildren<TMP_Text>().Select(text => text.text), Does.Contain(displayedGold));
         if (victory && MetaProgressionManager.Instance.HasEscapeProtocol)
             Assert.That(Field<TextMeshProUGUI>(presenter, "displayedTitle").text,
                 Is.EqualTo(LocalizationService.Instance.Get("bunker.summary_completed")),
@@ -656,7 +665,13 @@ public sealed class Subject42GoldenPathTests
         Assert.That(run.TryConsumeLastRunSummary(out _), Is.False);
         Assert.That(run.EndRun(reason, id), Is.Null);
         AssertWallet(gold, cores);
+        if (victory) LocalizationService.Instance.SetLanguage(GameLanguage.Russian);
         yield return Capture("bunker-" + reason);
+        if (victory)
+        {
+            Click(notification.transform.Find("Return").GetComponent<Button>());
+            Assert.That(notification.gameObject.activeSelf, Is.False);
+        }
 
         yield return Launch(expectedRoutes.FirstOrDefault());
         Assert.That(run.RunId, Is.Not.EqualTo(id));

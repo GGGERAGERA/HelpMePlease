@@ -113,6 +113,8 @@ public class EnemyHealth : MonoBehaviour
         if (isDead) return;
         if (currentHealth <= 0) return;
 
+        if (damage > 0 && RunStateManager.Instance != null)
+            RunStateManager.Instance.RecordEnemyDamage(Mathf.Min(currentHealth, damage));
         currentHealth -= damage;
         HitFeedback?.Invoke(damage, hitPoint, isCritical);
         OnHealthChanged?.Invoke(currentHealth, maxHealth);

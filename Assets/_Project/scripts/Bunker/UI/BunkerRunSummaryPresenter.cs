@@ -1,5 +1,6 @@
 using System.Collections;
 using TMPro;
+using Subject42.Combat.Telekinetic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -12,6 +13,8 @@ public sealed class BunkerRunSummaryPresenter : MonoBehaviour
     [SerializeField] private TextMeshProUGUI displayedGold;
     [SerializeField] private TextMeshProUGUI displayedExtraGold;
     [SerializeField] private ExpeditionCoreSummaryView coreRewards;
+    [SerializeField, Min(0)] private int steamStoreAppId;
+    private TextMeshProUGUI victoryStats, victoryLoadout, victoryStory, victoryReturn, victorySteam;
     private RunSummary displayedSummary;
     private bool displayedEscapeUpdate;
     private bool displayedProtocolCompletion;
@@ -39,6 +42,7 @@ public sealed class BunkerRunSummaryPresenter : MonoBehaviour
         if (displayedExtraGold.gameObject.activeSelf)
             displayedExtraGold.text = string.Format(LocalizationService.Instance.Get("bunker.summary_gold"), displayedSummary.GoldEarned);
         if (displayedDiscovery != null) displayedDiscovery.text = DiscoveryText(displayedSummary);
+        if (victoryStats != null && displayedSummary?.EndReason == RunEndReason.Victory) RefreshVictory();
     }
 
     private const float VisibleDuration = 7f;
@@ -132,8 +136,90 @@ public sealed class BunkerRunSummaryPresenter : MonoBehaviour
         coreRewards.Show(summary?.Cores);
         if (protocolCompleted) meta.AcknowledgeEscapeProtocolCompletion();
 
-        yield return FadeSummary();
+        if (summary?.EndReason == RunEndReason.Victory && !summary.IsTrial)
+        {
+            ShowVictory();
+            while (notification.gameObject.activeSelf) yield return null;
+        }
+        else yield return FadeSummary();
         if (summary?.IsTrial != true) BunkerAmbientBarks.Instance?.TryPlayEvent("return_from_run");
+    }
+
+    private void ShowVictory()
+    {
+        notification.anchorMin = notification.anchorMax = notification.pivot = Vector2.one * .5f;
+        notification.anchoredPosition = Vector2.zero;
+        notification.sizeDelta = new Vector2(940, 620);
+        notification.SetAsLastSibling();
+        notificationGroup.interactable = notificationGroup.blocksRaycasts = true;
+        coreRewards.gameObject.SetActive(false);
+        var teal = new Color32(112, 231, 210, 255);
+        var gold = new Color32(255, 201, 88, 255);
+        TextMeshProUGUI Line(string id, float y, int size, int height, Color color)
+        {
+            var label = Instantiate(displayedGold, notification);
+            label.name = id;
+            SetLine(label, "", y);
+            label.fontSizeMax = size;
+            label.fontSizeMin = 14;
+            label.rectTransform.sizeDelta = new Vector2(-72, height);
+            label.color = color;
+            return label;
+        }
+        TextMeshProUGUI ActionLabel(string id, float x, UnityEngine.Events.UnityAction action)
+        {
+            var go = new GameObject(id, typeof(RectTransform), typeof(Image), typeof(Button));
+            var rect = (RectTransform)go.transform;
+            rect.SetParent(notification, false);
+            rect.anchorMin = rect.anchorMax = new Vector2(x, .098f);
+            rect.sizeDelta = new Vector2(380, 62);
+            rect.anchoredPosition = Vector2.zero;
+            var button = go.GetComponent<Button>();
+            var background = go.GetComponent<Image>();
+            background.color = new Color32(21, 99, 108, 255);
+            button.targetGraphic = background;
+            button.onClick.AddListener(action);
+            var label = Instantiate(displayedTitle, rect);
+            SetLine(label, "", .5f);
+            label.color = Color.white;
+            return label;
+        }
+        SetLine(displayedTitle, displayedTitle.text, .92f);
+        displayedTitle.rectTransform.sizeDelta = new Vector2(-60, 60);
+        displayedTitle.fontSizeMax = 36;
+        displayedTitle.color = gold;
+        SetLine(displayedGold, displayedGold.text, .40f);
+        displayedGold.color = gold;
+        if (displayedDiscovery != null) SetLine(displayedDiscovery, DiscoveryText(displayedSummary), .33f);
+        if (displayedExtraGold.gameObject.activeSelf) SetLine(displayedExtraGold, displayedExtraGold.text, .33f);
+        victoryStats = Line("RunStats", .795f, 24, 58, Color.white);
+        victoryLoadout = Line("Loadout", .61f, 21, 142, teal);
+        victoryLoadout.textWrappingMode = TextWrappingModes.Normal;
+        victoryStory = Line("Signal", .224f, 20, 64, Color.white);
+        victoryStory.textWrappingMode = TextWrappingModes.Normal;
+        victoryReturn = ActionLabel("Return", steamStoreAppId > 0 ? .27f : .5f, Hide);
+        if (steamStoreAppId > 0)
+            victorySteam = ActionLabel("Steam", .73f, () => Application.OpenURL($"https://store.steampowered.com/app/{steamStoreAppId}/"));
+        RefreshVictory();
+    }
+
+    private void RefreshVictory()
+    {
+        var summary = displayedSummary;
+        var loc = LocalizationService.Instance;
+        int seconds = Mathf.FloorToInt(summary.RunTime);
+        victoryStats.text = string.Format(loc.Get("win.stats"), seconds / 60, seconds % 60,
+            summary.Kills, Mathf.RoundToInt(summary.EnemyDamage), summary.PlayerLevel);
+        var parts = new System.Collections.Generic.List<string>();
+        if (summary.Parts != null)
+            for (int i = 0; i < summary.Parts.Length; i++)
+                parts.Add(loc.Get(TelekineticBuild.DisplayNameKey(summary.Parts[i])) + " " + TelekineticBuild.Roman(summary.Grades[i]));
+        victoryLoadout.text = string.Format(loc.Get("win.build"), summary.InstalledWeapons, summary.OrbitalModuleCount)
+            + "\n" + string.Join("   ·   ", parts);
+        displayedGold.text = string.Format(loc.Get("win.loot"), summary.GoldEarned, summary.Cores?.Total ?? 0);
+        victoryStory.text = loc.Get(displayedProtocolCompletion ? "escape.completion_message" : "win.signal");
+        victoryReturn.text = loc.Get("win.continue");
+        if (victorySteam != null) victorySteam.text = loc.Get("win.steam");
     }
 
     public void PresentLocalTrial(RunSummary summary)
@@ -203,7 +289,10 @@ public sealed class BunkerRunSummaryPresenter : MonoBehaviour
     {
         // Returning loot is informational. Once the player opens a station or route,
         // the summary must not obstruct the next interaction.
-        if (notification.gameObject.activeSelf && BunkerContext.Instance?.Panels?.IsAnyPanelOpen == true) Hide();
+        if (!notification.gameObject.activeSelf) return;
+        if (BunkerContext.Instance?.Panels?.IsAnyPanelOpen == true ||
+            (displayedSummary?.EndReason == RunEndReason.Victory &&
+            (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Escape)))) Hide();
     }
 
     private void Hide() => notification.gameObject.SetActive(false);

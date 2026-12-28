@@ -6,6 +6,9 @@ public sealed class RunSummary
     public RunEndReason EndReason;
     public int CompletedLevels;
     public int Kills;
+    public float EnemyDamage;
+    public Subject42.Combat.Telekinetic.TelekineticPart[] Parts;
+    public int[] Grades;
     public float RunTime;
     public int GoldEarned;
     public int SectorNumber;

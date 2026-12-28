@@ -412,6 +412,7 @@ public sealed class RunStateManager : MonoBehaviour
         ClearExperienceSnapshot();
         ClearHealthSnapshot();
 
+        enemyDamage = 0;
         accumulatedKills = 0;
         accumulatedKillRewardUnits = 0f;
         accumulatedRunTime = 0f;
@@ -808,13 +809,30 @@ public sealed class RunStateManager : MonoBehaviour
         return summary;
     }
 
+    private float enemyDamage;
+    internal void RecordEnemyDamage(float amount)
+    {
+        if (!runEnded && !IsTrialRun && CurrentSector != null && !lifecycleBusy) enemyDamage += amount;
+    }
+
     private RunSummary PopulateSummaryDetails(RunSummary summary)
     {
+        summary.EnemyDamage = enemyDamage;
         summary.SectorNumber = CurrentSector?.SectorNumber ?? CurrentLevel;
         summary.PlayerLevel = ExperienceManager.Instance != null
             ? ExperienceManager.Instance.currentLevel : savedXpLevel;
         if (OrbitalStationState?.Telekinetic is { } build)
         {
+            if (summary.EndReason == RunEndReason.Victory)
+            {
+                summary.Parts = new TelekineticPart[build.Items.Count];
+                summary.Grades = new int[build.Items.Count];
+                for (int i = 0; i < build.Items.Count; i++)
+                {
+                    summary.Parts[i] = build.Items[i].Kind;
+                    summary.Grades[i] = build.Items[i].Level;
+                }
+            }
             summary.GridSize = build.AvailableRadius * 2 + 1;
             if (build.HasPermanentField)
                 summary.GridUnlockedCells = PermanentGridProgression.UnlockedCount(build.PermanentField);
@@ -1023,6 +1041,7 @@ public sealed class RunStateManager : MonoBehaviour
         ClearExperienceSnapshot();
         ClearHealthSnapshot();
         upgradesAppliedToCurrentScene = false;
+        enemyDamage = 0;
         accumulatedKills = 0;
         accumulatedKillRewardUnits = 0f;
         accumulatedRunTime = 0f;
