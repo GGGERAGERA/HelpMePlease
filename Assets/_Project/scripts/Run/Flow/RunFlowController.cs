@@ -359,6 +359,7 @@ public sealed class RunFlowController : MonoBehaviour
         if (!CanContinue) { StopRunGameplay(); yield break; }
 
         Phase = RunPhase.FinalBossIntro;
+        enemySpawner?.PrewarmFeedback(RunStateManager.Instance.CurrentSector.BossPrefab);
         RunMessageService.Instance?.Show(RunMessageType.BossIncoming);
         AudioService.Instance?.Play(AudioCueId.BossSpawn);
         CameraShake.Instance?.Shake(2f, 0.05f);
@@ -376,6 +377,7 @@ public sealed class RunFlowController : MonoBehaviour
                 RunStateManager.Instance.CurrentSector,
                 characterSpawner.SpawnedPlayer.transform, out finalBoss))
             {
+                enemySpawner?.ConfigureEnemyFeedbackPools(finalBoss);
                 Phase = RunPhase.FinalBossCombat;
                 RunMessageService.Instance?.ShowCustom("guardian.engage", "guardian.evade", 1.8f);
                 yield break;

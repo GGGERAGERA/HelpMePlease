@@ -16,6 +16,7 @@ public sealed class EnemyHealthPresentation : MonoBehaviour
     private const float HitDuration = .2f, HitLifetime = .14f, HitSizeScale = .75f;
     private const float CommonDeathDuration = .35f, CommonDeathLifetime = .28f, CommonDeathSizeScale = 7f / 6f;
 
+    internal bool IsBoss => health != null && health.IsBoss;
     public GameObject DamagePopupPrefab => damagePopupPrefab;
     public GameObject BloodHitPrefab =>
         bloodHitPrefab != null ? bloodHitPrefab.gameObject : null;
@@ -39,6 +40,11 @@ public sealed class EnemyHealthPresentation : MonoBehaviour
         popupIndex = 0;
         lastImpactFrame = -1;
     }
+
+    private static readonly System.Action<PooledGameObject> PrepareNormalHit =
+        item => ConfigureBlood(item.PrimaryParticleSystem, false);
+    private static readonly System.Action<PooledGameObject> PrepareCriticalHit =
+        item => ConfigureBlood(item.PrimaryParticleSystem, true);
 
     private int lastImpactFrame = -1;
     private bool lastImpactCritical;
@@ -67,7 +73,7 @@ public sealed class EnemyHealthPresentation : MonoBehaviour
         PooledGameObject pooledBlood = bloodHitPool?.Get(
             hitPoint,
             Quaternion.identity,
-            configurePresentation: item => ConfigureBlood(item.PrimaryParticleSystem, isCritical));
+            configurePresentation: isCritical ? PrepareCriticalHit : PrepareNormalHit);
         ParticleSystem blood = pooledBlood != null
             ? pooledBlood.PrimaryParticleSystem
             : Instantiate(bloodHitPrefab, hitPoint, Quaternion.identity);

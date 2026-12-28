@@ -1788,7 +1788,8 @@ public partial class EnemySpawner : MonoBehaviour
         return created;
     }
 
-    private void ConfigureEnemyFeedbackPools(EnemyHealth health)
+    // The final guardian has its own spawn path, but shares hit effects with waves.
+    internal void ConfigureEnemyFeedbackPools(EnemyHealth health)
     {
         var presentation = health.GetComponent<EnemyHealthPresentation>();
         if (presentation == null) return;
@@ -1799,11 +1800,13 @@ public partial class EnemySpawner : MonoBehaviour
     {
         var popupPool = GetEnemyFeedbackPool(presentation.DamagePopupPrefab);
         var hitPool = GetEnemyFeedbackPool(presentation.BloodHitPrefab);
-        var deathPool = GetEnemyFeedbackPool(presentation.DeathFxPrefab);
+        // A unique boss death effect only needs a single instance per sector.
+        var deathPool = GetEnemyFeedbackPool(presentation.DeathFxPrefab,
+            presentation.IsBoss ? 1 : feedbackPrewarmPerPrefab);
         if (!prewarmOnly) presentation.SetFeedbackPools(popupPool, hitPool, deathPool);
     }
 
-    private SimplePrefabPool GetEnemyFeedbackPool(GameObject prefab)
+    private SimplePrefabPool GetEnemyFeedbackPool(GameObject prefab, int? warm = null)
     {
         if (prefab == null)
             return null;
@@ -1818,7 +1821,7 @@ public partial class EnemySpawner : MonoBehaviour
         SimplePrefabPool created = new(
             this,
             prefab,
-            feedbackPrewarmPerPrefab,
+            warm ?? feedbackPrewarmPerPrefab,
             feedbackPoolMaximum);
         enemyFeedbackPools.Add(prefab, created);
         return created;
@@ -1869,6 +1872,12 @@ public partial class EnemySpawner : MonoBehaviour
         if (turret != null)
             GetEnemyProjectilePool(turret.ProjectilePrefab);
 
+        PrewarmFeedback(enemyPrefab);
+    }
+
+    internal void PrewarmFeedback(GameObject enemyPrefab)
+    {
+        if (enemyPrefab == null) return;
         EnemyHealthPresentation presentation = enemyPrefab.GetComponent<EnemyHealthPresentation>();
         if (presentation != null) PrepareFeedback(presentation, prewarmOnly: true);
     }

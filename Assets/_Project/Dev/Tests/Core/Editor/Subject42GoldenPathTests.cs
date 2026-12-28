@@ -1030,6 +1030,10 @@ public sealed class Subject42GoldenPathTests
             Assert.That(MarkerVisible(bossMarker), Is.False, "No boss marker while paused.");
             Time.timeScale = oldScale;
             yield return Capture("boss");
+            var feedback = boss.GetComponent<EnemyHealthPresentation>();
+            Assert.That(feedback, Is.Not.Null);
+            foreach (string field in new[] { "damagePopupPool", "bloodHitPool" })
+                Assert.That(Field<SimplePrefabPool>(feedback, field), Is.Not.Null, "Guardian is missing " + field);
             var attack = boss.GetComponent<BossRocketAttack>();
             Assert.That(attack.SecondPhase, Is.False);
             boss.TakeDamage(boss.CurrentHealth * .51f, boss.transform.position);
