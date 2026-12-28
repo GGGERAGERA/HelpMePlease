@@ -439,6 +439,102 @@ public sealed partial class TelekineticVisualCorrectionTests
         yield return RunWeaponScenario(CheckWeaponRoles);
     }
 
+    [UnityTest, Timeout(120000)]
+    public IEnumerator WeaponMergeCombatInMvp()
+    {
+        OpenStartScreen();
+        PlayerPrefs.SetString(PermanentGridProgression.SaveKey, new string('1', PermanentGridProgression.DefaultMask.Length));
+        yield return new EnterPlayMode();
+        yield return RunWeaponScenario(MeasureWeaponMerges);
+    }
+
+    private static IEnumerator MeasureWeaponMerges(CharacterSpawner player)
+    {
+        var station = player.Station;
+        var rig = station.Rig;
+        var build = rig.Build;
+        var target = WeaponTarget();
+        yield return null;
+        Assert.That(rig.UsesDirectedAim, Is.True);
+        Assert.That(station.Interaction.OpenConstructor(), Is.True);
+        StowAll(rig);
+        station.Interaction.CloseConstructor();
+
+        // Fixed aim and frozen AI. Step synchronously so automatic Update and knockback
+        // cannot move the target between the first and last pellet of a sample.
+        const float dt = 1f / 60;
+        int hits = 0;
+        target.HitFeedback += (_, _, _) => hits++;
+        foreach (var kind in new[] { Part.Pistol, Part.Shotgun, Part.Sniper })
+        {
+            float previous = 0;
+            for (int level = 1; level <= 3; level++)
+            {
+                foreach (int count in level == 3 ? new[] { 1 } : new[] { 1, 2 })
+                {
+                    Assert.That(station.Interaction.OpenConstructor(), Is.True);
+                    StowAll(rig);
+                    station.State.TelekineticAngle = 0;
+                    for (int i = 0; i < count; i++)
+                    {
+                        if (!build.Reserve.Any(p => p.Kind == kind)) build.Grant(kind);
+                        int width = kind == Part.Pistol ? 1 : 2;
+                        Assert.That(rig.Place(kind, new Vector2Int(i == 0 ? 1 : -width, 0), width - 1), Is.True, build.Message);
+                        var gun = build.Items.Last();
+                        gun.Level = level;
+                        gun.ShotRemaining = 60;
+                    }
+                    station.Interaction.CloseConstructor();
+                    var cursor = (Vector2)station.Owner.Transform.position + Vector2.right * 20;
+                    void Step() => rig.TickDirected(dt, cursor, true);
+                    Step();
+                    var views = (Dictionary<int, GameObject>)typeof(TelekineticRig).GetField("views", Hidden).GetValue(rig);
+                    var front = build.Items.First();
+                    var origin = (Vector2)views[front.Id].transform.position + Vector2.right * .3f;
+                    var settings = rig.Settings(front);
+                    foreach (float distance in new[] { .8f, 3.6f, settings.Range + .9f, settings.Range * 1.15f + .9f })
+                    {
+                        AlignEnemy(target, origin + Vector2.right * distance);
+                        target.SetRuntimeMaxHealth(1000);
+                        hits = 0;
+                        foreach (var gun in build.Items) gun.ShotRemaining = 0;
+                        Step();
+                        foreach (var gun in build.Items) gun.ShotRemaining = 60;
+                        for (int i = 0; i < 120; i++) Step();
+                        float damage = 1000 - target.CurrentHealth;
+                        int impacts = hits;
+                        int frames = 0, to30 = 0, to100 = 0;
+                        // Time to deal 30, 100 and 450 damage without killing the reusable production enemy.
+                        if (distance <= 3.6f)
+                        {
+                            Assert.That(damage, Is.Positive, $"{kind} L{level} x{count} at {distance}");
+                            target.SetRuntimeMaxHealth(1000);
+                            foreach (var gun in build.Items) gun.ShotRemaining = 0;
+                            while (target.CurrentHealth > 550.001f && frames < 5400)
+                            {
+                                Step();
+                                frames++;
+                                if (to30 == 0 && target.CurrentHealth <= 970.001f) to30 = frames;
+                                if (to100 == 0 && target.CurrentHealth <= 900.001f) to100 = frames;
+                            }
+                            Assert.That(frames, Is.LessThan(5400));
+                            foreach (var gun in build.Items) gun.ShotRemaining = 60;
+                            for (int i = 0; i < 120; i++) Step();
+                        }
+                        Debug.Log(FormattableString.Invariant($"[MergeBench] {kind} L{level} x{count} d={distance:F2} hits={impacts} dmg={damage:F2} t30={to30 * dt:F3} t100={to100 * dt:F3} t450={frames * dt:F3} interval={settings.FireInterval:F3}"));
+                        if (count == 1 && distance > 3.6f)
+                            Assert.That(impacts > 0, Is.EqualTo(level >= (distance > settings.Range + 1f ? 3 : 2)), $"{kind} L{level} at {distance}");
+                        if (count == 1 && distance == .8f)
+                        {
+                            if (level > 1) Assert.That(damage, Is.EqualTo(previous * 1.8f).Within(.01f));
+                            previous = damage;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private static IEnumerator CheckWeaponRoles(CharacterSpawner player)
     {
         yield return CompareWeapons(player.Station);
