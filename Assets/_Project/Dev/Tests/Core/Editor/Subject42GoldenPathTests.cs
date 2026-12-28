@@ -476,7 +476,14 @@ public sealed class Subject42GoldenPathTests
             Assert.That(Object.FindFirstObjectByType<CharacterSpawner>().Station.Rig.Editing, Is.False);
             Debug.Log($"[DirectedRoute] Sector {sector}: reward in reserve, field {PermanentGridProgression.UnlockedCount(mask)}/80");
             if (sector == RunRoute.FinalSector)
+            {
+                yield return CoreTestSupport.Await(() => RunFlowController.Instance.Phase == RunPhase.FinalBossIntro);
+                var protectedPlayer = Object.FindFirstObjectByType<CharacterSpawner>().SpawnedPlayer.GetComponent<PlayerHealth>();
+                float before = protectedPlayer.CurrentHealth;
+                Assert.That(protectedPlayer.TakeDamage(10, Vector2.left), Is.False);
+                Assert.That(protectedPlayer.CurrentHealth, Is.EqualTo(before));
                 yield return CoreTestSupport.Await(() => RunFlowController.Instance.Phase == RunPhase.FinalBossCombat);
+            }
             else
             {
                 var map = Object.FindFirstObjectByType<LevelChoiceManager>();
@@ -534,6 +541,12 @@ public sealed class Subject42GoldenPathTests
             Assert.That(MarkerVisible(bossMarker), Is.False, "No boss marker while paused.");
             Time.timeScale = oldScale;
             yield return Capture("boss");
+            var attack = boss.GetComponent<BossRocketAttack>();
+            Assert.That(attack.SecondPhase, Is.False);
+            boss.TakeDamage(boss.CurrentHealth * .51f, boss.transform.position);
+            yield return CoreTestSupport.Await(() => attack.SecondPhase);
+            yield return new WaitForSecondsRealtime(.45f);
+            yield return Capture("guardian-phase-two");
             boss.TakeDamage(boss.CurrentHealth * 2f, boss.transform.position);
             Assert.That(MarkerVisible(bossMarker), Is.False, "Defeated boss marker must hide immediately.");
             Assert.That(RunFlowController.Instance.IsVictoryConfirmed, Is.True);

@@ -39,6 +39,18 @@ public sealed class BossRocketAttack : MonoBehaviour
     public int PendingRocketCount => rocketRunner?.PendingCount ?? 0;
     private EnemyChaseMovement chase;
     private EnemyHealth health;
+    public bool SecondPhase { get; private set; }
+
+    internal void PlayDefeat()
+    {
+        CameraShake.Instance?.Shake(.38f, .22f);
+        AudioService.Instance?.PlayAt(AudioCueId.Explosion, transform.position);
+        if (explosionPrefab == null) return;
+        var burst = Instantiate(explosionPrefab, transform.position, Quaternion.identity);
+        burst.transform.localScale *= 1.65f;
+        burst.Play();
+        Destroy(burst.gameObject, 3f);
+    }
     private PlayerHealth player;
     private Rigidbody2D playerBody;
     private float timer;
@@ -67,6 +79,7 @@ public sealed class BossRocketAttack : MonoBehaviour
 
     private void OnEnable()
     {
+        SecondPhase = false;
         health.OnDied += OnBossDied;
         State = AttackState.Chasing;
         timer = AttackCooldown;
@@ -102,6 +115,13 @@ public sealed class BossRocketAttack : MonoBehaviour
             return;
         }
         if (Time.timeScale == 0f || EnemyDebugAiFreeze.IsFrozen) return;
+        if (!SecondPhase && health.CurrentHealth <= health.MaxHealth * .5f &&
+            RunFlowController.Instance?.FinalBoss == health)
+        {
+            SecondPhase = true;
+            if (State == AttackState.Chasing) timer = Mathf.Min(timer, 1.5f);
+            RunMessageService.Instance?.ShowCustom("guardian.phase", "guardian.predict", 2f);
+        }
         if (IsBurstActive && !chase.IsAttackPaused) { CancelAttack(); return; }
         // Already-launched rockets advance independently of the animation/burst state.
         rocketRunner.Tick(Time.deltaTime, RocketSpawnHeight, ExplosionRadius, ExplosionDamage, CombatAllowed);
@@ -155,7 +175,7 @@ public sealed class BossRocketAttack : MonoBehaviour
                 {
                     RestoreMovement();
                     State = AttackState.Chasing;
-                    timer = Mathf.Max(0.1f, AttackCooldown);
+                    timer = Mathf.Max(0.1f, AttackCooldown * (SecondPhase ? .78f : 1f));
                 }
                 break;
         }
@@ -211,6 +231,9 @@ public sealed class BossRocketAttack : MonoBehaviour
                 offset = firstOffset.sqrMagnitude > spread * spread * .01f
                     ? -firstOffset.normalized * spread : Vector2.right * spread;
             }
+            // Keep the existing warning and fall time. Only the second impact leads the player.
+            if (SecondPhase && i == 1 && playerBody != null && playerBody.linearVelocity.sqrMagnitude > .25f)
+                offset = playerBody.linearVelocity.normalized * (ExplosionRadius + .5f);
             Vector3 point = target + (Vector3)offset;
             Transform muzzle = i == 0 ? leftMuzzle : rightMuzzle;
             Vector3 origin = muzzle.position;
@@ -247,7 +270,7 @@ public sealed class BossRocketAttack : MonoBehaviour
         RestoreMovement();
         remainingShots = 0;
         State = AttackState.Chasing;
-        timer = Mathf.Max(0.1f, AttackCooldown);
+        timer = Mathf.Max(0.1f, AttackCooldown * (SecondPhase ? .78f : 1f));
     }
 
     private void OnDestroy() => rocketRunner?.Dispose();

@@ -1235,8 +1235,20 @@ MonoBehaviour:
     ru: "ОБНАРУЖЕН БОСС"
     en: "BOSS DETECTED"
   - key: run.message.boss.description
-    ru: "Подготовьтесь к бою."
-    en: "Prepare for combat."
+    ru: "Щит активен до появления Стража. Tab — сборка."
+    en: "Shielded until the Guardian arrives. Tab opens your build."
+  - key: guardian.engage
+    ru: "СТРАЖ СЕКТОРА"
+    en: "SECTOR GUARDIAN"
+  - key: guardian.evade
+    ru: "Щит снят. Выходи из красных кругов."
+    en: "Shield down. Dodge the red circles."
+  - key: guardian.phase
+    ru: "СТРАЖ  /  ФАЗА II"
+    en: "GUARDIAN  /  PHASE II"
+  - key: guardian.predict
+    ru: "Вторая ракета бьёт на опережение. Меняй направление."
+    en: "The second rocket leads you. Change direction."
   - key: hud.wind.right
     ru: "ВПРАВО"
     en: "RIGHT"

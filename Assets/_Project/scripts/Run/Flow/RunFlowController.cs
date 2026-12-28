@@ -200,6 +200,9 @@ public sealed class RunFlowController : MonoBehaviour
     }
 
     public bool IsLevelCompleted => levelCompleted;
+    internal bool GuardianRespite => Phase is RunPhase.FinalBossIntro or RunPhase.Victory ||
+        (Phase == RunPhase.WaitingForRewards && levelCompleted &&
+         RunStateManager.Instance?.CurrentSector?.SectorNumber == RunRoute.FinalSector);
 
     private void Awake()
     {
@@ -225,6 +228,7 @@ public sealed class RunFlowController : MonoBehaviour
             return;
 
         Phase = RunPhase.Victory;
+        if (boss.TryGetComponent<BossRocketAttack>(out var rockets)) rockets.PlayDefeat();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         DebugVictoryConfirmed?.Invoke();
 #endif
@@ -235,7 +239,7 @@ public sealed class RunFlowController : MonoBehaviour
 
     private IEnumerator CompleteVictory()
     {
-        yield return null;
+        yield return new WaitForSecondsRealtime(.85f);
         if (RunStateManager.Instance != null && RunStateManager.Instance.IsActiveRun(runId))
             RunEndService.Instance?.CompleteRunVictory();
     }
@@ -369,6 +373,7 @@ public sealed class RunFlowController : MonoBehaviour
                 characterSpawner.SpawnedPlayer.transform, out finalBoss))
             {
                 Phase = RunPhase.FinalBossCombat;
+                RunMessageService.Instance?.ShowCustom("guardian.engage", "guardian.evade", 1.8f);
                 yield break;
             }
             // A temporarily blocked spawn area must not permanently lock the run.

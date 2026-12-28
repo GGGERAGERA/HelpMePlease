@@ -63,6 +63,7 @@ public class PlayerHealth : MonoBehaviour
             return false;
         if (isInvulnerable)
             return false;
+        if (RunFlowController.Instance is { } flow && flow.GuardianRespite) return false;
         isInvulnerable = true;
         float finalDamage = Mathf.Max(0f, damage) * incomingDamageMultiplier;
         if (TutorialController.IsActive) finalDamage *= 0.2f;
