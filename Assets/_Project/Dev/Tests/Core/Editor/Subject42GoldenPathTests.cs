@@ -252,7 +252,8 @@ public sealed class Subject42GoldenPathTests
                 {
                     var voices = audio.GetComponentsInChildren<AudioSource>();
                     Assert.That(voices.Any(s => s.isPlaying && s.clip != null && s.clip.name == "CoreInvestComplete"
-                        && s.volume > 0f && s.pitch > 1f), Is.True, "The final merge should play a positive confirmation.");
+                        && s.volume > 0f && s.pitch > 1f && s.priority <= 68), Is.True,
+                        "The final merge must play at least at the priority of a normal install (128 - 60).");
                 }
             }
         }

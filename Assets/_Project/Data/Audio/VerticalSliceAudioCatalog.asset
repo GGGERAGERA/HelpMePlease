@@ -709,7 +709,7 @@ MonoBehaviour:
   - id: 146
     clips:
     - {fileID: 8300000, guid: 64d336d97d1542e9b4d88d84e4c6ee27, type: 3}
-    volume: 0.39
+    volume: 0.66
     fadeInDuration: 0
     pitchMin: 1.09
     pitchMax: 1.09
@@ -718,4 +718,4 @@ MonoBehaviour:
     maxSimultaneous: 1
     loop: 0
     category: 2
-    priority: 12
+    priority: 80
