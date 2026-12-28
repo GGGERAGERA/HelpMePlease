@@ -10,7 +10,15 @@ public sealed class BossPracticeArena : MonoBehaviour
     public PlayerHealth Player { get; private set; }
     public BossRocketAttack Boss { get; private set; }
 
-    void Start() => RestartRound();
+    void Start()
+    {
+        // This lab has no sector bootstrap. The normal combat guard rejects an
+        // ended run, so use the same no-progression preset as other debug labs.
+        var run = RunStateManager.EnsureExists();
+        if (run.IsRunEnded && RunFlowController.Instance == null)
+            run.DebugResetOrbitalRunState();
+        RestartRound();
+    }
 
     public void RestartRound()
     {

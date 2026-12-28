@@ -44,6 +44,11 @@ public sealed class WorldHazardPlayTests
     [UnityTest]
     public IEnumerator SharedFlightWarnsDamagesOnceAndReusesAllThreeAssets()
     {
+        return ExerciseSharedFlight();
+    }
+
+    private static IEnumerator ExerciseSharedFlight()
+    {
         var owner = new GameObject("Runner owner").AddComponent<WorldHazardDirector>();
         var player = new GameObject("Player") { tag = "Player" };
         var health = player.AddComponent<PlayerHealth>();
@@ -60,6 +65,7 @@ public sealed class WorldHazardPlayTests
         yield return null;
         for (int round = 0; round < 3; round++)
         {
+            Assert.That(health != null, Is.True, $"Lost the scene player before rocket {round}, scene={UnityEngine.SceneManagement.SceneManager.GetActiveScene().name}, playing={Application.isPlaying}");
             float hp = health.CurrentHealth;
             Assert.That(runner.Launch(Vector3.zero, Vector3.left * 8f, .8f, .4f, 2f), Is.True);
             var warning = ActiveFx(marker.name).Single();
@@ -91,7 +97,9 @@ public sealed class WorldHazardPlayTests
             runner.Tick(10f, 14f, 2f, 25, () => true);
             Assert.That(ActiveFx(explosion.name), Is.Empty);
             float vulnerableAt = Time.time + .7f;
-            yield return CoreTestSupport.Await(() => Time.time >= vulnerableAt);
+            float deadline = Time.realtimeSinceStartup + 5f;
+            while (Time.time < vulnerableAt && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(Time.time, Is.GreaterThanOrEqualTo(vulnerableAt), "Player invulnerability timer stopped.");
         }
         runner.Launch(Vector3.zero, null, 1.5f, .5f, 2f);
         runner.Cancel();
@@ -166,7 +174,12 @@ public sealed class WorldHazardPlayTests
     public IEnumerator BossKeepsDualHandBurstsMovementRecoveryAndDisableCleanup()
     {
         yield return CoreTestSupport.Await(() => Object.FindFirstObjectByType<BossPracticeArena>()?.Boss != null);
-        var arena = Object.FindFirstObjectByType<BossPracticeArena>();
+        yield return ExerciseBursts(Object.FindFirstObjectByType<BossPracticeArena>());
+    }
+
+    private static IEnumerator ExerciseBursts(BossPracticeArena arena)
+    {
+        Assert.That(RunStateManager.Instance.IsDevelopmentRun, Is.True);
         var boss = arena.Boss;
         var chase = boss.GetComponent<EnemyChaseMovement>();
         arena.Player.AddMaxHealth(100000f);
