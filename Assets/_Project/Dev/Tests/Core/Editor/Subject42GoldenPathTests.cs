@@ -1156,6 +1156,10 @@ public sealed class Subject42GoldenPathTests
         yield return AwaitBunker();
         Assert.That(run.IsRunEnded, Is.True);
         Assert.That(station == null && power == null, Is.True, "Previous combat objects survived unloading MVP.");
+        var agents = (System.Collections.Generic.List<EnemyMovement>)typeof(CrowdSteeringRuntime)
+            .GetField("agents", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
+        Assert.That(agents.Any(agent => agent == null), Is.False,
+            "A destroyed movement component can retain its entire unloaded sector through a projectile pool.");
         Assert.That(run.CurrentSector, Is.Null);
         Assert.That(run.Expedition, Is.Null);
         Assert.That(run.OrbitalStationState, Is.Null);

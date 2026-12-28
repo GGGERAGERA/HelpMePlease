@@ -63,6 +63,10 @@ public abstract class EnemyMovement : MonoBehaviour, IAnomalyExternalVelocity
         CrowdSteeringRuntime.Register(this);
     }
 
+    // Registration belongs to the object's lifetime. OnDisable also runs when
+    // pooling an enemy, and Awake will not run a second time on reuse.
+    protected virtual void OnDestroy() => CrowdSteeringRuntime.Unregister(this);
+
     protected void ReleaseCrowdSteering()
     {
         cachedSeparation = Vector2.zero;

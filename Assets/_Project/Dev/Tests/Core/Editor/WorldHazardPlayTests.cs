@@ -227,5 +227,15 @@ public sealed class WorldHazardPlayTests
         boss.enabled = true;
         yield return CoreTestSupport.Await(() => boss.PendingRocketCount > 0);
         boss.CancelAttack();
+
+        var agents = (System.Collections.Generic.List<EnemyMovement>)typeof(CrowdSteeringRuntime)
+            .GetField("agents", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
+        boss.gameObject.SetActive(false);
+        boss.gameObject.SetActive(true);
+        Assert.That(agents.Count(a => ReferenceEquals(a, chase)), Is.EqualTo(1), "Pooled enemies must register only once.");
+        boss.gameObject.SetActive(false);
+        Object.Destroy(boss.gameObject);
+        yield return CoreTestSupport.Await(() => chase == null);
+        Assert.That(agents.Any(a => ReferenceEquals(a, chase)), Is.False, "Destroyed enemies must leave the crowd registry.");
     }
 }
