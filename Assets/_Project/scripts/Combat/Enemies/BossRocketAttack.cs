@@ -40,6 +40,7 @@ public sealed class BossRocketAttack : MonoBehaviour
     private EnemyChaseMovement chase;
     private EnemyHealth health;
     public bool SecondPhase { get; private set; }
+    private bool awaitingPhaseVolley;
 
     internal void PlayDefeat()
     {
@@ -79,7 +80,7 @@ public sealed class BossRocketAttack : MonoBehaviour
 
     private void OnEnable()
     {
-        SecondPhase = false;
+        SecondPhase = awaitingPhaseVolley = false;
         health.OnDied += OnBossDied;
         State = AttackState.Chasing;
         timer = AttackCooldown;
@@ -119,7 +120,9 @@ public sealed class BossRocketAttack : MonoBehaviour
             RunFlowController.Instance?.FinalBoss == health)
         {
             SecondPhase = true;
-            if (State == AttackState.Chasing) timer = Mathf.Min(timer, 1.5f);
+            // GDD 7.2. Keep the full telegraph, but do not spend phase II waiting
+            // for a cooldown. A shot already being prepared counts as the response.
+            awaitingPhaseVolley = true;
             RunMessageService.Instance?.ShowCustom("guardian.phase", "guardian.predict", 2f);
         }
         if (IsBurstActive && !chase.IsAttackPaused) { CancelAttack(); return; }
@@ -131,7 +134,7 @@ public sealed class BossRocketAttack : MonoBehaviour
         {
             case AttackState.Chasing:
                 float distance = Vector2.Distance(transform.position, player.transform.position);
-                if (timer <= 0f && chase.enabled && distance >= MinAttackDistance && distance <= MaxAttackDistance)
+                if ((timer <= 0f || awaitingPhaseVolley) && chase.enabled && distance >= MinAttackDistance && distance <= MaxAttackDistance)
                     BeginAttack();
                 break;
             case AttackState.PreparingAttack:
@@ -209,6 +212,7 @@ public sealed class BossRocketAttack : MonoBehaviour
             !(animator.IsInTransition(handsLayer) && animator.GetNextAnimatorStateInfo(handsLayer).IsName("animBossShoot1"))) return;
         State = AttackState.Firing; // Consume once, then launch BOTH hands.
         remainingShots--;
+        awaitingPhaseVolley = false;
         chase.PauseForAttack(3f);
         Vector3 target = player.transform.position;
         if (playerBody != null) target += (Vector3)(playerBody.linearVelocity * Mathf.Max(0f, TargetPrediction));
@@ -269,6 +273,7 @@ public sealed class BossRocketAttack : MonoBehaviour
         StopMuzzles();
         RestoreMovement();
         remainingShots = 0;
+        awaitingPhaseVolley = false;
         State = AttackState.Chasing;
         timer = Mathf.Max(0.1f, AttackCooldown * (SecondPhase ? .78f : 1f));
     }

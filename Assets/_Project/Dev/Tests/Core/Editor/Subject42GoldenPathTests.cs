@@ -763,8 +763,11 @@ public sealed class Subject42GoldenPathTests
             Assert.That(attack.SecondPhase, Is.False);
             boss.TakeDamage(boss.CurrentHealth * .51f, boss.transform.position);
             yield return CoreTestSupport.Await(() => attack.SecondPhase);
+            Assert.That(attack.IsBurstActive, Is.True, "Start preparing without the old chase cooldown.");
             yield return new WaitForSecondsRealtime(.45f);
             yield return Capture("guardian-phase-two");
+            yield return CoreTestSupport.Await(() => attack.PendingRocketCount > 0);
+            Assert.That(attack.PendingRocketCount, Is.GreaterThanOrEqualTo(2));
             boss.TakeDamage(boss.CurrentHealth * 2f, boss.transform.position);
             Assert.That(MarkerVisible(bossMarker), Is.False, "Defeated boss marker must hide immediately.");
             Assert.That(RunFlowController.Instance.IsVictoryConfirmed, Is.True);
