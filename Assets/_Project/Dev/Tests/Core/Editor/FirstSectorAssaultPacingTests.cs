@@ -42,6 +42,19 @@ public sealed class FirstSectorAssaultPacingTests
         Assert.That(d1.Id, Is.EqualTo("D1")); Assert.That(a1.Id, Is.EqualTo("A1")); Assert.That(d2.Id, Is.EqualTo("D2"));
         Assert.That(Read<float>(spawner,"assaultBreathDuration"), Is.EqualTo(8f), "Keep the authored global breath duration.");
 
+        for (int sector = 2; sector <= 4; sector++)
+        {
+            Configure(spawner, flow, run, stage, null, sector, RouteDifficulty.Easy);
+            AssertEightSecondAutomaticBreath(spawner, flow, "mid-route formation");
+            var type = Read<AssaultEventType?>(spawner, "pendingAssault");
+            Assert.That(type.HasValue, Is.True);
+            Assert.That(sector switch
+            {
+                2 => type is AssaultEventType.Stampede or AssaultEventType.Encirclement,
+                3 => type == AssaultEventType.ShooterSquad,
+                _ => type is AssaultEventType.Crossfire or AssaultEventType.BomberRush
+            }, Is.True, $"Sector {sector}: {type}");
+        }
         // Controls run before the RED target, proving eight seconds remain elsewhere.
         Configure(spawner, flow, run, stage, d1, RunRoute.FirstSector, RouteDifficulty.Medium);
         AssertEightSecondAutomaticBreath(spawner,flow,"D1 at medium difficulty");

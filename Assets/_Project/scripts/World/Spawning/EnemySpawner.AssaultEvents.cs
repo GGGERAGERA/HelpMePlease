@@ -209,7 +209,15 @@ public partial class EnemySpawner
 
     private void BeginAssaultBreath(bool automatic)
     {
-        pendingAssault = (AssaultEventType)assaultRandom.Next(5);
+        var sector = RunStateManager.Instance?.CurrentSector;
+        bool first = automatic && firstAutomaticAssault == FirstAutomaticAssaultProgress.NotStarted;
+        pendingAssault = first && sector?.RouteNode != null ? sector.SectorNumber switch
+        {
+            2 => assaultRandom.Next(2) == 0 ? AssaultEventType.Stampede : AssaultEventType.Encirclement,
+            3 => AssaultEventType.ShooterSquad,
+            4 => assaultRandom.Next(2) == 0 ? AssaultEventType.Crossfire : AssaultEventType.BomberRush,
+            _ => (AssaultEventType)assaultRandom.Next(5)
+        } : (AssaultEventType)assaultRandom.Next(5);
         pendingAssaultIsAutomatic = automatic;
         breathRemaining = automatic ? AutomaticBreathDuration() : assaultBreathDuration;
         spawnTimer = 0f;
