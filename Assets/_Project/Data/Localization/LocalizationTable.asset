@@ -2856,18 +2856,36 @@ MonoBehaviour:
   - key: escape.briefing.final_clearance
     ru: "Сигнал повторяет номер субъекта: 42. Открой F1."
     en: "The transmission repeats a subject number: 42. Open F1."
+  - key: guide.exit
+    ru: "ВЫЛАЗКА"
+    en: "EXIT"
+  - key: guide.terminal
+    ru: "ТЕРМИНАЛ"
+    en: "TERMINAL"
+  - key: guide.up
+    ru: "ВВЕРХ"
+    en: "UP"
+  - key: guide.down
+    ru: "ВНИЗ"
+    en: "DOWN"
+  - key: guide.left
+    ru: "ВЛЕВО"
+    en: "LEFT"
+  - key: guide.right
+    ru: "ВПРАВО"
+    en: "RIGHT"
+  - key: guide.near
+    ru: "РЯДОМ"
+    en: "NEARBY"
   - key: escape.goal.access
-    ru: "\u0412\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u0442\u044C
-      \u0434\u043E\u0441\u0442\u0443\u043F \u2014 {0}/{1} \u044F\u0434\u0435\u0440"
-    en: "Restore access \u2014 {0}/{1} cores"
+    ru: "Доступ · вложено {0}/{1} ядер"
+    en: "Access · {0}/{1} cores invested"
   - key: escape.goal.prepare
-    ru: "\u041F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u0438\u0442\u044C \u043F\u0440\u043E\u0442\u043E\u043A\u043E\u043B
-      \u2014 {0}/{1} \u044F\u0434\u0435\u0440"
-    en: "Prepare protocol \u2014 {0}/{1} cores"
+    ru: "Протокол · вложено {0}/{1} ядер"
+    en: "Protocol · {0}/{1} cores invested"
   - key: escape.goal.final
-    ru: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0444\u0438\u043D\u0430\u043B\u044C\u043D\u044B\u0439
-      \u0441\u0435\u043A\u0442\u043E\u0440 \u2014 {0}/{1} \u044F\u0434\u0435\u0440"
-    en: "Open final sector \u2014 {0}/{1} cores"
+    ru: "Финал · вложено {0}/{1} ядер"
+    en: "Final sector · {0}/{1} cores invested"
   - key: escape.objective.final
     ru: "\u0417\u0430\u0432\u0435\u0440\u0448\u0438\u0442\u044C Escape Protocol"
     en: Complete Escape Protocol

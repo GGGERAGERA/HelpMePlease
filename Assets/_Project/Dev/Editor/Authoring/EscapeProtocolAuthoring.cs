@@ -151,9 +151,9 @@ public static class EscapeProtocolAuthoring
             row.FindPropertyRelative("key").stringValue=key;row.FindPropertyRelative("ru").stringValue=ru;row.FindPropertyRelative("en").stringValue=en;
         }
         Add("escape.stage.access","Восстановление доступа","Restore access");Add("escape.stage.prepare","Подготовка протокола","Prepare protocol");Add("escape.stage.final","Финальный допуск","Final clearance");
-        Add("escape.goal.access","Восстановить доступ — {0}/{1} ядер","Restore access — {0}/{1} cores");
-        Add("escape.goal.prepare","Подготовить протокол — {0}/{1} ядер","Prepare protocol — {0}/{1} cores");
-        Add("escape.goal.final","Открыть финальный сектор — {0}/{1} ядер","Open final sector — {0}/{1} cores");
+        Add("escape.goal.access","Доступ · вложено {0}/{1} ядер","Access · {0}/{1} cores invested");
+        Add("escape.goal.prepare","Протокол · вложено {0}/{1} ядер","Protocol · {0}/{1} cores invested");
+        Add("escape.goal.final","Финал · вложено {0}/{1} ядер","Final sector · {0}/{1} cores invested");
         Add("escape.objective.final","Завершить Escape Protocol","Complete Escape Protocol");Add("escape.objective.completed","Escape Protocol завершён","Escape Protocol complete");
         Add("escape.project_progress","Общий прогресс: {0}/{1} ядер","Project progress: {0}/{1} cores");Add("escape.stage_title","Этап {0} — {1}","Stage {0} — {1}");
         Add("escape.next","{0}\nВложено: {1}/{2} ядер","{0}\nInvested: {1}/{2} cores");Add("escape.balance","Ядра: {0}","Cores: {0}");

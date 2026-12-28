@@ -138,6 +138,28 @@ public sealed class Subject42GoldenPathTests
 
     // Unlike the accelerated transition smoke: no timer assignment, teleport, invulnerability or direct enemy damage.
     [UnityTest, Timeout(150000)]
+    public IEnumerator FirstVisitGuidance()
+    {
+        PrepareStartScreen();
+        BunkerDebugTools.SetGameView1600();
+        yield return new EnterPlayMode();
+        Object.FindFirstObjectByType<StartScreenController>().Begin();
+        yield return AwaitBunker();
+        LocalizationService.Instance.SetLanguage(GameLanguage.Russian);
+        yield return new WaitForSecondsRealtime(4f);
+        var hud = Object.FindFirstObjectByType<BunkerHudView>();
+        var label = Field<TMPro.TMP_Text>(hud, "objectiveTitle");
+        yield return Capture("guide-door");
+        Assert.That(label.text, Does.Contain("ВЫЛАЗКА"));
+        Assert.That(CurrencyManager.Instance.TryGrantCoresOnce("test/guide", 4, () => { }), Is.True);
+        yield return null;
+        yield return null;
+        yield return Capture("guide-terminal");
+        Assert.That(label.text, Does.Contain("ТЕРМИНАЛ"));
+        Assert.That(Field<TMPro.TMP_Text>(hud, "objectiveText").text, Does.Contain("вложено 0/5"));
+    }
+
+    [UnityTest, Timeout(150000)]
     public IEnumerator EasyOpeningFromBunker()
     {
         BunkerDebugTools.SetGameView1600();

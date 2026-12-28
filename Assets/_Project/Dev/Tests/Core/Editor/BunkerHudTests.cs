@@ -112,6 +112,8 @@ public sealed class BunkerHudTests
             var data = new SerializedObject(hud);
             foreach (var field in new[] { "content", "gold", "cores", "objectiveRoot", "objectiveTitle", "objectiveText", "depths", "panels", "currencyContainer" })
                 Assert.That(data.FindProperty(field).objectReferenceValue, Is.Not.Null, field);
+            hud.GetType().GetMethod("RefreshMinigames", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(hud, null);
+            data.Update();
             var games = data.FindProperty("minigames");
             int sceneGames = scene.GetRootGameObjects().Sum(root => root.GetComponentsInChildren<BunkerMinigame>(true).Length);
             Assert.That(games.arraySize, Is.EqualTo(sceneGames));
