@@ -535,6 +535,74 @@ public sealed partial class TelekineticVisualCorrectionTests
         }
     }
 
+    [UnityTest, Timeout(300000)]
+    public IEnumerator MovingWeaponMergesInMvp()
+    {
+        OpenStartScreen();
+        PlayerPrefs.SetString(PermanentGridProgression.SaveKey, new string('1', PermanentGridProgression.DefaultMask.Length));
+        yield return new EnterPlayMode();
+        yield return RunWeaponScenario(MeasureMovingMerges);
+    }
+
+    private static IEnumerator MeasureMovingMerges(CharacterSpawner player)
+    {
+        var station = player.Station;
+        var rig = station.Rig;
+        var build = rig.Build;
+        Vector2 start = station.Owner.Transform.position;
+        EnemyDebugAiFreeze.SetFrozen(false);
+        foreach (var kind in new[] { Part.Pistol, Part.Shotgun, Part.Sniper })
+        for (int level = 1; level <= 3; level++)
+        foreach (int count in level == 3 ? new[] { 1 } : new[] { 1, 2 })
+        {
+            Assert.That(station.Interaction.OpenConstructor(), Is.True);
+            StowAll(rig);
+            station.State.TelekineticAngle = 0;
+            for (int i = 0; i < count; i++)
+            {
+                if (!build.Reserve.Any(p => p.Kind == kind)) build.Grant(kind);
+                // Install at the intended quality so the rendered body matches the firing profile.
+                build.Reserve.First(p => p.Kind == kind).Level = level;
+                int width = kind == Part.Pistol ? 1 : 2;
+                Assert.That(rig.Place(kind, new Vector2Int(i == 0 ? 1 : -width, 0), width - 1), Is.True);
+                build.Items.Last().ShotRemaining = 60;
+            }
+            station.Interaction.CloseConstructor();
+            station.TestRigAimWorld = start + Vector2.right * 7;
+            ((ProductionOrbitalCombatAdapter)station.Combat).DebugClearProjectiles();
+            yield return Frames(3);
+            var pack = Enumerable.Range(-2, 5).Select(i => Pursuer(start + new Vector2(7, i * .85f))).ToArray();
+            yield return Frames(12);
+            Assert.That(pack.Any(e => e.transform.position.x < start.x + 6.95f), Is.True, "AI must actually advance");
+            foreach (var enemy in pack) enemy.SetRuntimeMaxHealth(30);
+            int hits = 0;
+            foreach (var enemy in pack) enemy.HitFeedback += (_, _, _) => hits++;
+            int shots = rig.ShotsFired;
+            foreach (var gun in build.Items) gun.ShotRemaining = 0;
+            string label = $"{kind}-{level}x{count}";
+            float until = Time.time + 4f;
+            bool captured = false;
+            while (Time.time < until)
+            {
+                var nearest = pack.Where(e => e != null && !e.IsDead)
+                    .OrderBy(e => ((Vector2)e.transform.position - start).sqrMagnitude).FirstOrDefault();
+                if (nearest != null) station.TestRigAimWorld = nearest.transform.position;
+                if (!captured && count == 1 && rig.ShotsFired > shots)
+                {
+                    captured = true;
+                    yield return Capture("moving-" + label, 1600, 900, 0);
+                }
+                yield return null;
+            }
+            int kills = pack.Count(e => e == null || e.IsDead);
+            float loss = pack.Sum(e => e == null || e.IsDead ? 30f : 30f - e.CurrentHealth);
+            Debug.Log($"[Moving42] {label} shots={rig.ShotsFired - shots} hits={hits} kills={kills} damage={loss:F1}");
+            Assert.That(rig.ShotsFired, Is.GreaterThan(shots));
+            foreach (var enemy in pack) if (enemy != null) Object.Destroy(enemy.gameObject);
+            yield return null;
+        }
+    }
+
     private static IEnumerator CheckWeaponRoles(CharacterSpawner player)
     {
         yield return CompareWeapons(player.Station);
