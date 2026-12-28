@@ -694,7 +694,7 @@ namespace Subject42.Combat.Telekinetic
             if (target == null || !confirmed) return false;
             bool changed = Build.CanMergeQuality(target, donor) && Merge(target, donor);
             if (changed) selected = target;
-            Feedback(target, changed);
+            Feedback(target, changed, target.Level == 3 ? AudioCueId.CoreCascade : AudioCueId.ModuleInstall);
             if (!changed) rejection = Text("constructor.weaponMergeInvalid");
             return changed;
         }
@@ -799,12 +799,12 @@ namespace Subject42.Combat.Telekinetic
             else Feedback(selected, false);
         }
 
-        private void Feedback(TelekineticItem item, bool changed)
+        private void Feedback(TelekineticItem item, bool changed, AudioCueId cue = AudioCueId.UIConfirm)
         {
             if (changed)
             {
                 Flash(item);
-                AudioService.Instance?.Play(AudioCueId.UIConfirm);
+                AudioService.Instance?.Play(cue);
             }
             else
             {

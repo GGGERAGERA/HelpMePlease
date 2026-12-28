@@ -85,6 +85,9 @@ namespace Subject42.Combat.OrbitalStation
                 reward.upgradeName = TelekineticBuild.DisplayNameKey(part);
                 reward.CompactDescription = GetPartDescription(part, localization);
                 reward.RequiresArenaSelection = weapon;
+                // All earned parts are level I. The new copy can always be donated from reserve.
+                reward.CanPairWithOwnedPart = build.HasPermanentField && build.Items.Concat(build.Reserve)
+                    .Any(item => item.Kind == part && item.SupportsQuality && item.Level == 1);
                 reward.CardType = weapon ? RigRewardCardType.Weapon : RigRewardCardType.Module;
                 if (build.HasPermanentField && !HasFreePlacement(build, part))
                     reward.CardDetail = localization.Get("reward.rig.card.toReserve");

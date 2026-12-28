@@ -75,6 +75,11 @@ public sealed class Subject42RewardProgressionTests
                 Assert.That(description.GetValue(pistol), Is.EqualTo(locale.Get("reward.rig.card.Pistol")));
                 view.Setup(pistol, null);
                 Assert.That(detailLabel.text, Is.EqualTo($"1 × 1 · {expected}"));
+                var category = (TMP_Text)typeof(UpgradeCardView).GetField("rewardTypeLabel", flags).GetValue(view);
+                Assert.That(category.text, Does.Contain("I + I"));
+                view.Setup(Card(OrbitalRewardKind.Shotgun), null);
+                Assert.That(category.text, Does.Not.Contain("I + I"));
+                view.Setup(pistol, null);
                 Assert.That(descriptionLabel.text, Is.EqualTo(locale.Get("reward.rig.card.Pistol")));
                 Assert.That(detail.GetValue(Card(OrbitalRewardKind.Shotgun)), Is.EqualTo(expected));
                 Assert.That(detail.GetValue(Card(OrbitalRewardKind.FireRateLink)), Is.EqualTo(expected));

@@ -211,6 +211,48 @@ public sealed class Subject42GoldenPathTests
         Assert.That(build.Reserve.Count, Is.EqualTo(4));
     }
 
+    [UnityTest, Timeout(150000)]
+    public IEnumerator MergeCuesOnlyOnAcceptedQualityChange()
+    {
+        PrepareStartScreen();
+        yield return new EnterPlayMode();
+        yield return ExerciseMergeAudio();
+    }
+
+    private static IEnumerator ExerciseMergeAudio()
+    {
+        Object.FindFirstObjectByType<StartScreenController>().Begin();
+        yield return AwaitBunker();
+        yield return Launch();
+        var station = Object.FindFirstObjectByType<CharacterSpawner>().Station;
+        var rig = station.Rig;
+        Assert.That(station.InputOwner.TryToggleConstructor(), Is.True);
+        var keep = rig.Build.Items.Single();
+        var audio = AudioService.Instance;
+        var played = new System.Collections.Generic.List<AudioCueId>();
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var offer = typeof(TelekineticRig).GetMethod("TryOfferWeaponMerge", flags);
+        var accept = typeof(TelekineticRig).GetMethod("ResolveWeaponMerge", flags);
+        audio.DebugCuePlayed += played.Add;
+        try
+        {
+            foreach (int grade in new[] { 1, 2 })
+            {
+                var donor = rig.Build.Grant(keep.Kind);
+                donor.Level = grade;
+                played.Clear();
+                Assert.That(offer.Invoke(rig, new object[] { keep, donor }), Is.True);
+                Assert.That(accept.Invoke(rig, new object[] { false }), Is.False);
+                Assert.That(played, Is.Empty);
+                Assert.That(offer.Invoke(rig, new object[] { keep, donor }), Is.True);
+                Assert.That(accept.Invoke(rig, new object[] { true }), Is.True);
+                Assert.That(keep.Level, Is.EqualTo(grade + 1));
+                Assert.That(played, Is.EqualTo(new[] { grade == 1 ? AudioCueId.ModuleInstall : AudioCueId.CoreCascade }));
+            }
+        }
+        finally { audio.DebugCuePlayed -= played.Add; }
+    }
+
     private static IEnumerator ExerciseEasyOpening()
     {
         GameplayRandom.Begin(49);

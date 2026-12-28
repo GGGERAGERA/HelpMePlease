@@ -145,7 +145,8 @@ public class UpgradeCardView : MonoBehaviour
                     RigRewardCardType.Upgrade => ("reward.rig.type.upgrade", new Color32(0x74, 0xC9, 0xA6, 255)),
                     _ => ("reward.rig.type.construction", new Color32(0x68, 0xCB, 0xD9, 255))
                 };
-                SetText(rewardTypeLabel, LocalizationService.EnsureExists().Get(key));
+                string label = LocalizationService.EnsureExists().Get(key);
+                SetText(rewardTypeLabel, reward.CanPairWithOwnedPart ? label + " · I + I" : label);
                 rewardTypeLabel.color = accent;
             }
         }

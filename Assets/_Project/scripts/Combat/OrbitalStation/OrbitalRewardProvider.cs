@@ -51,6 +51,7 @@ namespace Subject42.Combat.OrbitalStation
         internal RigRewardCardType CardType;
         internal string CompactDescription;
         internal string CardDetail;
+        internal bool CanPairWithOwnedPart;
     }
 
     public sealed partial class OrbitalRewardProvider : IDisposable
@@ -360,6 +361,7 @@ namespace Subject42.Combat.OrbitalStation
                 definition.CardType = RigRewardCardType.None;
                 definition.CompactDescription = null;
                 definition.CardDetail = null;
+                definition.CanPairWithOwnedPart = false;
                 if (state?.UsesTelekineticRig==true)
                 {
                     RefreshRigCard(definition, state.Telekinetic);
