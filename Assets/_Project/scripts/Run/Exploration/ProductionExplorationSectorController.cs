@@ -1401,18 +1401,13 @@ public sealed class ProductionExplorationSectorController : MonoBehaviour
         var runConfig = RunStateManager.Instance?.CurrentConfig?.ValidateContentAvailability();
         if (runConfig != null && runConfig != RunConfig.Default && result.Count > 0)
         {
-            var weighted = new List<WorldEvent>();
-            for (int i = 0; i < TotalSiteCount; i++)
-            {
-                var selected = RunWeightedSelection.Select(result, runConfig.EventWeight, Random.value);
-                if (selected != null) weighted.Add(selected);
-            }
             // Required events occupy deterministic site slots before weighted content.
             // Revalidate carried run snapshots against today's authored availability.
             var required = new List<WorldEvent>();
             foreach (var prefab in runConfig.Content.GuaranteedEvents)
                 if (prefab != null && prefab.AvailableInProduction) required.Add(prefab);
-            if (weighted.Count == 0 && required.Count == 0)
+            var eligible = result.FindAll(prefab => runConfig.EventWeight(prefab) > 0f);
+            if (eligible.Count == 0 && required.Count == 0)
             {
                 Shuffle(result);
                 return result;
@@ -1422,13 +1417,25 @@ public sealed class ProductionExplorationSectorController : MonoBehaviour
             for (int i = 0; i < siteSizes.Length; i++) slots.Add(i);
             slots.Sort((a, b) => (siteSizes[b].x * siteSizes[b].y).CompareTo(siteSizes[a].x * siteSizes[a].y));
             slots.Add(NormalSiteCount);
-            while (weighted.Count < TotalSiteCount && required.Count > 0) weighted.Add(required[0]);
+            var weighted = new List<WorldEvent>(new WorldEvent[TotalSiteCount]);
             for (int i = 0; i < required.Count; i++)
             {
                 var prefab = required[i];
                 if (!prefab.AllowedInSite || !eventSpawner.IsEventPrefabEnabled(prefab))
                     throw new System.InvalidOperationException("Guaranteed event is not supported by this exploration profile: " + prefab.name);
                 weighted[slots[i]] = prefab;
+            }
+            // GDD 5.2. Finish one pass over the eligible pool before drawing repeats.
+            // A guaranteed event already counts towards the first pass.
+            var remaining = eligible.FindAll(prefab => !required.Contains(prefab));
+            for (int i = 0; i < TotalSiteCount; i++)
+            {
+                float roll = Random.value; // Keep one draw per slot, including reserved ones.
+                if (weighted[i] != null) continue;
+                if (remaining.Count == 0) remaining.AddRange(eligible);
+                var pick = RunWeightedSelection.Select(remaining, runConfig.EventWeight, roll);
+                weighted[i] = pick != null ? pick : required[0];
+                remaining.RemoveAll(candidate => candidate == pick);
             }
             return weighted;
         }

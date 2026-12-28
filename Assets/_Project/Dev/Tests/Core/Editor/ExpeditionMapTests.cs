@@ -69,18 +69,38 @@ public sealed class ExpeditionMapTests
 
 public sealed class ExpeditionMapPlayTests
 {
-    [SetUp] public void Preserve() => CoreTestSupport.PreservePreferences();
-    [UnityTearDown] public IEnumerator Cleanup() => CoreTestSupport.CleanupPlayMode();
+    private const string PreviousScene = "ExpeditionMapPlayTests.StartScene";
+
+    [UnityTearDown]
+    public IEnumerator Cleanup()
+    {
+        if (Application.isPlaying) yield return new ExitPlayMode();
+        string previous = SessionState.GetString(PreviousScene, "inactive");
+        if (previous == "inactive") yield break;
+        EditorSceneManager.playModeStartScene = string.IsNullOrEmpty(previous) ? null : AssetDatabase.LoadAssetAtPath<SceneAsset>(previous);
+        SessionState.EraseString(PreviousScene);
+        PlayerPrefs.EndSandbox();
+    }
+
     private static T Read<T>(Object target, string field) => (T)target.GetType().GetField(field,
         BindingFlags.NonPublic | BindingFlags.Instance).GetValue(target);
 
     [UnityTest]
     public IEnumerator ScanThenLaunchCarriesRealRelayIntoProductionExpedition()
     {
-        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);
+        SessionState.SetString(PreviousScene, AssetDatabase.GetAssetPath(EditorSceneManager.playModeStartScene));
+        PlayerPrefs.BeginSandbox(true);
+        PlayerPrefs.SetInt(BunkerIntroController.ViewedPreferenceKey, 1);
+        PlayerPrefs.SetInt(MetaProgressionManager.FirstSurfaceReturnKey, 1);
+        PlayerPrefs.SetInt(TutorialController.CompletionKey, 1);
+        EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(
+            "Assets/_Project/Scenes/MainBuild/StartScreen.unity");
         yield return new EnterPlayMode();
         Application.runInBackground = true;
-        yield return CoreTestSupport.LoadBunker();
+        EditorWindow.GetWindow(typeof(Editor).Assembly.GetType("UnityEditor.GameView")).Show();
+        Object.FindFirstObjectByType<StartScreenController>().Begin();
+        yield return CoreTestSupport.Await(() => SceneManager.GetActiveScene().name == RunEndService.BunkerSceneName &&
+            !SceneTransitionOverlay.IsTransitioning && Object.FindFirstObjectByType<BunkerPlayerLoadoutController>() is { IsReady: true });
         var definition = AssetDatabase.LoadAssetAtPath<SurfaceMapDefinition>(SurfaceMapProductionAuthoring.MapPath);
         var storage = new ExpeditionMapTests.Storage();
         var service = new SurfaceMapService(definition, storage);
@@ -132,21 +152,72 @@ public sealed class ExpeditionMapPlayTests
         var launch = Read<Button>(view, "startButton");
         Assert.That(launch.interactable, Is.True);
         launch.onClick.Invoke();
-        yield return CoreTestSupport.Await(() => SceneManager.GetActiveScene().name == "MVP" && !SceneTransitionOverlay.IsTransitioning &&
-            ProductionAnomalySite.ActiveSites.Any(site => Read<WorldEvent>(site, "activeEvent") is OrbitalRelayEvent));
+        yield return null;
+        var picker = Read<ExpeditionTaskPicker>(view, "taskPicker");
+        Assert.That(picker.isActiveAndEnabled, Is.True);
+        CoreTestSupport.ChooseContract(picker);
+        var depart = picker.transform.Find("TaskPanel/Launch").GetComponent<Button>();
+        Assert.That(depart.interactable, Is.True);
+        depart.onClick.Invoke();
+        yield return CoreTestSupport.Await(() => SceneManager.GetActiveScene().name == "MVP" &&
+            !SceneTransitionOverlay.IsTransitioning);
+        // A map expedition opens the first route choice inside MVP.
+        yield return CoreTestSupport.SelectInitialRouteNode();
+        yield return CoreTestSupport.Await(() => ProductionAnomalySite.ActiveSites.Any(
+            site => Read<WorldEvent>(site, "activeEvent") is OrbitalRelayEvent));
         Assert.That(RunStateManager.Instance.CurrentConfig.SectorId, Is.EqualTo("D2"));
         var required = RunStateManager.Instance.CurrentConfig.Content.GuaranteedEvents.Single();
         Assert.That(required, Is.TypeOf<OrbitalRelayEvent>());
         var relay = ProductionAnomalySite.ActiveSites.Select(site => Read<WorldEvent>(site, "activeEvent")).OfType<OrbitalRelayEvent>().First();
         Assert.That(relay.SourcePrefab, Is.SameAs(required), "The map marker must lead to the real authored event.");
+        AssertSiteMix(required);
     }
 
-    // Keep this helper outside the iterator: a captured closure does not survive EnterPlayMode's domain reload.
+    private static void AssertSiteMix(WorldEvent required)
+    {
+        var spawner = Object.FindFirstObjectByType<WorldEventSpawner>();
+        var candidates = spawner.EventPrefabs.Where(e => e != null && e.AllowedInSite &&
+            spawner.IsEventPrefabEnabled(e) && RunStateManager.Instance.CurrentConfig.EventWeight(e) > 0)
+            .Append(required).Distinct().ToArray();
+        var actual = spawner.SpawnedEvents.Select(e => e.SourcePrefab).ToArray();
+        Debug.Log($"[SiteMix] {actual.Distinct().Count()} distinct / {actual.Length} sites");
+        Assert.That(actual.Length, Is.EqualTo(7));
+        Assert.That(actual.Distinct().Count(), Is.EqualTo(Mathf.Min(candidates.Length, actual.Length)));
+        // NUnit compares multiplicity for Is.SubsetOf. Every eligible event can appear
+        // again once one pass through the pool is complete.
+        Assert.That(actual.Distinct(), Is.SubsetOf(candidates));
+        if (RunStateManager.Instance.CurrentConfig.EventWeight(required) > 0)
+        {
+            foreach (var candidate in candidates)
+                Assert.That(actual.Count(prefab => prefab == candidate),
+                    Is.InRange(actual.Length / candidates.Length, Mathf.CeilToInt((float)actual.Length / candidates.Length)));
+        }
+    }
+
+    private static bool CaptureFinished(string path)
+    {
+        if (!File.Exists(path)) return false;
+        try
+        {
+            using var png = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None);
+            if (png.Length < 12) return false;
+            png.Seek(-8, SeekOrigin.End);
+            return png.ReadByte() == 'I' && png.ReadByte() == 'E' &&
+                   png.ReadByte() == 'N' && png.ReadByte() == 'D';
+        }
+        catch (IOException) { return false; }
+    }
+
     private static IEnumerator Capture(SurfaceMapView view, string name)
     {
         yield return null;
-        ScreenCapture.CaptureScreenshot("Artifacts/GeneratedQA/ExpeditionMap/"+name);
-        yield return new WaitForSecondsRealtime(.25f);
+        // ScreenCapture is asynchronous. Never use an older run's image or read a partial PNG.
+        string output = "Artifacts/GeneratedQA/ExpeditionMap/" + name;
+        string pending = output + "." + System.Guid.NewGuid().ToString("N") + ".png";
+        ScreenCapture.CaptureScreenshot(pending);
+        yield return CoreTestSupport.Await(() => CaptureFinished(pending));
+        File.Copy(pending, output, true);
+        File.Delete(pending);
         if(name=="presentation-normal.png")
         {
             // A crop of the actual captured game frame, without re-rendering or altering the UI.
