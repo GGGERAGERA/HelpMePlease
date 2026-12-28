@@ -104,6 +104,7 @@ public sealed class TrialSessionTests
 
     [UnityTest, Timeout(120000)] public IEnumerator PhysicalRoomUsesSharedCombatInSameBunker()
     {
+        BunkerDebugTools.SetGameView1600();
         PlayerPrefs.BeginSandbox(true);
         PlayerPrefs.SetInt(MetaProgressionManager.FirstSurfaceReturnKey, 1);
         PlayerPrefs.SetInt(BunkerIntroController.ViewedPreferenceKey, 1);
@@ -146,6 +147,11 @@ public sealed class TrialSessionTests
         actor.transform.position = threshold; body.position = threshold; Physics2D.SyncTransforms(); yield return null; yield return null;
         yield return CoreTestSupport.Await(() => room.IsCombatReady);
         Assert.That(RunStateManager.Instance.IsFiringRange, Is.True);
+        Debug.Log("[Range42] Player and targets ready");
+        var rangeHints = RunStateManager.Instance.LocalTrialRuntimeRoot.GetComponentsInChildren<ControlOnboarding>(true);
+        Assert.That(rangeHints, Is.Not.Empty);
+        Assert.That(rangeHints.Any(hint => hint.isActiveAndEnabled), Is.False,
+            "Practice inputs must not complete persistent onboarding steps.");
         Assert.That(UnityEngine.SceneManagement.SceneManager.GetActiveScene(), Is.EqualTo(scene));
         Assert.That(SceneTransitionOverlay.IsTransitioning, Is.False);
         Assert.That(actor.activeInHierarchy, Is.False);
@@ -164,6 +170,8 @@ public sealed class TrialSessionTests
         Assert.That(Vector2.Distance(station.Owner.Transform.position, room.EntryCenter), Is.LessThan(.5f));
         station.TestRigAimWorld = room.EntryCenter + Vector2.up * 3;
         yield return CoreTestSupport.Await(() => room.DamageDealt > 0);
+        Debug.Log("[Range42] Hit confirmed");
+        System.IO.Directory.CreateDirectory("Artifacts/GeneratedQA");
         string path = "Artifacts/GeneratedQA/range42-" + System.Guid.NewGuid().ToString("N") + ".png";
         ScreenCapture.CaptureScreenshot(path);
         yield return CoreTestSupport.Await(() => System.IO.File.Exists(path) && new System.IO.FileInfo(path).Length > 1000);

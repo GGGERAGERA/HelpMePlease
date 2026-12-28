@@ -207,7 +207,7 @@ public sealed class BunkerTrialRoom : MonoBehaviour
             cameraFollow.EndTemporaryFocus(this, .2f);
             cameraFollow.target = savedCameraTarget;
         }
-        if (bunkerHud != null) bunkerHud.SetActive(savedHud);
+        if (bunkerHud != null && BunkerContext.Instance != null) bunkerHud.SetActive(savedHud);
         if (bunkerCursor != null) bunkerCursor.enabled = savedCursor;
         Time.timeScale = savedScale > 0f ? savedScale : 1f;
         ready = leaving = false;

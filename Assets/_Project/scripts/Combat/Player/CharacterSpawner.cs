@@ -55,7 +55,11 @@ public class CharacterSpawner : MonoBehaviour
         Station = orbital;
         rewards?.BindOrbitalStation(orbital);
         if (hud != null && orbital != null && orbital.IsInitialized)
-            hud.OrbitalControls.Bind(player.GetComponent<CharacterMovement2D>(), orbital.GetComponent<OrbitalCenterShift>(), SpawnedCharacterData);
+        {
+            // The local range must not mark movement, dash or station controls as learned.
+            if (RunStateManager.Instance?.IsFiringRange == true) hud.OrbitalControls.gameObject.SetActive(false);
+            else hud.OrbitalControls.Bind(player.GetComponent<CharacterMovement2D>(), orbital.GetComponent<OrbitalCenterShift>(), SpawnedCharacterData);
+        }
 
         SpawnedPlayer = player;
         CharacterSpawned?.Invoke(player);
