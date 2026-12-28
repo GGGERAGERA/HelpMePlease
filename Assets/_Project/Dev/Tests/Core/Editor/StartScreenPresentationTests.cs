@@ -582,7 +582,7 @@ public sealed class StartScreenPresentationTests
         yield return null;
     }
 
-    private static void SetGameViewSize(int width, int height)
+    internal static void SetGameViewSize(int width, int height)
     {
         var assembly = typeof(Editor).Assembly;
         var sizesType = assembly.GetType("UnityEditor.GameViewSizes");

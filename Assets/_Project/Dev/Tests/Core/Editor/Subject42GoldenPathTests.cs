@@ -333,13 +333,69 @@ public sealed class Subject42GoldenPathTests
         yield return PlayDirectedRoute(new Audit(sample));
     }
 
+    // Consecutive runs on one disposable profile. Time counts only controllable combat.
+    [UnityTest, Timeout(2700000)]
+    public IEnumerator DemoEndurance()
+    {
+        if (!System.Environment.GetCommandLineArgs().Contains("-demoSoak"))
+            Assert.Ignore("Manual 30 minute demo soak");
+        PrepareStartScreen();
+        yield return new EnterPlayMode();
+        yield return Endurance();
+    }
+
+    private static IEnumerator Endurance()
+    {
+        Assert.That(PlayerPrefs.IsFreshSandbox, Is.True);
+        float seconds = 0;
+        int runs = 0;
+        int[] widths = { 1280, 1920, 1600 };
+        var gameView = EditorWindow.GetWindow(typeof(Editor).Assembly.GetType("UnityEditor.GameView"));
+        var sizeIndex = gameView.GetType().GetProperty("selectedSizeIndex");
+        int originalSize = (int)sizeIndex.GetValue(gameView);
+        try
+        {
+            while (seconds < 1800f)
+            {
+                if (runs < widths.Length)
+                {
+                    int width = widths[runs];
+                    StartScreenPresentationTests.SetGameViewSize(width, width * 9 / 16);
+                    yield return CoreTestSupport.Await(() => Screen.width == width && Screen.height == width * 9 / 16);
+                }
+                var sample = new Audit(16 + runs * 2) { SessionRun = runs };
+                yield return PlayDirectedRoute(sample);
+                GameplayRandom.End();
+                Assert.That(sample.CombatSeconds, Is.Positive);
+                seconds += sample.CombatSeconds;
+                runs++;
+                var upgrades = BunkerStationProgressionService.Instance;
+                if (upgrades != null && upgrades.CanUpgrade(BunkerStationId.Weapon))
+                    Assert.That(upgrades.TryUpgrade(BunkerStationId.Weapon), Is.True);
+                yield return null;
+                long managed = System.GC.GetTotalMemory(true);
+                long allocated = UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong();
+                Debug.Log($"[DemoSoak] run={runs} total={seconds:F1} managed={managed} allocated={allocated} objects={Resources.FindObjectsOfTypeAll<GameObject>().Length} gold={CurrencyManager.Instance.TotalGold} cores={CurrencyManager.Instance.TotalCores} armory={BunkerStationProgressionService.GetStoredLevel(BunkerStationId.Weapon)}");
+                Assert.That(Object.FindObjectsByType<RunStateManager>(FindObjectsSortMode.None).Length, Is.EqualTo(1));
+                Assert.That(Object.FindObjectsByType<RunFlowController>(FindObjectsSortMode.None), Is.Empty);
+                Assert.That(Object.FindObjectsByType<EnemyProjectile>(FindObjectsSortMode.None), Is.Empty);
+                Assert.That(Time.timeScale, Is.Positive);
+            }
+        }
+        finally { sizeIndex.SetValue(gameView, originalSize); }
+    }
+
     private sealed class Audit
     {
+        public int SessionRun = -1;
+        public float CombatSeconds;
+        public int Frames;
+        public float WindowSeconds;
         public readonly int Index;
         public int Seed => 49 + Index / 2 * 17;
         public bool FixedAim => Index % 2 == 1;
         public bool LongRoute => Index / 2 % 2 != 0;
-        public TelekineticPart Focus => (Index / 4) switch
+        public TelekineticPart Focus => SessionRun >= 0 && SessionRun % 3 == 2 ? TelekineticPart.Sniper : (Index / 4 % 4) switch
         {
             0 => TelekineticPart.Pistol,
             1 => TelekineticPart.Shotgun,
@@ -380,8 +436,16 @@ public sealed class Subject42GoldenPathTests
     {
         GameplayRandom.Begin(audit?.Seed ?? 49);
         audit?.Note($"seed={audit.Seed} fixed={audit.FixedAim} focus={audit.Focus} longer={audit.LongRoute}");
-        Object.FindFirstObjectByType<StartScreenController>().Begin();
-        yield return AwaitBunker();
+        if (audit == null || audit.SessionRun <= 0)
+        {
+            Object.FindFirstObjectByType<StartScreenController>().Begin();
+            yield return AwaitBunker();
+        }
+        if (audit is { SessionRun: >= 0 and < 3 })
+        {
+            LocalizationService.Instance.SetLanguage(GameLanguage.Russian);
+            yield return Capture("bunker-" + Screen.width);
+        }
         if (audit == null) Assert.That(PermanentGridProgression.TryPurchase(CurrencyManager.Instance, new Vector2Int(2, 0), 50), Is.True);
         string mask = PermanentGridProgression.ReadMask();
         int gold = CurrencyManager.Instance.TotalGold;
@@ -436,6 +500,11 @@ public sealed class Subject42GoldenPathTests
                         {
                             requestShift = false;
                             bot.Pause("Choosing build");
+                            if (audit is { SessionRun: >= 0 and < 3 } && rewardCount == 0)
+                            {
+                                yield return new WaitForSecondsRealtime(.55f);
+                                yield return Capture("reward-" + Screen.width);
+                            }
                             int oldCount = rig.Build.Items.Count + rig.Build.Reserve.Count;
                             var cards = manager.DebugCurrentChoices.ToArray();
                             int selected = Enumerable.Range(0, cards.Length).OrderByDescending(i => audit?.Score(rig.Build, cards[i]) ?? PartScore(rig.Build, cards[i])).First();
@@ -478,7 +547,22 @@ public sealed class Subject42GoldenPathTests
                         if (flow.Phase is RunPhase.NormalSector or RunPhase.FinalBossCombat)
                         {
                             if (!station.BulletTime.IsActive && station.InputOwner.BulletTimeBlend < .001f)
-                                Time.timeScale = audit == null ? 4f : 6f; // Accelerate the simulation, not sector deadlines or damage.
+                                Time.timeScale = audit == null ? 4f : 6f;
+                            if (audit is { SessionRun: >= 0 })
+                            {
+                                audit.CombatSeconds += Time.deltaTime;
+                                if (audit.SessionRun < 3 && sector == 1 && audit.WindowSeconds < 6f)
+                                {
+                                    Time.timeScale = 1f;
+                                    audit.Frames++;
+                                    audit.WindowSeconds += Time.unscaledDeltaTime;
+                                    if (audit.WindowSeconds >= 6f)
+                                    {
+                                        Debug.Log($"[DemoPerf] {Screen.width}x{Screen.height} editor frames={audit.Frames} dt={audit.WindowSeconds:F2} fps={audit.Frames / audit.WindowSeconds:F1}");
+                                        yield return Capture("combat-" + Screen.width);
+                                    }
+                                }
+                            }
                             var relay = events?.SpawnedEvents.OfType<OrbitalRelayEvent>().FirstOrDefault(e => e != null && e.IsStarted && !e.IsCompleted && e.ActiveNode != null);
                             var target = flow.FinalBoss != null && !flow.FinalBoss.IsDead ? flow.FinalBoss :
                                 EnemyHealth.ActiveInstances.Where(e => e != null && !e.IsDead)
