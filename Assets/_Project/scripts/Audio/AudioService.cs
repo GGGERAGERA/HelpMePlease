@@ -387,8 +387,15 @@ public sealed partial class AudioService : MonoBehaviour
         slot.Source.pitch = Mathf.Lerp(.9f, 1.12f, t);
     }
 
+    internal bool PlayWeaponShot(AudioCueId cueId, Vector3 point, int grade,
+        [CallerMemberName] string caller = "", [CallerFilePath] string file = "", [CallerLineNumber] int line = 0)
+    {
+        float pitch = grade >= 3 ? .84f : grade == 2 ? .92f : 1f;
+        return PlayInternal(cueId, point, true, caller, file, line, pitch);
+    }
+
     private bool PlayInternal(AudioCueId cueId, Vector3 position, bool positional,
-        string caller, string callerFile, int callerLine)
+        string caller, string callerFile, int callerLine, float pitchScale = 1f)
     {
         if (!TryPreparePlayback(cueId, out AudioCueDefinition definition, out AudioClip clip))
             return false;
@@ -402,6 +409,8 @@ public sealed partial class AudioService : MonoBehaviour
             return false;
 
         ConfigureSource(slot.Source, definition, position, positional);
+        // ConfigureSource restores the authored pitch range on each use of a pool slot.
+        slot.Source.pitch *= pitchScale;
         slot.Source.clip = clip;
         slot.Source.loop = false;
 

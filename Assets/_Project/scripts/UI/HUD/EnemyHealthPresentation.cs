@@ -37,10 +37,24 @@ public sealed class EnemyHealthPresentation : MonoBehaviour
         health.HitFeedback -= OnHit;
         health.DeathFeedback -= OnDeath;
         popupIndex = 0;
+        lastImpactFrame = -1;
     }
+
+    private int lastImpactFrame = -1;
+    private bool lastImpactCritical;
     private void OnHit(float damage, Vector2 point, bool critical)
     {
-        whiteFlash?.Flash(); SpawnBlood(point,critical); PlayHitSound(critical); ShowDamagePopup(Mathf.RoundToInt(damage),critical);
+        // A shotgun can land several pellets on this enemy in one frame.
+        // Keep individual values and give a critical hit priority over ordinary particles.
+        if (lastImpactFrame != Time.frameCount || (critical && !lastImpactCritical))
+        {
+            lastImpactFrame = Time.frameCount;
+            lastImpactCritical = critical;
+            whiteFlash?.Flash();
+            SpawnBlood(point, critical);
+            if (critical || health.CurrentHealth > 0) PlayHitSound(critical);
+        }
+        ShowDamagePopup(Mathf.RoundToInt(damage), critical);
     }
     private void OnDeath()
     {

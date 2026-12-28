@@ -20,6 +20,17 @@ public sealed class CombatAudioFeedbackTests
     [SetUp] public void Setup() => CoreTestSupport.PreservePreferences();
     [UnityTearDown] public IEnumerator Cleanup() => CoreTestSupport.CleanupPlayMode();
 
+    [Test]
+    public void EnemyBulletCenterRendersAheadOfItsGlow()
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/prefabs/projectiles/Enemy/p_Enemy_Bullet.prefab");
+        var glow = prefab.GetComponentsInChildren<ParticleSystemRenderer>(true).Single(r => r.name == "fx_projectileGlow");
+        var core = prefab.GetComponentsInChildren<ParticleSystemRenderer>(true).Single(r => r.name == "fx_projectile1");
+        Assert.That(core.sortingLayerID, Is.EqualTo(glow.sortingLayerID));
+        Assert.That(glow.sortingOrder, Is.GreaterThan(0));
+        Assert.That(core.sortingOrder, Is.GreaterThan(glow.sortingOrder));
+    }
+
     [UnityTest]
     public IEnumerator AcceptedDashSoundsOnceAndCooldownAndWalkingStaySilent()
     {

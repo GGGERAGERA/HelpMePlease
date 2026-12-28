@@ -251,6 +251,14 @@ public sealed class Subject42GoldenPathTests
             }
         }
         finally { audio.DebugCuePlayed -= played.Add; }
+        yield return new WaitForSecondsRealtime(.35f);
+        int before = rig.ShotsFired;
+        Assert.That(station.InputOwner.TryToggleConstructor(), Is.True);
+        yield return CoreTestSupport.Await(() => rig.ShotsFired > before);
+        var shots = audio.GetComponentsInChildren<AudioSource>()
+            .Where(s => s.clip != null && !s.loop && s.isPlaying && s.volume > 0f && s.pitch < .9f).ToArray();
+        Assert.That(shots, Is.Not.Empty, "A rank III pistol must start a pitched shot source.");
+        Debug.Log($"[DemoSound] {shots[0].clip.name} pitch={shots[0].pitch}");
     }
 
     private static IEnumerator ExerciseEasyOpening()

@@ -286,7 +286,8 @@ namespace Subject42.Combat.Telekinetic
             }
             // Play once per attack, including ECHO at its recorded world point.
             // The older standalone constructor lab has no scene audio service.
-            if (AudioService.Instance != null) AudioService.Instance.PlayAt(profile.ShotSound, point);
+            if (AudioService.Instance != null)
+                AudioService.Instance.PlayWeaponShot(profile.ShotSound, point, UsesWeaponQuality(item) ? item.Level : 1);
             else if (ShotClip != null) audioSource.PlayOneShot(ShotClip, .08f);
             return true;
         }
