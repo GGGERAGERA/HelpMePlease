@@ -232,6 +232,7 @@ public sealed class RunFlowController : MonoBehaviour
             return;
 
         Phase = RunPhase.Victory;
+        RunMessageService.Instance?.View?.ShowOutcome("guardian.defeated", .85f);
         if (boss.TryGetComponent<BossRocketAttack>(out var rockets)) rockets.PlayDefeat();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         DebugVictoryConfirmed?.Invoke();

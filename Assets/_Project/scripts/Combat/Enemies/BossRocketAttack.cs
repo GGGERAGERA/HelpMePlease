@@ -41,6 +41,10 @@ public sealed class BossRocketAttack : MonoBehaviour
     private EnemyHealth health;
     public bool SecondPhase { get; private set; }
     private bool awaitingPhaseVolley;
+    private const float RaiseWeaponsFraction = .75f;
+    private const float PhaseTwoFraction = .5f;
+    private bool raisingWeapons;
+    private float raisedFor;
 
     internal void PlayDefeat()
     {
@@ -80,7 +84,8 @@ public sealed class BossRocketAttack : MonoBehaviour
 
     private void OnEnable()
     {
-        SecondPhase = awaitingPhaseVolley = false;
+        SecondPhase = awaitingPhaseVolley = raisingWeapons = false;
+        raisedFor = 0f;
         health.OnDied += OnBossDied;
         State = AttackState.Chasing;
         timer = AttackCooldown;
@@ -116,16 +121,17 @@ public sealed class BossRocketAttack : MonoBehaviour
             return;
         }
         if (Time.timeScale == 0f || EnemyDebugAiFreeze.IsFrozen) return;
-        if (!SecondPhase && health.CurrentHealth <= health.MaxHealth * .5f &&
-            RunFlowController.Instance?.FinalBoss == health)
+        if (!SecondPhase && RunFlowController.Instance?.FinalBoss == health)
         {
-            SecondPhase = true;
-            // GDD 7.2. Keep the full telegraph, but do not spend phase II waiting
-            // for a cooldown. A shot already being prepared counts as the response.
-            awaitingPhaseVolley = true;
-            RunMessageService.Instance?.ShowCustom("guardian.phase", "guardian.predict", 2f);
+            if (health.CurrentHealth <= health.MaxHealth * PhaseTwoFraction)
+                EnterSecondPhase();
+            else if (State == AttackState.Chasing && health.CurrentHealth <= health.MaxHealth * RaiseWeaponsFraction)
+                RaiseWeaponsOnApproach();
         }
+        if (raisingWeapons) raisedFor += Time.deltaTime;
+
         if (IsBurstActive && !chase.IsAttackPaused) { CancelAttack(); return; }
+
         // Already-launched rockets advance independently of the animation/burst state.
         rocketRunner.Tick(Time.deltaTime, RocketSpawnHeight, ExplosionRadius, ExplosionDamage, CombatAllowed);
         if (!CombatAllowed()) { CancelAttack(); return; }
@@ -184,6 +190,26 @@ public sealed class BossRocketAttack : MonoBehaviour
         }
     }
 
+    // Only the hands anticipate the transition. Movement, range checks and the
+    // normal attack cooldown are still owned by the chase state.
+    private void RaiseWeaponsOnApproach()
+    {
+        if (raisingWeapons || handsLayer < 0 || timer <= 0f) return;
+        float distance = Vector2.Distance(transform.position, player.transform.position);
+        if (distance < MinAttackDistance || distance > MaxAttackDistance) return;
+        raisingWeapons = true;
+        raisedFor = 0f;
+        animator.ResetTrigger("Attack");
+        animator.SetTrigger("PAttack");
+    }
+
+    private void EnterSecondPhase()
+    {
+        SecondPhase = true;
+        awaitingPhaseVolley = true;
+        RunMessageService.Instance?.ShowCustom("guardian.phase", "guardian.predict", 2f);
+    }
+
     private void BeginAttack()
     {
         if (animator == null || !animator.isActiveAndEnabled || handsLayer < 0 ||
@@ -196,10 +222,18 @@ public sealed class BossRocketAttack : MonoBehaviour
     private void BeginShot(bool first)
     {
         timer = first ? Mathf.Max(0f, StopDuration) : 0f;
-        chase.PauseForAttack(timer + Mathf.Max(0f, PreAttackDuration) + 3f);
-        animator.ResetTrigger("PAttack");
+        preparing = first && raisingWeapons;
+        if (preparing)
+        {
+            // Credit only animation time already shown. Never skip the stop,
+            // animation event, ground warning or rocket flight.
+            timer += Mathf.Max(0f, PreAttackDuration - (SecondPhase ? raisedFor : 0f));
+            raisingWeapons = false;
+        }
+        else animator.ResetTrigger("PAttack");
+        chase.PauseForAttack(timer + (preparing ? 0f : Mathf.Max(0f, PreAttackDuration)) + 3f);
         animator.ResetTrigger("Attack");
-        preparing = attackTriggered = false;
+        attackTriggered = false;
         State = AttackState.PreparingAttack;
     }
 
@@ -263,7 +297,7 @@ public sealed class BossRocketAttack : MonoBehaviour
     public void CancelAttack()
     {
         rocketRunner?.Cancel();
-        if (State != AttackState.Chasing && animator != null)
+        if ((State != AttackState.Chasing || raisingWeapons) && animator != null)
         {
             animator.ResetTrigger("PAttack");
             animator.ResetTrigger("Attack");
@@ -273,7 +307,8 @@ public sealed class BossRocketAttack : MonoBehaviour
         StopMuzzles();
         RestoreMovement();
         remainingShots = 0;
-        awaitingPhaseVolley = false;
+        raisingWeapons = awaitingPhaseVolley = false;
+        raisedFor = 0f;
         State = AttackState.Chasing;
         timer = Mathf.Max(0.1f, AttackCooldown * (SecondPhase ? .78f : 1f));
     }

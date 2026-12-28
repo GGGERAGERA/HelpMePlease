@@ -1036,16 +1036,36 @@ public sealed class Subject42GoldenPathTests
                 Assert.That(Field<SimplePrefabPool>(feedback, field), Is.Not.Null, "Guardian is missing " + field);
             var attack = boss.GetComponent<BossRocketAttack>();
             Assert.That(attack.SecondPhase, Is.False);
-            boss.TakeDamage(boss.CurrentHealth * .51f, boss.transform.position);
+            boss.TakeDamage(boss.CurrentHealth - boss.MaxHealth * .72f, boss.transform.position);
+            // The editor runner advances the game independently of the test iterator.
+            yield return CoreTestSupport.Await(() => Field<float>(attack, "raisedFor") >= .65f);
+            Assert.That(attack.SecondPhase, Is.False);
+            Assert.That(attack.State, Is.EqualTo(BossRocketAttack.AttackState.Chasing));
+            Assert.That(attack.PendingRocketCount, Is.Zero, "A lifted weapon is not a launch.");
+            Assert.That(boss.GetComponent<EnemyChaseMovement>().IsAttackPaused, Is.False);
+            float thresholdAt = Time.time;
+            boss.TakeDamage(boss.CurrentHealth - boss.MaxHealth * .49f, boss.transform.position);
             yield return CoreTestSupport.Await(() => attack.SecondPhase);
             Assert.That(attack.IsBurstActive, Is.True, "Start preparing without the old chase cooldown.");
-            yield return new WaitForSecondsRealtime(.45f);
-            yield return Capture("guardian-phase-two");
             yield return CoreTestSupport.Await(() => attack.PendingRocketCount > 0);
+            float response = Time.time - thresholdAt;
+            Debug.Log($"[Guardian42] threshold to launch {response:F3}s");
+            Assert.That(response, Is.LessThan(attack.PreAttackDuration), "Do not replay an already visible wind-up.");
+            yield return Capture("guardian-phase-two");
             Assert.That(attack.PendingRocketCount, Is.GreaterThanOrEqualTo(2));
             boss.TakeDamage(boss.CurrentHealth * 2f, boss.transform.position);
             Assert.That(MarkerVisible(bossMarker), Is.False, "Defeated boss marker must hide immediately.");
             Assert.That(RunFlowController.Instance.IsVictoryConfirmed, Is.True);
+            Assert.That(attack.PendingRocketCount, Is.Zero);
+            var view = Object.FindFirstObjectByType<RunMessageView>();
+            Assert.That(Field<string>(view, "displayedTitleKey"), Is.EqualTo("guardian.defeated"));
+            var resultText = Field<TextMeshProUGUI>(view, "titleText");
+            float showAt = Time.unscaledTime;
+            yield return CoreTestSupport.Await(() => Time.unscaledTime >= showAt + .22f);
+            Assert.That(resultText.text, Is.EqualTo(localization.Get("guardian.defeated")));
+            Assert.That(resultText.canvasRenderer.GetInheritedAlpha(), Is.GreaterThan(.85f),
+                "Victory should remain visible while the normal HUD is hidden.");
+            yield return Capture("guardian-defeated");
             expectedGold = run.GetCurrentGoldReward(reason);
         }
         else if (reason == RunEndReason.PlayerDied)

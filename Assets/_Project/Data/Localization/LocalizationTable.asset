@@ -1243,6 +1243,9 @@ MonoBehaviour:
   - key: guardian.evade
     ru: "Щит снят. Выходи из красных кругов."
     en: "Shield down. Dodge the red circles."
+  - key: guardian.defeated
+    ru: "СТРАЖ ПОВЕРЖЕН"
+    en: "GUARDIAN DEFEATED"
   - key: guardian.phase
     ru: "СТРАЖ  /  ФАЗА II"
     en: "GUARDIAN  /  PHASE II"

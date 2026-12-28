@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Linq;
 using NUnit.Framework;
 using Subject42.Combat.OrbitalStation;
 using UnityEngine;
@@ -80,6 +81,7 @@ public sealed class Subject42FinalBossFlowTests
             SceneManager.GetActiveScene().name != RunEndService.BunkerSceneName &&
             !SceneTransitionOverlay.IsTransitioning &&
             Object.FindFirstObjectByType<CharacterSpawner>()?.SpawnedPlayer != null);
+        yield return CoreTestSupport.SelectInitialRouteNode();
         var run = RunStateManager.Instance;
         Assert.That(run.RunId, Is.GreaterThan(previousRunId));
         Assert.That(run.IsActiveRun(run.RunId), Is.True);
@@ -95,7 +97,9 @@ public sealed class Subject42FinalBossFlowTests
         Assert.That(health.CurrentHealth, Is.EqualTo(health.MaxHealth));
         Assert.That(run.OrbitalStationState, Is.Not.SameAs(previousState));
         Assert.That(run.OrbitalStationState.RunId, Is.EqualTo(run.RunId));
-        Assert.That(run.OrbitalStationState.Rings.Count, Is.EqualTo(1));
+        // Segmented layouts reserve locked rings up front. Only the starting ring is usable.
+        var state = run.OrbitalStationState;
+        Assert.That(state.Rings.Count(state.IsRingActive), Is.EqualTo(1));
         Assert.That(run.OrbitalStationState.Modules.Count, Is.EqualTo(1));
         Assert.That(run.OrbitalStationState.Modules[0].ModuleType, Is.EqualTo(OrbitalModuleKind.Pistol));
     }

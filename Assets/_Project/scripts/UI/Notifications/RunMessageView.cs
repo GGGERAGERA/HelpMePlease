@@ -99,6 +99,14 @@ public sealed class RunMessageView : MonoBehaviour
         ));
     }
 
+    // The combat HUD fades as soon as the outcome is confirmed. Keep only the
+    // short result message visible until the scene transition takes over.
+    internal void ShowOutcome(string title, float duration)
+    {
+        Show(title, string.Empty, duration);
+        canvasGroup.ignoreParentGroups = true;
+    }
+
     public void ShowWorldEventFeedback(
         string title,
         string description,
@@ -299,6 +307,7 @@ public sealed class RunMessageView : MonoBehaviour
 
     private void ClearDisplayedText()
     {
+        canvasGroup.ignoreParentGroups = false;
         displayedTitleKey = displayedDescriptionKey = string.Empty;
         if (titleText != null)
         {
