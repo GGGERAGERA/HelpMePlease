@@ -159,7 +159,7 @@ public sealed class RunFlowController : MonoBehaviour
         characterSpawner.SpawnedPlayer.GetComponentInChildren<OrbitalStationRuntime>() is { IsInitialized: true };
 
     private bool RewardsResolved =>
-        (UpgradeManager.Instance == null || UpgradeManager.Instance.IsRewardQueueIdle) &&
+        (UpgradeManager.Instance == null || (UpgradeManager.Instance.IsRewardQueueIdle && !UpgradeManager.Instance.HasEarnedLevels)) &&
         characterSpawner.SpawnedPlayer.GetComponentInChildren<OrbitalStationRuntime>().InputOwner.CanTransition;
 
     public void StopRunGameplay()

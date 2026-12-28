@@ -168,6 +168,49 @@ public sealed class Subject42GoldenPathTests
         yield return ExerciseEasyOpening();
     }
 
+    [UnityTest, Timeout(150000)]
+    public IEnumerator LevelBurstKeepsControlAndDrainsAtExit()
+    {
+        PrepareStartScreen();
+        yield return new EnterPlayMode();
+        yield return ExerciseBurst();
+    }
+
+    private static IEnumerator ExerciseBurst()
+    {
+        Object.FindFirstObjectByType<StartScreenController>().Begin();
+        yield return AwaitBunker();
+        yield return Launch();
+        Object.FindFirstObjectByType<EnemySpawner>().StopSpawning();
+        var manager = UpgradeManager.Instance;
+        var station = Object.FindFirstObjectByType<CharacterSpawner>().Station;
+        var build = station.Rig.Build;
+        int received = 0;
+        manager.RewardCommitted += _ => received++;
+        manager.ShowLevelUpChoices(2);
+        manager.ShowLevelUpChoices(3);
+        Assert.That(manager.DebugSelectCurrentChoice(0), Is.True);
+        float start = Time.time;
+        yield return null;
+        Assert.That(manager.IsRewardQueueIdle, Is.True);
+        Assert.That(station.InputOwner.TryToggleConstructor(), Is.True);
+        Assert.That(station.InputOwner.TryToggleConstructor(), Is.True);
+        yield return CoreTestSupport.Await(() => manager.IsChoosingUpgrade);
+        Assert.That(Time.time - start, Is.InRange(4.95f, 5.5f));
+        Assert.That(manager.DebugSelectCurrentChoice(0), Is.True);
+        manager.ShowLevelUpChoices(4);
+        Assert.That(manager.IsChoosingUpgrade, Is.False);
+        yield return CoreTestSupport.LeaveSectorViaExit(false);
+        Assert.That(manager.DebugCurrentRewardRequest, Is.Not.Null, "Banked level precedes sector reward.");
+        Assert.That(manager.DebugSelectCurrentChoice(0), Is.True);
+        yield return CoreTestSupport.Await(() => manager.IsChoosingUpgrade);
+        Assert.That(manager.DebugCurrentRewardRequest, Is.Null, "Category reward must follow.");
+        Assert.That(manager.DebugSelectCurrentChoice(0), Is.True);
+        yield return CoreTestSupport.Await(() => Object.FindFirstObjectByType<LevelChoiceManager>().IsChoosing);
+        Assert.That(received, Is.EqualTo(4));
+        Assert.That(build.Reserve.Count, Is.EqualTo(4));
+    }
+
     private static IEnumerator ExerciseEasyOpening()
     {
         GameplayRandom.Begin(49);

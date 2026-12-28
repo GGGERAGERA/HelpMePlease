@@ -56,6 +56,12 @@ public sealed partial class UpgradeManager : MonoBehaviour
     [SerializeField] private int choicesCount = 3;
 
     private readonly Queue<UpgradeChoiceRequest> pendingChoices = new();
+    // GDD 11.6. Waiting for the next XP pick is not a modal state: TAB, movement,
+    // loot and the exit remain usable. Only sector completion waits for the bank.
+    private readonly Queue<UpgradeChoiceRequest> earnedLevels = new();
+    private const float CombatGap = 5f;
+    private float nextLevelChoice;
+    internal bool HasEarnedLevels => earnedLevels.Count != 0;
     private readonly Queue<System.Action> idleCallbacks = new();
     private OrbitalRewardProvider orbitalRewardProvider;
     private OrbitalRewardFlowController orbitalRewardFlow;
@@ -419,6 +425,8 @@ public sealed partial class UpgradeManager : MonoBehaviour
     public void CancelPendingRewards()
     {
         shuttingDown = true;
+        earnedLevels.Clear();
+        nextLevelChoice = 0f;
         reelPending = false;
         if (!IsChoosingUpgrade)
         {
@@ -501,9 +509,18 @@ public sealed partial class UpgradeManager : MonoBehaviour
         });
     }
 
+    private void LateUpdate()
+    {
+        if (!HasEarnedLevels || !IsRewardQueueIdle || shuttingDown ||
+            Time.timeScale <= 0f || SceneTransitionOverlay.IsTransitioning) return;
+        var flow = RunFlowController.Instance;
+        if (flow == null || flow.Phase == RunPhase.Stopped || flow.Phase == RunPhase.Victory) return;
+        if (flow.Phase == RunPhase.NormalSector && Time.time < nextLevelChoice) return;
+        RequestUpgradeChoices(earnedLevels.Dequeue());
+    }
+
     public void ShowLevelUpChoices(int playerLevel)
     {
-        orbitalStation?.InputOwner?.PrepareForExternalPause();
         UpgradeChoiceRequest request = new(
                 playerLevel,
                 isLevelUp: true,
@@ -511,6 +528,15 @@ public sealed partial class UpgradeManager : MonoBehaviour
                 guaranteeBehavior: false,
                 isChestReward: false
             );
+        var run = RunStateManager.Instance;
+        if (run != null && !run.IsDevelopmentRun && !run.IsTrialRun && !TutorialController.IsTutorialSector &&
+            RunFlowController.Instance?.Phase == RunPhase.NormalSector &&
+            (HasEarnedLevels || isChoosingUpgrade || Time.time < nextLevelChoice))
+        {
+            earnedLevels.Enqueue(request);
+            return;
+        }
+        orbitalStation?.InputOwner?.PrepareForExternalPause();
         RequestUpgradeChoices(request);
     }
 
@@ -876,6 +902,7 @@ public sealed partial class UpgradeManager : MonoBehaviour
 
     private void CompleteGrantedReward(UpgradeData upgrade)
     {
+        nextLevelChoice = Time.time + CombatGap;
         RewardCommitted?.Invoke(upgrade);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         DebugRewardCommitted?.Invoke(upgrade);
