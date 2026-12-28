@@ -247,7 +247,13 @@ public sealed class Subject42GoldenPathTests
                 Assert.That(offer.Invoke(rig, new object[] { keep, donor }), Is.True);
                 Assert.That(accept.Invoke(rig, new object[] { true }), Is.True);
                 Assert.That(keep.Level, Is.EqualTo(grade + 1));
-                Assert.That(played, Is.EqualTo(new[] { grade == 1 ? AudioCueId.ModuleInstall : AudioCueId.CoreCascade }));
+                Assert.That(played, Is.EqualTo(new[] { grade == 1 ? AudioCueId.ModuleInstall : AudioCueId.MergeComplete }));
+                if (grade == 2)
+                {
+                    var voices = audio.GetComponentsInChildren<AudioSource>();
+                    Assert.That(voices.Any(s => s.isPlaying && s.clip != null && s.clip.name == "CoreInvestComplete"
+                        && s.volume > 0f && s.pitch > 1f), Is.True, "The final merge should play a positive confirmation.");
+                }
             }
         }
         finally { audio.DebugCuePlayed -= played.Add; }

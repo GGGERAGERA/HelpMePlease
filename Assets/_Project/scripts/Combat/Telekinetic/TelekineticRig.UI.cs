@@ -694,7 +694,7 @@ namespace Subject42.Combat.Telekinetic
             if (target == null || !confirmed) return false;
             bool changed = Build.CanMergeQuality(target, donor) && Merge(target, donor);
             if (changed) selected = target;
-            Feedback(target, changed, target.Level == 3 ? AudioCueId.CoreCascade : AudioCueId.ModuleInstall);
+            Feedback(target, changed, target.Level == 3 ? AudioCueId.MergeComplete : AudioCueId.ModuleInstall);
             if (!changed) rejection = Text("constructor.weaponMergeInvalid");
             return changed;
         }

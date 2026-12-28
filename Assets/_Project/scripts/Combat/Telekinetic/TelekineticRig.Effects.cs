@@ -37,14 +37,14 @@ namespace Subject42.Combat.Telekinetic
             internal OrbitalWeaponSettings Profile;
             internal float Damage, AttacksPerSecond, ShotDeflectionDegrees;
             internal Vector2 KnockOrigin;
-            internal int Ricochets, Volleys;
+            internal int Ricochets, Volleys, Quality;
             internal List<float> EchoFractions;
             internal int Echoes => EchoFractions?.Count ?? 0;
             internal ImpactCharge Impact;
 
             internal CapturedAttack Repeat(float fraction) => new()
             {
-                Item = Item, Profile = Profile, Damage = Damage * fraction, AttacksPerSecond = AttacksPerSecond,
+                Item = Item, Profile = Profile, Quality = Quality, Damage = Damage * fraction, AttacksPerSecond = AttacksPerSecond,
                 Ricochets = Ricochets, Volleys = 1, KnockOrigin = KnockOrigin,
                 ShotDeflectionDegrees = ShotDeflectionDegrees, Impact = Impact.Copy(fraction, repeat: true)
             };
@@ -84,21 +84,36 @@ namespace Subject42.Combat.Telekinetic
         private float WeaponQualityRange(TelekineticItem item) => UsesWeaponQuality(item)
             ? item.Level switch { 2 => 1.15f, >= 3 => 1.32f, _ => 1f } : 1f;
 
+        // At most two upgraded appearances per ranged weapon. Replace a snapshot
+        // on live tuning so that shots already in flight keep their original art.
+        private readonly Dictionary<(TelekineticPart, int), OrbitalWeaponSettings.ProjectileStyle> qualityStyles = new();
+
         private OrbitalWeaponSettings.ProjectileStyle QualityPresentation(TelekineticItem item, OrbitalWeaponSettings.ProjectileStyle style)
         {
             if (style == null || !UsesWeaponQuality(item) || item.Level < 2) return style;
-            float emphasis = item.Level >= 3 ? 2.15f : 1.58f;
-            float visibleScale = item.Level >= 3 ? 1.55f : 1.24f;
+            int grade = Mathf.Min(item.Level, 3);
+            bool final = grade == 3;
+            float visibleScale = final ? 1.55f : 1.24f;
             Vector2 originalVisual = style.VisualBodySize.x > 0 && style.VisualBodySize.y > 0 ? style.VisualBodySize : style.BodySize;
-            // Per-shot presentation only: body art, particles and trails change; collision stays authored.
-            return new OrbitalWeaponSettings.ProjectileStyle
+            Vector2 visual = originalVisual * visibleScale;
+            float seconds = style.TrailSeconds * (final ? 1.25f : 1.12f);
+            float width = style.TrailWidth * (final ? 1.4f : 1.2f);
+            float opacity = Mathf.Clamp01(style.TrailOpacity * (final ? 1.2f : 1.1f));
+            var key = (item.Kind, grade);
+            if (qualityStyles.TryGetValue(key, out var cached) &&
+                cached.BodySize.Equals(style.BodySize) && ReferenceEquals(cached.BodySprite, style.BodySprite) &&
+                cached.VisualBodySize.Equals(visual) && cached.TrailSeconds == seconds &&
+                cached.TrailWidth == width && cached.TrailOpacity == opacity)
+                return cached;
+
+            return qualityStyles[key] = new OrbitalWeaponSettings.ProjectileStyle
             {
-                Color = WeaponQualityArt.Energy(item.Level),
+                Color = WeaponQualityArt.Energy(grade),
                 BodySize = style.BodySize, BodySprite = style.BodySprite,
-                VisualBodySize = originalVisual * visibleScale, UseAuthoredBodyColor = true,
-                VisualQuality = item.Level, ParticleVisualScale = visibleScale,
-                UseAuthoredTrailColors = false, TrailSeconds = style.TrailSeconds * emphasis,
-                TrailWidth = style.TrailWidth * emphasis, TrailOpacity = Mathf.Clamp01(style.TrailOpacity * emphasis)
+                VisualBodySize = visual, UseAuthoredBodyColor = true,
+                VisualQuality = grade, ParticleVisualScale = visibleScale,
+                UseAuthoredTrailColors = false, TrailSeconds = seconds,
+                TrailWidth = width, TrailOpacity = opacity
             };
         }
 
@@ -143,6 +158,7 @@ namespace Subject42.Combat.Telekinetic
             float damage = BaseDamage(item) * modifiers.DamageMultiplier * modifiers.CritMultiplier;
             return new CapturedAttack
             {
+                Quality = UsesWeaponQuality(item) ? item.Level : 1,
                 Item=item,Profile=profile,Damage=damage,AttacksPerSecond=modifiers.RateMultiplier*FieldRate(item)/BaseAttackInterval(item),
                 Ricochets=modifiers.Ricochets,Volleys=1+modifiers.ExtraAttacks,EchoFractions=modifiers.EchoFractions,
                 Impact=new ImpactCharge { Source=item, Links=modifiers.Links, SplashDamage=damage*modifiers.SplashFraction,
@@ -287,7 +303,7 @@ namespace Subject42.Combat.Telekinetic
             // Play once per attack, including ECHO at its recorded world point.
             // The older standalone constructor lab has no scene audio service.
             if (AudioService.Instance != null)
-                AudioService.Instance.PlayWeaponShot(profile.ShotSound, point, UsesWeaponQuality(item) ? item.Level : 1);
+                AudioService.Instance.PlayWeaponShot(profile.ShotSound, point, attack.Quality);
             else if (ShotClip != null) audioSource.PlayOneShot(ShotClip, .08f);
             return true;
         }

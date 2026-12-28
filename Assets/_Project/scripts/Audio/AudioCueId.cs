@@ -63,5 +63,6 @@ public enum AudioCueId
     LootReelStop = 142,
     BomberExplosion = 143,
     RocketExplosion = 144,
-    ChargedSniperFire = 145
+    ChargedSniperFire = 145,
+    MergeComplete = 146
 }

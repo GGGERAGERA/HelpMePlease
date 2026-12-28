@@ -202,6 +202,24 @@ public sealed class TelekineticWeaponTooltipTests
             Assert.That(blueProfile.Presentation.BodySize, Is.EqualTo(grayProfile.Presentation.BodySize));
             Assert.That(blueProfile.Presentation.VisualBodySize.magnitude, Is.GreaterThan(grayProfile.Presentation.BodySize.magnitude), "Quality changes the visible projectile without expanding its sweep");
             Assert.That(blueProfile.ProjectileVisualScale, Is.EqualTo(grayProfile.ProjectileVisualScale));
+
+            OrbitalWeaponSettings.ProjectileStyle CurrentStyle() =>
+                ((OrbitalWeaponSettings)profileField.GetValue(capture.Invoke(rig, new object[] { gun }))).Presentation;
+            Assert.That(CurrentStyle(), Is.SameAs(blueProfile.Presentation));
+            float oldSeconds = blueProfile.Presentation.TrailSeconds;
+            style.TrailSeconds *= .5f;
+            Assert.That(CurrentStyle().TrailSeconds, Is.EqualTo(oldSeconds * .5f).Within(.00001f));
+            Assert.That(blueProfile.Presentation.TrailSeconds, Is.EqualTo(oldSeconds));
+            gun.Level = 3;
+            var final = CurrentStyle();
+            Assert.That(final, Is.SameAs(CurrentStyle()));
+            Assert.That(final.TrailSeconds, Is.InRange(style.TrailSeconds * 1.15f, style.TrailSeconds * 1.3f));
+            Assert.That(final.TrailWidth, Is.InRange(style.TrailWidth * 1.25f, style.TrailWidth * 1.45f));
+            Assert.That(final.VisualBodySize.magnitude, Is.GreaterThan(blueProfile.Presentation.VisualBodySize.magnitude));
+            Assert.That(final.BodySize, Is.EqualTo(style.BodySize));
+            var echo = blue.GetType().GetMethod("Repeat", InstanceFields).Invoke(blue, new object[] { .5f });
+            Assert.That(echo.GetType().GetField("Quality", InstanceFields).GetValue(echo), Is.EqualTo(2),
+                "Merging during an echo delay must not change the pitch of the original shot.");
         }
         finally { Object.DestroyImmediate(owner); }
     }

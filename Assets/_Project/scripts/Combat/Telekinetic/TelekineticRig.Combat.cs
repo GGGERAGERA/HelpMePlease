@@ -217,7 +217,10 @@ namespace Subject42.Combat.Telekinetic
                 if (!saw)
                 {
                     TriggerWeaponEffects(item);
-                    art.localPosition = Vector3.left * Settings(item).Recoil;
+                    float recoil = Settings(item).Recoil;
+                    if (attack.Quality > 1)
+                        recoil = Mathf.Max(recoil, Mathf.Min(.4f, recoil * (attack.Quality == 3 ? 1.35f : 1.1f)));
+                    art.localPosition = Vector3.left * recoil;
                     item.ShotRemaining = BaseAttackInterval(item);
                 }
                 item.Shots+=attack.Volleys; ShotsFired+=attack.Volleys;
