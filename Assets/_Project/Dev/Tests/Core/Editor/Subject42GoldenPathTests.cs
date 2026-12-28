@@ -262,6 +262,65 @@ public sealed class Subject42GoldenPathTests
     }
 
     [UnityTest, Timeout(150000)]
+    public IEnumerator ArmoryThreeOffersEquipsAndFiresSniper()
+    {
+        PrepareStartScreen();
+        // Fund only the station purchases. The weapon must come from a live reward.
+        Assert.That(PlayerPrefs.IsFreshSandbox, Is.True);
+        PlayerPrefs.SetInt("TOTAL_GOLD", 1700);
+        yield return new EnterPlayMode();
+        yield return ExerciseSniper();
+    }
+
+    private static IEnumerator ExerciseSniper()
+    {
+        Assert.That(PlayerPrefs.IsFreshSandbox, Is.True);
+        GameplayRandom.Begin(49);
+        Object.FindFirstObjectByType<StartScreenController>().Begin();
+        yield return AwaitBunker();
+        LocalizationService.Instance.SetLanguage(GameLanguage.Russian);
+        var upgrades = BunkerStationProgressionService.Instance;
+        const BunkerStationId armory = BunkerStationId.Weapon;
+        int initialGold = CurrencyManager.Instance.TotalGold;
+        for (int level = 2; level <= 3; level++)
+        {
+            Assert.That(upgrades.TryUpgrade(armory), Is.True, "Armory " + level);
+            Assert.That(BunkerStationProgressionService.GetStoredLevel(armory), Is.EqualTo(level));
+        }
+        Assert.That(CurrencyManager.Instance.TotalGold, Is.LessThan(initialGold));
+        yield return Launch();
+        var station = Object.FindFirstObjectByType<CharacterSpawner>().Station;
+        var build = station.Rig.Build;
+        Assert.That(build.Items.Single().Kind, Is.EqualTo(TelekineticPart.Pistol));
+        Assert.That(build.Reserve, Is.Empty);
+        var rewards = UpgradeManager.Instance;
+        yield return CoreTestSupport.Await(() => rewards.IsChoosingUpgrade);
+        var offered = rewards.DebugCurrentChoices.Cast<OrbitalRewardData>()
+            .Select(c => OrbitalRewardProvider.GetRigPart(c.RewardKind)).ToList();
+        int index = offered.IndexOf(TelekineticPart.Sniper);
+        Debug.Log($"[DemoSniper] armory=3 opening={string.Join(",", offered)} index={index}");
+        Assert.That(index, Is.GreaterThanOrEqualTo(0), "Expected sniper in the seeded opening draw.");
+        yield return new WaitForSecondsRealtime(.55f);
+        yield return Capture("armory-three-offer");
+        Assert.That(rewards.DebugSelectCurrentChoice(index), Is.True);
+        yield return CoreTestSupport.Await(() => rewards.IsRewardQueueIdle);
+        var sniper = build.Reserve.Single();
+        Assert.That(sniper.Kind, Is.EqualTo(TelekineticPart.Sniper));
+        Assert.That(station.InputOwner.TryToggleConstructor(), Is.True);
+        var position = FindPlacement(build, sniper.Kind);
+        Assert.That(position.HasValue, Is.True, "Sniper must fit alongside the starting pistol.");
+        Assert.That(station.Rig.Place(sniper.Kind, position.Value.cell, position.Value.turns), Is.True);
+        Assert.That(build.Reserve, Is.Empty);
+        Assert.That(build.Items, Does.Contain(sniper));
+        Assert.That(sniper.Shots, Is.Zero);
+        yield return new WaitForSecondsRealtime(.35f);
+        yield return Capture("armory-three-installed");
+        Assert.That(station.InputOwner.TryToggleConstructor(), Is.True);
+        yield return CoreTestSupport.Await(() => sniper.Shots > 0);
+        Debug.Log($"[DemoSniper] equipped={sniper.Kind} rank={sniper.Level} shots={sniper.Shots} cell={sniper.Position}");
+    }
+
+    [UnityTest, Timeout(150000)]
     public IEnumerator OpeningModuleWaitsAfterLevelAtTwentyOneSeconds()
     {
         PrepareStartScreen();
