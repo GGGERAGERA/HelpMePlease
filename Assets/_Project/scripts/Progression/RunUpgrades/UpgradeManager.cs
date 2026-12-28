@@ -105,6 +105,34 @@ public sealed partial class UpgradeManager : MonoBehaviour
 
     public bool IsChoosingUpgrade => isChoosingUpgrade;
 
+    internal bool TryOpeningPart(TelekineticBuild build, bool weapon)
+    {
+        if (!CanAcceptWorldEventReward || !IsRewardQueueIdle) return false;
+        int guns = 0;
+        foreach (var part in build.Items.Concat(build.Reserve))
+        {
+            if (weapon && part.IsWeapon && (part.Level > 1 || ++guns >= 2)) return true;
+            if (!weapon && part.IsModule) return true;
+        }
+        return TryShowPartChoices(weapon, weapon ? "reward.opening.weapon" : "reward.opening.module");
+    }
+
+    private bool TryShowPartChoices(bool weapon, string title)
+    {
+        var partCards = orbitalRewardProvider?.BuildRoutePartChoices(upgradePanelView.CardViews.Count, weapon);
+        if (partCards == null || partCards.Count == 0) return false;
+        orbitalStation?.InputOwner?.PrepareForExternalPause();
+        previousTimeScale = Time.timeScale;
+        Time.timeScale = 0f;
+        isChoosingUpgrade = true;
+        currentChoices = partCards;
+        currentOnClosed = () => currentChoices = null;
+        // Use the ordinary reward flow, including its eligibility and commit guard.
+        upgradePanelView.Show(title, "reward.panel.chooseUpgrade", partCards, SelectUpgrade);
+        RewardOpened?.Invoke(upgradePanelView);
+        return true;
+    }
+
     internal bool TryShowRouteReward(TelekineticBuild build, RewardProfile profile,
         System.Action<TelekineticItem> onSelected)
     {
@@ -112,21 +140,7 @@ public sealed partial class UpgradeManager : MonoBehaviour
             return false;
 
         bool weapon = profile == RewardProfile.WeaponLevel;
-        if (build.HasPermanentField)
-        {
-            var partCards = orbitalRewardProvider?.BuildRoutePartChoices(upgradePanelView.CardViews.Count, weapon);
-            if (partCards == null || partCards.Count == 0) return false;
-            orbitalStation?.InputOwner?.PrepareForExternalPause();
-            previousTimeScale = Time.timeScale;
-            Time.timeScale = 0f;
-            isChoosingUpgrade = true;
-            currentChoices = partCards;
-            currentOnClosed = () => currentChoices = null;
-            // Use the ordinary reward flow, including its eligibility and commit guard.
-            upgradePanelView.Show("reward.route.title", "reward.panel.chooseUpgrade", partCards, SelectUpgrade);
-            RewardOpened?.Invoke(upgradePanelView);
-            return true;
-        }
+        if (build.HasPermanentField) return TryShowPartChoices(weapon, "reward.route.title");
 
         var targets = build.RouteRewardTargets(weapon).Take(upgradePanelView.CardViews.Count).ToList();
         if (targets.Count == 0) targets.Add(null);

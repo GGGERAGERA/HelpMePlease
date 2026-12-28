@@ -1030,6 +1030,12 @@ MonoBehaviour:
   - key: route.reward.module
     ru: "Новый модуль в запас"
     en: "New module in reserve"
+  - key: reward.opening.weapon
+    ru: "ВТОРОЕ ОРУЖИЕ"
+    en: "SECOND WEAPON"
+  - key: reward.opening.module
+    ru: "ПЕРВЫЙ МОДУЛЬ"
+    en: "FIRST MODULE"
   - key: reward.route.title
     ru: "НАГРАДА ЗА СЕКТОР"
     en: "SECTOR REWARD"

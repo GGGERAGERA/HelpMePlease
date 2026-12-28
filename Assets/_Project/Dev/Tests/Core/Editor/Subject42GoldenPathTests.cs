@@ -136,6 +136,64 @@ public sealed class Subject42GoldenPathTests
     }
 
     // Unlike the accelerated transition smoke: no timer assignment, teleport, invulnerability or direct enemy damage.
+    [UnityTest, Timeout(150000)]
+    public IEnumerator EasyOpeningFromBunker()
+    {
+        BunkerDebugTools.SetGameView1600();
+        PrepareStartScreen();
+        yield return new EnterPlayMode();
+        yield return ExerciseEasyOpening();
+    }
+
+    private static IEnumerator ExerciseEasyOpening()
+    {
+        GameplayRandom.Begin(49);
+        Object.FindFirstObjectByType<StartScreenController>().Begin();
+        yield return AwaitBunker();
+        LocalizationService.Instance.SetLanguage(GameLanguage.Russian);
+        yield return Launch();
+        var run = RunStateManager.Instance;
+        Assert.That(run.CurrentSector.RouteNode.Difficulty, Is.EqualTo(RouteDifficulty.Easy));
+        // Isolate the fallback when the player has earned no XP or drops.
+        Object.FindFirstObjectByType<EnemySpawner>().StopSpawning();
+        var station = Object.FindFirstObjectByType<CharacterSpawner>().Station;
+        var build = station.Rig.Build;
+        var flow = RunFlowController.Instance;
+        var rewards = UpgradeManager.Instance;
+        foreach (var weapon in new[] { true, false })
+        {
+            yield return CoreTestSupport.Await(() => rewards.IsChoosingUpgrade);
+            float at = flow.SectorElapsedTime;
+            Debug.Log($"[Opening42] weapon={weapon} time={at:F2} parts={build.Items.Count}");
+            Assert.That(at, Is.InRange(weapon ? 10f : 22f, weapon ? 11f : 23f));
+            var cards = rewards.DebugCurrentChoices.Cast<OrbitalRewardData>().ToArray();
+            Assert.That(cards, Is.Not.Empty);
+            Assert.That(cards.All(c => OrbitalRewardProvider.GetRigPart(c.RewardKind) is TelekineticPart kind && TelekineticRig.WeaponKind(kind) == weapon), Is.True);
+            yield return new WaitForSecondsRealtime(.5f);
+            yield return Capture(weapon ? "opening-weapon" : "opening-module");
+            Assert.That(rewards.DebugSelectCurrentChoice(0), Is.True);
+            Assert.That(rewards.DebugSelectCurrentChoice(0), Is.False);
+            yield return CoreTestSupport.Await(() => rewards.IsRewardQueueIdle);
+            Assert.That(build.Reserve.Count, Is.EqualTo(1));
+            var part = build.Reserve.Single();
+            Assert.That(part.IsWeapon, Is.EqualTo(weapon));
+            Assert.That(station.InputOwner.TryToggleConstructor(), Is.True);
+            var position = FindPlacement(build, part.Kind);
+            Assert.That(position.HasValue, Is.True);
+            Assert.That(station.Rig.Place(part.Kind, position.Value.cell, position.Value.turns), Is.True);
+            if (!weapon) Assert.That(station.Rig.LinkedWeapons(part), Is.Positive);
+            yield return Capture(weapon ? "opening-board" : "opening-linked");
+            yield return new WaitForSecondsRealtime(.35f);
+            Assert.That(flow.SectorElapsedTime, Is.EqualTo(at).Within(.25f));
+            Assert.That(rewards.IsChoosingUpgrade, Is.False);
+            Assert.That(station.InputOwner.TryToggleConstructor(), Is.True);
+        }
+        Assert.That(flow.IsExitUnlocked, Is.False);
+        Assert.That(build.Items.Count, Is.EqualTo(3));
+        yield return CoreTestSupport.LeaveSectorViaExit();
+        Assert.That(build.Reserve.Count, Is.EqualTo(1));
+    }
+
     [UnityTest, Timeout(600000)]
     public IEnumerator DirectedCombatVictoryWithPhysicalExits()
     {

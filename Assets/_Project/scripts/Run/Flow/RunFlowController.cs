@@ -41,6 +41,7 @@ public sealed class RunFlowController : MonoBehaviour
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
     internal void DebugBindRun(int id) => runId = id;
 #endif
+    private bool openingWeaponPending, openingModulePending;
     public float SectorElapsedTime { get; private set; }
     public bool IsExitUnlocked { get; private set; }
     public float ExitMinimumTimeRemaining => !TutorialController.IsTutorialSector && sectorProfile != null
@@ -71,7 +72,10 @@ public sealed class RunFlowController : MonoBehaviour
         levelCompleted = false;
         finalBoss = null;
         sectorProfile = profile;
-        sectorDuration = RunStateManager.Instance.CurrentSector.Duration;
+        var run = RunStateManager.Instance;
+        openingWeaponPending = openingModulePending = !run.IsDevelopmentRun && !run.IsTrialRun &&
+            run.CurrentSector.SectorNumber == RunRoute.FirstSector && run.CurrentSector.RouteNode?.Difficulty == RouteDifficulty.Easy;
+        sectorDuration = run.CurrentSector.Duration;
         SectorElapsedTime = 0f;
         IsExitUnlocked = false;
         TutorialController.Prepare(this);
@@ -98,7 +102,13 @@ public sealed class RunFlowController : MonoBehaviour
     {
         if (Phase != RunPhase.NormalSector || levelCompleted) return;
         var trial = RunStateManager.Instance?.Trial;
-        if (trial == null) { UpdateSectorClock(SectorElapsedTime + Time.deltaTime); return; }
+        if (trial == null)
+        {
+            UpdateSectorClock(SectorElapsedTime + Time.deltaTime);
+            if (!IsExitUnlocked && Time.deltaTime > 0 && (openingWeaponPending || openingModulePending))
+                TryOpeningReward();
+            return;
+        }
         if (trialWaveChanged == null || !CanContinue || SceneTransitionOverlay.IsTransitioning) return;
         trial.Advance(Time.deltaTime);
         SectorElapsedTime = trial.Elapsed;
@@ -109,6 +119,24 @@ public sealed class RunFlowController : MonoBehaviour
             return;
         }
         ApplyTrialWave(trial.Wave);
+    }
+
+    // GDD 7.4. Fill gaps in the first easy sector without duplicating drops or queuing two pauses.
+    private void TryOpeningReward()
+    {
+        if (SectorElapsedTime < (openingWeaponPending ? 10f : 22f)) return;
+        if (SceneTransitionOverlay.IsTransitioning || !CanContinue || !RewardsResolved) return;
+        var rewards = UpgradeManager.Instance;
+        if (rewards == null || !rewards.CanAcceptWorldEventReward) return;
+        var build = RunStateManager.Instance.OrbitalStationState?.Telekinetic;
+        if (build == null || !build.HasPermanentField) return;
+
+        if (openingWeaponPending)
+        {
+            openingWeaponPending = SectorElapsedTime < 20f && !rewards.TryOpeningPart(build, true);
+            return;
+        }
+        openingModulePending = !rewards.TryOpeningPart(build, false);
     }
 
     private void UpdateSectorClock(float elapsedTime)
