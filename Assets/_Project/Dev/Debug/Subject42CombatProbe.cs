@@ -1,0 +1,157 @@
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+using System;
+using UnityEngine;
+using UnityEngine.Profiling;
+using UnityEngine.SceneManagement;
+
+// Opt-in QA only. No UI, saved components, input overrides or timing changes.
+// Player: Development Build -demoPerf. In an open Editor, run the exact test
+// Subject42GoldenPathTests.ProfileLateCombatFromBunker or use -demoSoak -demoPerf.
+public sealed class Subject42CombatProbe : MonoBehaviour
+{
+    public static bool Requested => Array.IndexOf(Environment.GetCommandLineArgs(), "-demoPerf") >= 0;
+
+#if !UNITY_EDITOR
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void StartPlayerProbe()
+    {
+        if (!Requested) return;
+        if (!PlayerPrefs.IsSandboxActive) PlayerPrefs.BeginSandbox(true);
+        Attach();
+    }
+#endif
+
+    public static Subject42CombatProbe Attach()
+    {
+        if (!PlayerPrefs.IsFreshSandbox)
+            throw new InvalidOperationException("The combat probe requires an isolated, fresh profile.");
+        var host = new GameObject(nameof(Subject42CombatProbe));
+        DontDestroyOnLoad(host);
+        var probe = host.AddComponent<Subject42CombatProbe>();
+        Debug.Log($"[DemoProbe] editor={Application.isEditor} sandbox=fresh");
+        return probe;
+    }
+
+    // Fixed storage. There is no per-frame sorting, string formatting or file IO.
+    public sealed class Window
+    {
+        private readonly int[] ms = new int[1002];
+        public int Count { get; private set; }
+        public double Seconds { get; private set; }
+        public int Over33 { get; private set; }
+        public int PeakEnemies { get; private set; }
+        public float WorstMs { get; private set; }
+
+        public void Add(float dt, int enemies)
+        {
+            if (!(dt > 0f) || float.IsInfinity(dt)) return;
+            float elapsed = dt * 1000f;
+            ms[Mathf.CeilToInt(Mathf.Min(1001f, elapsed))]++;
+            Count++;
+            Seconds += dt;
+            if (dt > 1f / 30f) Over33++;
+            WorstMs = Mathf.Max(WorstMs, elapsed);
+            PeakEnemies = Mathf.Max(PeakEnemies, enemies);
+        }
+
+        // Upper edge in ms. The overflow bin 1001 means strictly above 1000 ms.
+        public int P95()
+        {
+            int rank = (int)Math.Ceiling(Count * .95);
+            for (int i = 0; i < ms.Length; i++)
+                if ((rank -= ms[i]) <= 0) return i;
+            return 0;
+        }
+
+        public void Clear()
+        {
+            Array.Clear(ms, 0, ms.Length);
+            Count = Over33 = PeakEnemies = 0;
+            Seconds = WorstMs = 0;
+        }
+    }
+
+    // Totals remain available to the Editor test after per-phase summaries are flushed.
+    public int SectorFourFrames { get; private set; }
+    public int SectorFiveFrames { get; private set; }
+    public int FirstPhaseFrames { get; private set; }
+    public int SecondPhaseFrames { get; private set; }
+    private readonly Window frames = new Window();
+    private int runId, sector, phase, width, height, lastFrame = -2;
+    private int previousEnemies;
+    private int sceneHandle = int.MinValue;
+    private bool inBunker, bunkerRecorded;
+    private BossRocketAttack guardian;
+
+    private void LateUpdate()
+    {
+        var run = RunStateManager.Instance;
+        var flow = RunFlowController.Instance;
+        if (SceneTransitionOverlay.IsTransitioning || !PlayerPrefs.IsFreshSandbox ||
+            (!Application.isBatchMode && !Application.isFocused)) return;
+
+        var scene = SceneManager.GetActiveScene();
+        if (sceneHandle != scene.handle)
+        {
+            sceneHandle = scene.handle;
+            inBunker = scene.name == RunEndService.BunkerSceneName;
+            bunkerRecorded = false;
+            Flush();
+        }
+        if (inBunker)
+        {
+            if (!bunkerRecorded && run != null)
+            {
+                bunkerRecorded = true;
+                Debug.Log($"[DemoBunker] run={run.RunId} managed={GC.GetTotalMemory(false)} unity={Profiler.GetTotalAllocatedMemoryLong()} gc0={GC.CollectionCount(0)} enemies={EnemyHealth.ActiveInstances.Count} keys={PlayerPrefs.SandboxChangedKeys}");
+            }
+            return;
+        }
+        if (run == null || flow == null || run.SuppressPersistentProgress ||
+            run.IsRunEnded || run.CurrentLevel < 1 || Time.timeScale != 1f ||
+            (flow.Phase != RunPhase.NormalSector && flow.Phase != RunPhase.FinalBossCombat)) return;
+
+        int nextPhase = 0;
+        if (flow.Phase == RunPhase.FinalBossCombat)
+        {
+            var boss = flow.FinalBoss;
+            if (boss == null || boss.IsDead) return;
+            if (guardian == null || guardian.gameObject != boss.gameObject)
+                guardian = boss.GetComponent<BossRocketAttack>();
+            if (guardian == null) return;
+            nextPhase = guardian.SecondPhase ? 2 : 1;
+        }
+        if (runId != run.RunId || sector != run.CurrentLevel || phase != nextPhase ||
+            width != Screen.width || height != Screen.height)
+        {
+            Flush();
+            runId = run.RunId;
+            sector = run.CurrentLevel;
+            phase = nextPhase;
+            width = Screen.width;
+            height = Screen.height;
+            return; // discard the frame used to write the previous summary
+        }
+        // unscaledDeltaTime describes a frame interval. Reject intervals crossing
+        // a pause, transition, speed change, loss of focus or a phase boundary.
+        if (lastFrame + 1 == Time.frameCount)
+            frames.Add(Time.unscaledDeltaTime, previousEnemies);
+        previousEnemies = EnemyHealth.ActiveInstances.Count;
+        lastFrame = Time.frameCount;
+    }
+
+    private void Flush()
+    {
+        lastFrame = -2;
+        if (frames.Count == 0) return;
+        if (phase == 2) SecondPhaseFrames += frames.Count;
+        else if (phase == 1) FirstPhaseFrames += frames.Count;
+        else if (sector == 5) SectorFiveFrames += frames.Count;
+        else if (sector == 4) SectorFourFrames += frames.Count;
+        Debug.Log(FormattableString.Invariant($"[DemoFrames] run={runId} sector={sector} boss={phase} size={width}x{height} n={frames.Count} seconds={frames.Seconds:F3} fps={frames.Count / frames.Seconds:F1} p95CeilMs={frames.P95()} worstMs={frames.WorstMs:F2} over33ms={frames.Over33} peakEnemies={frames.PeakEnemies}"));
+        frames.Clear();
+    }
+
+    private void OnDestroy() => Flush();
+}
+#endif

@@ -371,6 +371,61 @@ public sealed class Subject42GoldenPathTests
         yield return PlayDirectedRoute(new Audit(sample));
     }
 
+    [Test]
+    public void DemoPerfWindowIsBoundedAndResetsBetweenPhases()
+    {
+        var window = new Subject42CombatProbe.Window();
+        window.Add(0f, 900);
+        window.Add(float.NaN, 900);
+        window.Add(float.PositiveInfinity, 900);
+        for (int i = 0; i < 19; i++) window.Add(.0155f, 4);
+        window.Add(.0525f, 36);
+        Assert.That(window.Count, Is.EqualTo(20));
+        Assert.That(window.Seconds, Is.EqualTo(.347).Within(.00001));
+        Assert.That(window.P95(), Is.EqualTo(16));
+        Assert.That(window.Over33, Is.EqualTo(1));
+        Assert.That(window.PeakEnemies, Is.EqualTo(36));
+        Assert.That(window.WorstMs, Is.EqualTo(52.5f).Within(.01f));
+        window.Clear();
+        Assert.That(window.Count, Is.Zero);
+        Assert.That(window.Seconds, Is.Zero);
+        Assert.That(window.Over33, Is.Zero);
+        Assert.That(window.PeakEnemies, Is.Zero);
+        Assert.That(window.WorstMs, Is.Zero);
+        window.Add(1.5f, 1);
+        Assert.That(window.P95(), Is.EqualTo(1001));
+    }
+
+    // Explicit invocation through TutorialVerificationRunner, without changing Editor launch flags.
+    [UnityTest, Explicit("Single natural run with real-time late combat"), Timeout(1200000)]
+    public IEnumerator ProfileLateCombatFromBunker()
+    {
+        for (int i = 0; i < SceneManager.sceneCount; i++)
+            if (SceneManager.GetSceneAt(i).isDirty)
+                Assert.Ignore("An open scene has unsaved edits.");
+        PrepareStartScreen();
+        yield return new EnterPlayMode();
+        yield return ProfileSingleRun();
+    }
+
+    private static IEnumerator ProfileSingleRun()
+    {
+        Assert.That(PlayerPrefs.IsFreshSandbox, Is.True);
+        var probe = Subject42CombatProbe.Attach();
+        // Keep the existing Pistol preference, clean inventory and normal death conditions.
+        // Leave the early sectors accelerated. The probe ignores those frame intervals.
+        yield return PlayDirectedRoute(new Audit(16) { Profile = true });
+        yield return null;
+        yield return null;
+        Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo(RunEndService.BunkerSceneName));
+        Assert.That(PlayerPrefs.IsFreshSandbox, Is.True);
+        Assert.That(Object.FindObjectsByType<EnemyProjectile>(FindObjectsSortMode.None), Is.Empty);
+        Debug.Log($"[DemoCoverage] s4={probe.SectorFourFrames} s5={probe.SectorFiveFrames} boss1={probe.FirstPhaseFrames} boss2={probe.SecondPhaseFrames}");
+        if (probe.SectorFourFrames < 30 || probe.SectorFiveFrames < 30 ||
+            probe.FirstPhaseFrames < 30 || probe.SecondPhaseFrames < 30)
+            Assert.Inconclusive("Not enough normal-speed frames in every segment. Keep partial results separate.");
+    }
+
     // Consecutive runs on one disposable profile. Time counts only controllable combat.
     [UnityTest, Timeout(2700000)]
     public IEnumerator DemoEndurance()
@@ -385,6 +440,8 @@ public sealed class Subject42GoldenPathTests
     private static IEnumerator Endurance()
     {
         Assert.That(PlayerPrefs.IsFreshSandbox, Is.True);
+        bool profile = Subject42CombatProbe.Requested;
+        if (profile) Subject42CombatProbe.Attach();
         float seconds = 0;
         int runs = 0;
         int[] widths = { 1280, 1920, 1600 };
@@ -401,7 +458,7 @@ public sealed class Subject42GoldenPathTests
                     StartScreenPresentationTests.SetGameViewSize(width, width * 9 / 16);
                     yield return CoreTestSupport.Await(() => Screen.width == width && Screen.height == width * 9 / 16);
                 }
-                var sample = new Audit(16 + runs * 2) { SessionRun = runs };
+                var sample = new Audit(16 + runs * 2) { SessionRun = runs, Profile = profile };
                 yield return PlayDirectedRoute(sample);
                 GameplayRandom.End();
                 Assert.That(sample.CombatSeconds, Is.Positive);
@@ -426,6 +483,7 @@ public sealed class Subject42GoldenPathTests
     private sealed class Audit
     {
         public int SessionRun = -1;
+        public bool Profile;
         public float CombatSeconds;
         public int Frames;
         public float WindowSeconds;
@@ -515,7 +573,8 @@ public sealed class Subject42GoldenPathTests
                 Assert.That(rig.Build.PermanentField, Is.EqualTo(mask));
                 using (var bot = new BotController(movement, GameplayAreaService.Instance))
                 {
-                    float deadline = Time.realtimeSinceStartup + 105f;
+                    bool measureLateCombat = audit?.Profile == true && sector >= 4;
+                    float deadline = Time.realtimeSinceStartup + (measureLateCombat ? 300f : 105f);
                     float nextThink = 0f, sectorStarted = Time.time;
                     float lastHp = health.CurrentHealth, lastBossHp = -1f, lastElapsed = 0f, lastPressure = 0f;
                     int lastInstalled = 0, lastReserve = 0;
@@ -585,7 +644,7 @@ public sealed class Subject42GoldenPathTests
                         if (flow.Phase is RunPhase.NormalSector or RunPhase.FinalBossCombat)
                         {
                             if (!station.BulletTime.IsActive && station.InputOwner.BulletTimeBlend < .001f)
-                                Time.timeScale = audit == null ? 4f : 6f;
+                                Time.timeScale = measureLateCombat ? 1f : (audit == null ? 4f : 6f);
                             if (audit is { SessionRun: >= 0 })
                             {
                                 audit.CombatSeconds += Time.deltaTime;
@@ -601,15 +660,21 @@ public sealed class Subject42GoldenPathTests
                                     }
                                 }
                             }
-                            var relay = events?.SpawnedEvents.OfType<OrbitalRelayEvent>().FirstOrDefault(e => e != null && e.IsStarted && !e.IsCompleted && e.ActiveNode != null);
-                            var target = flow.FinalBoss != null && !flow.FinalBoss.IsDead ? flow.FinalBoss :
-                                EnemyHealth.ActiveInstances.Where(e => e != null && !e.IsDead)
-                                .OrderBy(e => (e.transform.position - player.SpawnedPlayer.transform.position).sqrMagnitude).FirstOrDefault();
-                            if (relay != null && !flow.IsExitUnlocked && health.CurrentHealth > health.MaxHealth * .65f)
-                                station.TestRigAimWorld = relay.ActiveNode.transform.position;
-                            else if (target != null) station.TestRigAimWorld = target.transform.position;
+                            var origin = player.SpawnedPlayer.transform.position;
                             if (audit?.FixedAim == true)
-                                station.TestRigAimWorld = (Vector2)player.SpawnedPlayer.transform.position + Vector2.right * 6;
+                                station.TestRigAimWorld = (Vector2)origin + Vector2.right * 6;
+                            else
+                            {
+                                var relay = !flow.IsExitUnlocked && health.CurrentHealth > health.MaxHealth * .65f
+                                    ? ActiveRelay(events) : null;
+                                if (relay != null) station.TestRigAimWorld = relay.ActiveNode.transform.position;
+                                else
+                                {
+                                    var target = flow.FinalBoss != null && !flow.FinalBoss.IsDead
+                                        ? flow.FinalBoss : ClosestLivingEnemy(origin);
+                                    if (target != null) station.TestRigAimWorld = target.transform.position;
+                                }
+                            }
                             if (Time.time >= nextThink)
                             {
                                 nextThink = Time.time + .12f;
@@ -685,6 +750,31 @@ public sealed class Subject42GoldenPathTests
         Assert.That(run.OrbitalStationState.Telekinetic.PermanentField, Is.EqualTo(mask));
         Assert.That(run.OrbitalStationState.Telekinetic.Reserve, Is.Empty);
         Debug.Log($"[LiveRoute] Victory: rewards={rewardCount}, optional builds={optionalBuilds}, gold={summary.GoldEarned}");
+    }
+
+    private static OrbitalRelayEvent ActiveRelay(WorldEventSpawner events)
+    {
+        if (events == null) return null;
+        var active = events.SpawnedEvents;
+        for (int i = 0; i < active.Count; i++)
+            if (active[i] is OrbitalRelayEvent relay && relay != null &&
+                relay.IsStarted && !relay.IsCompleted && relay.ActiveNode != null) return relay;
+        return null;
+    }
+
+    private static EnemyHealth ClosestLivingEnemy(Vector3 origin)
+    {
+        EnemyHealth result = null;
+        float best = float.PositiveInfinity;
+        foreach (var enemy in EnemyHealth.ActiveInstances)
+        {
+            if (enemy == null || enemy.IsDead) continue;
+            float distance = (enemy.transform.position - origin).sqrMagnitude;
+            if (distance >= best) continue; // keep the first candidate on ties
+            best = distance;
+            result = enemy;
+        }
+        return result;
     }
 
     private static int PartPreference(TelekineticBuild build, TelekineticPart kind)
