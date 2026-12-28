@@ -240,6 +240,11 @@ public sealed partial class TelekineticVisualCorrectionTests
             }
             else Assert.That(offer.Invoke(rig, new object[] { keep, consume }), Is.EqualTo(true));
             Assert.That(pending.GetValue(rig), Is.SameAs(keep));
+            var countText = (string)typeof(TelekineticRig).GetMethod("MergeGridCountText", flags).Invoke(rig, null);
+            int weapons = build.Items.Count(item => item.IsWeapon);
+            if (build.Items.Contains(consume))
+                Assert.That(countText, Does.Contain($"{weapons} \u2192 {weapons - 1}"));
+            else Assert.That(countText, Is.Null);
             Assert.That(JsonUtility.ToJson(build), Is.EqualTo(before));
         }
         void MergeByUi(TelekineticItem keep, TelekineticItem consume)

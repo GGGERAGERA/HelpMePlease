@@ -674,6 +674,13 @@ namespace Subject42.Combat.Telekinetic
             mergeProposal = null;
         }
 
+        private string MergeGridCountText()
+        {
+            if (mergeProposal == null || !Build.IsInstalled(mergeConsume)) return null;
+            return string.Format(Text("constructor.count"), Build.Items.Count(w => w.IsWeapon),
+                mergeProposal.Items.Count(w => w.IsWeapon));
+        }
+
         private bool ResolveWeaponMerge(bool confirmed)
         {
             var target = mergeKeep;
@@ -719,6 +726,9 @@ namespace Subject42.Combat.Telekinetic
                     string.Format(Text("constructor.mergeDamage"), before.Damage, after.Damage), actionStyle);
                 GUI.Label(new Rect(500, 484, 600, 32),
                     string.Format(Text("constructor.mergeRange"), before.Profile.Range, after.Profile.Range), actionStyle);
+                var countText = MergeGridCountText();
+                if (countText != null)
+                    GUI.Label(new Rect(500, 519, 600, 30), countText, smallStyle);
             }
             var cancel = new Rect(525, 554, 255, 54);
             var confirm = new Rect(820, 554, 255, 54);
