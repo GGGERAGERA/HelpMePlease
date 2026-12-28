@@ -603,6 +603,102 @@ public sealed partial class TelekineticVisualCorrectionTests
         }
     }
 
+    [UnityTest, Timeout(300000)]
+    public IEnumerator CaptureMergeReel()
+    {
+        if (!Environment.GetCommandLineArgs().Contains("-subject42Reel")) Assert.Ignore("Manual Game View capture");
+        OpenStartScreen();
+        PlayerPrefs.SetString(PermanentGridProgression.SaveKey, new string('1', PermanentGridProgression.DefaultMask.Length));
+        yield return new EnterPlayMode();
+        yield return RunWeaponScenario(RecordMergeReel);
+    }
+
+    private static IEnumerator RecordMergeReel(CharacterSpawner player)
+    {
+        var station = player.Station;
+        var rig = station.Rig;
+        var build = rig.Build;
+        string folder = "Artifacts/GeneratedQA/Reel-" + Guid.NewGuid().ToString("N");
+        Directory.CreateDirectory(folder);
+        Debug.Log("[Reel42] " + folder);
+        Time.captureFramerate = 24;
+        var hud = Object.FindFirstObjectByType<HUDManager>();
+        hud.DebugSetHudVisible(false);
+        hud.SetTacticalMapVisible(false);
+        Assert.That(station.Interaction.OpenConstructor(), Is.True);
+        StowAll(rig);
+        TelekineticItem Mount(Part kind, int x, int y, int turns, int level)
+        {
+            if (!build.Reserve.Any(p => p.Kind == kind)) build.Grant(kind);
+            build.Reserve.First(p => p.Kind == kind).Level = level;
+            Assert.That(rig.Place(kind, new Vector2Int(x, y), turns), Is.True);
+            return build.Items.Last();
+        }
+        var keep = Mount(Part.Shotgun, 1, 0, 1, 2);
+        var donor = Mount(Part.Shotgun, 1, 1, 1, 2);
+        Mount(Part.Pistol, 0, 1, 0, 1);
+        Mount(Part.Pistol, 0, -1, 0, 1);
+        Mount(Part.FR, 1, -1, 0, 1);
+        station.Interaction.CloseConstructor();
+        EnemyDebugAiFreeze.SetFrozen(false);
+        Vector2 start = station.Owner.Transform.position;
+        station.TestRigAimWorld = start + Vector2.right * 5;
+        var movement = player.SpawnedPlayer.GetComponent<CharacterMovement2D>();
+        movement.MovementIntent = () => Vector2.zero;
+        yield return Frames(48);
+        var enemies = new List<EnemyHealth>();
+        void Wave(float angle)
+        {
+            for (int i = 0; i < 10; i++)
+            {
+                float a = angle + (i - 5) * .28f;
+                enemies.Add(Pursuer(start + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * (5.8f + i % 3 * .65f)));
+            }
+        }
+        int frame = 0;
+        IEnumerator Film(int n, bool fight = true)
+        {
+            for (int i = 0; i < n; i++)
+            {
+                if (fight)
+                {
+                    start = station.Owner.Transform.position;
+                    Vector2 direction = new Vector2(.13f, Mathf.Cos(i * .067f));
+                    movement.MovementIntent = () => direction;
+                    if (i % 54 == 0) Wave(Mathf.Sin(frame * .04f) * .8f);
+                    var target = enemies.Where(e => e != null && !e.IsDead)
+                        .OrderBy(e => ((Vector2)e.transform.position - start).sqrMagnitude).FirstOrDefault();
+                    if (target != null) station.TestRigAimWorld = target.transform.position;
+                }
+                ScreenCapture.CaptureScreenshot($"{folder}/{frame++:D4}.png");
+                yield return null;
+            }
+        }
+        yield return Film(120);
+        movement.MovementIntent = () => Vector2.zero;
+        Assert.That(station.Interaction.OpenConstructor(), Is.True);
+        yield return Film(18, false);
+        Vector2 Cell(TelekineticItem item) => ((Rect)typeof(TelekineticRig).GetMethod("CellRect", Hidden)
+            .Invoke(rig, new object[] { item.Position })).center;
+        Vector2 a = Cell(donor), b = Cell(keep);
+        typeof(TelekineticRig).GetMethod("BeginHold", Hidden).Invoke(rig, new object[] { donor, donor.Position, false, a });
+        typeof(TelekineticRig).GetField("moving", Hidden).SetValue(rig, true);
+        for (int i = 0; i < 24; i++)
+        {
+            typeof(TelekineticRig).GetField("heldPointer", Hidden).SetValue(rig, Vector2.Lerp(a, b, (i + 1) / 24f));
+            yield return Film(1, false);
+        }
+        typeof(TelekineticRig).GetMethod("FinishHold", Hidden).Invoke(rig, new object[] { b, keep.Position, true });
+        yield return Film(42, false);
+        typeof(TelekineticRig).GetMethod("ResolveWeaponMerge", Hidden).Invoke(rig, new object[] { true });
+        Assert.That(keep.Level, Is.EqualTo(3));
+        yield return Film(12, false);
+        station.Interaction.CloseConstructor();
+        yield return Film(192);
+        yield return Frames(5);
+        Assert.That(Directory.GetFiles(folder, "*.png").Length, Is.EqualTo(frame));
+    }
+
     private static IEnumerator CheckWeaponRoles(CharacterSpawner player)
     {
         yield return CompareWeapons(player.Station);
