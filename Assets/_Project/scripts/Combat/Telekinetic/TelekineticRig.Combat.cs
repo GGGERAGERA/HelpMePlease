@@ -139,12 +139,26 @@ namespace Subject42.Combat.Telekinetic
             return result;
         }
 
+        private float ModuleStrength(TelekineticItem module)
+        {
+            if (DirectedWeaponMerge && module.Kind is TelekineticPart.DMG or TelekineticPart.FR)
+                return module.Level switch { 2 => 1.8f, 3 => 3.2f, _ => 1f };
+            if (module.Kind == TelekineticPart.RIC)
+                return DirectedWeaponMerge && module.Level == 3 ? 4 : module.Level;
+            return Modules.Strength(module);
+        }
+
         private void ApplyModule(ref WeaponModifiers result, TelekineticItem module, TelekineticBuild layout)
         {
             float factor = ModuleFactor(module);
             if (factor == 0) return;
-            float strength = (module.Kind == TelekineticPart.RIC ? module.Level : Modules.Strength(module))
+            float strength = ModuleStrength(module)
                 * (1 + ModuleEnergyBonus(module, layout)) * factor;
+            AddModuleEffect(ref result, module, strength, factor);
+        }
+
+        private void AddModuleEffect(ref WeaponModifiers result, TelekineticItem module, float strength, float factor)
+        {
             switch (module.Kind)
             {
                 case TelekineticPart.DMG: result.DamageBonus += (Modules.DamageMultiplier - 1) * strength; break;

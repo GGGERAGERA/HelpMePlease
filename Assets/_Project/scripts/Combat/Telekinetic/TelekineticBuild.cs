@@ -44,6 +44,10 @@ namespace Subject42.Combat.Telekinetic
         public bool IsWeapon => Kind >= TelekineticPart.Pistol && Kind <= TelekineticPart.Saw || Kind==TelekineticPart.Sniper;
         public bool IsModule => Kind is >= TelekineticPart.DMG and <= TelekineticPart.RIC
             or >= TelekineticPart.Pierce and <= TelekineticPart.Echo or TelekineticPart.Link;
+        public bool SupportsQuality => Kind is TelekineticPart.Pistol or TelekineticPart.Shotgun or TelekineticPart.Sniper
+            or TelekineticPart.DMG or TelekineticPart.FR or TelekineticPart.Pierce or TelekineticPart.RIC
+            or TelekineticPart.Splash or TelekineticPart.Chain or TelekineticPart.Slow or TelekineticPart.Knock
+            or TelekineticPart.Echo or TelekineticPart.Link;
         public bool CanMerge => IsModule || Kind == TelekineticPart.Energy;
         private static readonly Vector2Int[] Single={new(0,0)}, Bar={new(0,0),new(0,1)},
             Square={new(0,0),new(1,0),new(0,1),new(1,1)}, Elbow={new(0,0),new(0,1),new(1,0)};
@@ -237,16 +241,18 @@ namespace Subject42.Combat.Telekinetic
             keep.Level is 1 or 2 && keep.Level == consume.Level && keep.Kind == consume.Kind;
 
         public bool CanMergeWeapons(TelekineticItem keep, TelekineticItem consume) =>
-            keep != null && consume != null && keep != consume &&
-            keep.Kind is TelekineticPart.Pistol or TelekineticPart.Shotgun or TelekineticPart.Sniper &&
+            keep?.IsWeapon == true && CanMergeQuality(keep, consume);
+
+        internal bool CanMergeQuality(TelekineticItem keep, TelekineticItem consume) =>
+            keep?.SupportsQuality == true && consume != null && keep != consume &&
             keep.Kind == consume.Kind && keep.Level is 1 or 2 && keep.Level == consume.Level &&
             (items.Contains(keep) || reserve.Contains(keep)) &&
             (reserve.Contains(consume) || CanRemove(consume));
 
-        internal bool PreviewWeaponMerge(TelekineticItem keep, TelekineticItem consume, out TelekineticBuild layout)
+        internal bool PreviewQualityMerge(TelekineticItem keep, TelekineticItem consume, out TelekineticBuild layout)
         {
             layout = null;
-            if (!CanMergeWeapons(keep, consume)) return false;
+            if (!CanMergeQuality(keep, consume)) return false;
             layout = new TelekineticBuild { AvailableRadius = AvailableRadius, permanentField = permanentField, nextId = nextId };
             layout.items.AddRange(items.Select(item => item.CopyForPlacement()));
             layout.reserve.AddRange(reserve.Select(item => item.CopyForPlacement()));
@@ -257,10 +263,10 @@ namespace Subject42.Combat.Telekinetic
 
         public bool Merge(TelekineticItem keep, TelekineticItem consume)
         {
-            if (HasPermanentField || keep?.IsWeapon == true)
+            if (HasPermanentField || keep?.IsWeapon == true || keep?.SupportsQuality == true)
             {
-                if (!CanMergeWeapons(keep, consume))
-                    return Reject("Нужно два одинаковых оружия одного качества и связная конструкция.");
+                if (!CanMergeQuality(keep, consume))
+                    return Reject("Нужны две одинаковые детали одного качества и связная конструкция.");
                 if (!reserve.Remove(consume) && !items.Remove(consume)) return false;
                 keep.Level++;
                 Disconnected.Clear();

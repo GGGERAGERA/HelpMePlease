@@ -165,8 +165,8 @@ namespace Subject42.Combat.Telekinetic
             if (item != null)
             {
                 OrbitalRewardIconView.Set(icon, rig.GetItemIcon(item));
-                itemName.text = TelekineticRig.ItemName(item, !rig.Build.HasPermanentField || rig.UsesWeaponQuality(item));
-                itemName.color = rig.UsesWeaponQuality(item) ? TelekineticRig.QualityColor(item.Level) : itemNameBase;
+                itemName.text = TelekineticRig.ItemName(item, !rig.Build.HasPermanentField || rig.UsesQuality(item));
+                itemName.color = rig.UsesQuality(item) ? TelekineticRig.QualityColor(item.Level) : itemNameBase;
                 angle.text = !rig.UsesDirectedAim && item.IsWeapon && item.Kind != TelekineticPart.Saw
                     ? $"{Mathf.Repeat(item.Heading, 360):0.#}°" : "";
                 effect.text = rig.DescribeItem(item, layout, out string improvement);

@@ -49,6 +49,43 @@ public sealed class TelekineticWeaponTooltipTests
         return rig;
     }
 
+    [TestCase(TelekineticPart.FR)]
+    [TestCase(TelekineticPart.DMG)]
+    [TestCase(TelekineticPart.RIC)]
+    [TestCase(TelekineticPart.Pierce)]
+    [TestCase(TelekineticPart.Chain)]
+    [TestCase(TelekineticPart.Knock)]
+    [TestCase(TelekineticPart.Slow)]
+    [TestCase(TelekineticPart.Splash)]
+    [TestCase(TelekineticPart.Echo)]
+    [TestCase(TelekineticPart.Link)]
+    public void DirectedModuleQuality(TelekineticPart kind)
+    {
+        var owner = new GameObject("Module quality");
+        try
+        {
+            var rig = CreateRig(owner);
+            var build = rig.Build;
+            Assert.That(build.TrySetPermanentField(PermanentGridProgression.DefaultMask), Is.True);
+            var value = typeof(TelekineticRig).GetMethod("ModuleUpgradeValue", InstanceFields);
+            var parts = Enumerable.Range(0, 8).Select(_ => build.Grant(kind)).ToArray();
+            string Preview() => (string)value.Invoke(rig, new object[] { parts[0] });
+            string initial = Preview();
+            for (int i = 0; i < 8; i += 2)
+                Assert.That(build.Merge(parts[i], parts[i + 1]), Is.True);
+            string middle = Preview();
+            Assert.That(middle, Is.Not.EqualTo(initial));
+            Assert.That(build.Merge(parts[0], parts[2]), Is.True);
+            Assert.That(build.Merge(parts[0], parts[4]), Is.False);
+            Assert.That(build.Merge(parts[4], parts[6]), Is.True);
+            Assert.That(build.Merge(parts[0], parts[4]), Is.False);
+            Assert.That(parts[0].Level, Is.EqualTo(3));
+            Assert.That(Preview(), Is.Not.EqualTo(middle));
+            Assert.That(build.Reserve.Count, Is.EqualTo(2));
+        }
+        finally { Object.DestroyImmediate(owner); }
+    }
+
     [TestCase(2, 1.8f, 1.15f)]
     [TestCase(3, 3.24f, 1.32f)]
     public void DirectedWeaponQualityChangesDamageAndRangeOnce(int level, float damage, float range)
@@ -359,6 +396,7 @@ public sealed class TelekineticWeaponTooltipTests
                     module.Level = level;
                     string context = $"{kind}, {part} {level}";
                     float strength = 1f + .5f * (level - 1);
+                    float damageOrRate = level switch { 1 => 1.5f, 2 => 1.9f, _ => 2.6f };
                     var attack = capture.Invoke(rig, new object[] { weapon });
                     var profile = Read<OrbitalWeaponSettings>(attack, "Profile");
                     var impact = Read<object>(attack, "Impact");
@@ -367,16 +405,16 @@ public sealed class TelekineticWeaponTooltipTests
                     switch (part)
                     {
                         case TelekineticPart.DMG:
-                            Check(Read<float>(attack, "Damage"), damage * (1f + .5f * strength));
+                            Check(Read<float>(attack, "Damage"), damage * damageOrRate);
                             break;
                         case TelekineticPart.FR:
-                            Check(Read<float>(attack, "AttacksPerSecond"), (1f + .5f * strength) / interval);
+                            Check(Read<float>(attack, "AttacksPerSecond"), damageOrRate / interval);
                             break;
                         case TelekineticPart.Pierce:
                             Check(profile.BodyPierces, settings.BodyPierces + (compatible ? 2 * strength : 0));
                             break;
                         case TelekineticPart.RIC:
-                            Check(Read<int>(attack, "Ricochets"), compatible ? level : 0);
+                            Check(Read<int>(attack, "Ricochets"), compatible ? 1 << (level - 1) : 0);
                             break;
                         case TelekineticPart.Splash:
                             Check(Read<float>(impact, "SplashDamage"), damage * .3f * strength);
@@ -433,12 +471,12 @@ public sealed class TelekineticWeaponTooltipTests
             Assert.That(linked, Is.Not.EqualTo(baseline));
             if (kind == TelekineticPart.DMG)
             {
-                Assert.That(rig.DamageFactor(weapon), Is.EqualTo(2f).Within(.001f), "DMG III applies as soon as the module is connected");
-                Assert.That(linked, Does.Contain($"Урон: {rig.BaseDamage(weapon) * 2f:0.##}"));
+                Assert.That(rig.DamageFactor(weapon), Is.EqualTo(2.6f).Within(.001f), "DMG III applies as soon as the module is connected");
+                Assert.That(linked, Does.Contain($"Урон: {rig.BaseDamage(weapon) * 2.6f:0.##}"));
                 var energy = rig.Build.Grant(TelekineticPart.Energy);
                 Assert.That(rig.Build.Install(energy, new Vector2Int(2, 1)), Is.True);
-                Assert.That(rig.DamageFactor(weapon), Is.EqualTo(3f).Within(.001f), "ENERGY I doubles the adjacent DMG bonus");
-                Assert.That(Tooltip(), Does.Contain($"Урон: {rig.BaseDamage(weapon) * 3f:0.##}"));
+                Assert.That(rig.DamageFactor(weapon), Is.EqualTo(4.2f).Within(.001f), "ENERGY I doubles the adjacent DMG bonus");
+                Assert.That(Tooltip(), Does.Contain($"Урон: {rig.BaseDamage(weapon) * 4.2f:0.##}"));
                 Assert.That(rig.Build.Stow(energy), Is.True);
             }
 

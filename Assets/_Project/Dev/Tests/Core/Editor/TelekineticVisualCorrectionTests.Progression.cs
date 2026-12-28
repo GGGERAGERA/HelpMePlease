@@ -174,7 +174,17 @@ public sealed partial class TelekineticVisualCorrectionTests
         var first = build.At(new Vector2Int(1, 1));
         var second = build.Reserve.First(item => item.Kind == Part.FR);
         float firstRate = rig.RateFactor(gun);
-        Assert.That(rig.Merge(first, second), Is.False, "Permanent field uses independent parts.");
+        var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        void DragModule()
+        {
+            typeof(TelekineticRig).GetMethod("BeginHold", flags).Invoke(rig, new object[] { second, second.Position, true, Vector2.zero });
+            typeof(TelekineticRig).GetMethod("FinishHold", flags).Invoke(rig, new object[] { new Vector2(100, 100), first.Position, true });
+            Assert.That(typeof(TelekineticRig).GetField("mergeKeep", flags).GetValue(rig), Is.SameAs(first));
+        }
+        DragModule();
+        yield return Capture("module-merge-confirm");
+        var resolve = typeof(TelekineticRig).GetMethod("ResolveWeaponMerge", flags);
+        resolve.Invoke(rig, new object[] { false });
         Assert.That(build.Reserve.Contains(second), Is.True);
         Assert.That(first.Level, Is.EqualTo(1));
         Assert.That(rig.Place(Part.FR, new Vector2Int(1, -1)), Is.True);
@@ -195,6 +205,14 @@ public sealed partial class TelekineticVisualCorrectionTests
         Assert.That(rig.RateFactor(gun), Is.EqualTo(twoRate).Within(.001f));
         Assert.That(rig.Remove(first), Is.True);
         Assert.That(rig.RateFactor(gun), Is.EqualTo(firstRate).Within(.001f));
+        Subject42GoldenPathTests.AssertDirectedCacheEquivalent(rig);
+        Assert.That(rig.Remove(second), Is.True);
+        Assert.That(rig.Place(Part.FR, new Vector2Int(1, 1)), Is.True);
+        first = build.At(new Vector2Int(1, 1));
+        second = build.Reserve.First(item => item.Kind == Part.FR);
+        DragModule();
+        Assert.That(resolve.Invoke(rig, new object[] { true }), Is.EqualTo(true));
+        Assert.That(rig.RateFactor(gun), Is.EqualTo(1.9f).Within(.001f));
         Subject42GoldenPathTests.AssertDirectedCacheEquivalent(rig);
         yield return CheckDirectedWeaponQualityInMvp(station);
     }

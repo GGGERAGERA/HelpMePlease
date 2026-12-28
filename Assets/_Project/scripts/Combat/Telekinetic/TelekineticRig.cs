@@ -161,7 +161,7 @@ namespace Subject42.Combat.Telekinetic
                 if (OrbitalRewardProvider.GetRigPart(kind) is not TelekineticPart part ||
                     !OrbitalRewardProvider.IsSupportedByState(kind, station.State) ||
                     !OrbitalRewardProvider.IsUsefulRigReward(kind, Build)) continue;
-                int copies = WeaponKind(part) ? (part == TelekineticPart.Pistol ? 3 : 4) : 1;
+                int copies = part == TelekineticPart.Pistol ? 3 : 4;
                 for (int i = 0; i < copies; i++) Build.Grant(part);
             }
             Build.AcknowledgeReserve();

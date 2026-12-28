@@ -22,8 +22,8 @@ namespace Subject42.Combat.Telekinetic
             owner = rig;
             Item = item;
             OrbitalRewardIconView.Set(icon, rig.GetItemIcon(item));
-            label.text = TelekineticRig.ItemName(item, !rig.Build.HasPermanentField || rig.UsesWeaponQuality(item));
-            label.color = rig.UsesWeaponQuality(item) ? TelekineticRig.QualityColor(item.Level) : labelBase;
+            label.text = TelekineticRig.ItemName(item, !rig.Build.HasPermanentField || rig.UsesQuality(item));
+            label.color = rig.UsesQuality(item) ? TelekineticRig.QualityColor(item.Level) : labelBase;
 
             // Use the rotated footprint, including parts stored after a swap.
             var min = item.Cell(0);

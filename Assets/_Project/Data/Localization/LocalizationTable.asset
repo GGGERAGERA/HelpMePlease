@@ -2273,8 +2273,41 @@ MonoBehaviour:
     ru: "Объединить"
     en: "Merge"
   - key: constructor.dragMergeReady
-    ru: "Отпусти, чтобы улучшить оружие"
-    en: "Release to upgrade the weapon"
+    ru: "Отпусти, чтобы улучшить"
+    en: "Release to upgrade"
+  - key: constructor.mergeModuleTitle
+    ru: "УЛУЧШЕНИЕ МОДУЛЯ"
+    en: "UPGRADE MODULE"
+  - key: constructor.upgrade.DMG
+    ru: "Бонус урона: {0} → {1}"
+    en: "Damage bonus: {0} → {1}"
+  - key: constructor.upgrade.FR
+    ru: "Бонус скорострельности: {0} → {1}"
+    en: "Fire rate bonus: {0} → {1}"
+  - key: constructor.upgrade.RIC
+    ru: "Рикошеты: {0} → {1}"
+    en: "Ricochets: {0} → {1}"
+  - key: constructor.upgrade.Pierce
+    ru: "Дополнительные цели: {0} → {1}"
+    en: "Extra targets: {0} → {1}"
+  - key: constructor.upgrade.Splash
+    ru: "Урон взрыва: {0} → {1}"
+    en: "Splash damage: {0} → {1}"
+  - key: constructor.upgrade.Chain
+    ru: "Урон дуги: {0} → {1}"
+    en: "Arc damage: {0} → {1}"
+  - key: constructor.upgrade.Knock
+    ru: "Отбрасывание от максимума: {0} → {1}"
+    en: "Knockback relative to cap: {0} → {1}"
+  - key: constructor.upgrade.Slow
+    ru: "Замедление: {0} → {1}"
+    en: "Slow: {0} → {1}"
+  - key: constructor.upgrade.Echo
+    ru: "Урон эха: {0} → {1}"
+    en: "Echo damage: {0} → {1}"
+  - key: constructor.upgrade.Link
+    ru: "Бонус связки: {0} → {1}"
+    en: "Link bonus: {0} → {1}"
   - key: constructor.mergeTitle
     ru: "УЛУЧШЕНИЕ ОРУЖИЯ"
     en: "UPGRADE WEAPON"
@@ -2297,8 +2330,8 @@ MonoBehaviour:
     ru: "Выберите оружие того же типа и качества · M — отмена"
     en: "Choose a weapon of the same type and quality · M — cancel"
   - key: constructor.weaponMergeInvalid
-    ru: "Оружие не подходит или потеряется связь с ядром"
-    en: "Weapon does not match or would disconnect the build"
+    ru: "Деталь не подходит или потеряется связь с ядром"
+    en: "Part does not match or would disconnect the build"
   - key: constructor.stowHint
     ru: "Delete — в запас"
     en: "Delete — send to reserve"

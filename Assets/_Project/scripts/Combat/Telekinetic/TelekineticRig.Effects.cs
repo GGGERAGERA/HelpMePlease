@@ -75,6 +75,7 @@ namespace Subject42.Combat.Telekinetic
         public int ActiveSlows => slowed.Count;
         public float SlowFactor(EnemyHealth target) => slowed.TryGetValue(target,out var state)?state.Multiplier:1;
         public float CriticalFactor(TelekineticItem item) => ActiveModifiers(item).CritMultiplier;
+        internal bool UsesQuality(TelekineticItem item) => DirectedWeaponMerge && item?.SupportsQuality == true;
         internal bool UsesWeaponQuality(TelekineticItem item) => DirectedWeaponMerge &&
             item.Kind is TelekineticPart.Pistol or TelekineticPart.Shotgun or TelekineticPart.Sniper;
         private float WeaponQualityDamage(TelekineticItem item) => UsesWeaponQuality(item)

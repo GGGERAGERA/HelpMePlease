@@ -280,9 +280,9 @@ namespace Subject42.Combat.Telekinetic
                 bool candidate = DirectedWeaponMerge && moving && IsMergeTarget(item, held) || merging && IsMergeTarget(selected, item);
                 bool inspecting = item == focus || inspectedLinks.Contains(item);
                 Color outline = projected || candidate ? Good :
-                    DirectedWeaponMerge ? (item == selected ? Amber : inspecting ? Cyan : UsesWeaponQuality(item) ? QualityColor(item.Level) : ItemFrameTint(layout, item)) :
+                    DirectedWeaponMerge ? (item == selected ? Amber : inspecting ? Cyan : UsesQuality(item) ? QualityColor(item.Level) : ItemFrameTint(layout, item)) :
                     inspecting ? Amber : item == selected ? Cyan : FrameTint(item.Kind);
-                Color plate = UsesWeaponQuality(item) ? Color.Lerp(PlateTint(item.Kind), QualityColor(item.Level), .105f) : PlateTint(item.Kind);
+                Color plate = UsesQuality(item) ? Color.Lerp(PlateTint(item.Kind), QualityColor(item.Level), .105f) : PlateTint(item.Kind);
                 Color fill = Color.Lerp(inspecting ? Brass : plate, Good, flash * .52f);
                 outline = Color.Lerp(outline, Good, flash);
                 if (merging && item == selected) outline = Cyan;
@@ -309,13 +309,13 @@ namespace Subject42.Combat.Telekinetic
                     Link(corner - new Vector2(4, 4), corner + new Vector2(4, 4), Bad, 2);
                     Link(corner - new Vector2(4, -4), corner + new Vector2(4, -4), Bad, 2);
                 }
-                if (item.Level > 1 || UsesWeaponQuality(item))
+                if (item.Level > 1 || UsesQuality(item))
                 {
                     var badge = new Rect(CellRect(item.Position).min + Vector2.one * 2, new Vector2(21, 18));
                     Fill(badge, OpenTile);
                     Border(badge, AreaBorder, 1);
                     var previousColor = levelStyle.normal.textColor;
-                    if (UsesWeaponQuality(item)) levelStyle.normal.textColor = QualityColor(item.Level);
+                    if (UsesQuality(item)) levelStyle.normal.textColor = QualityColor(item.Level);
                     GUI.Label(badge, TelekineticBuild.Roman(item.Level), levelStyle);
                     levelStyle.normal.textColor = previousColor;
                 }
@@ -629,7 +629,7 @@ namespace Subject42.Combat.Telekinetic
         }
 
         internal bool IsMergeTarget(TelekineticItem source, TelekineticItem target) => DirectedWeaponMerge
-            ? Build.CanMergeWeapons(source, target) : TelekineticBuild.IsMergePair(source, target);
+            ? Build.CanMergeQuality(source, target) : TelekineticBuild.IsMergePair(source, target);
 
         internal bool CanStartMerge(TelekineticItem selection) => !DirectedWeaponMerge &&
             selection != null && selection.CanMerge && selection.Level < 3;
@@ -648,13 +648,13 @@ namespace Subject42.Combat.Telekinetic
             else if (Build.HasPermanentField) rejection = Text("constructor.weaponMergeInvalid");
         }
 
-        // Dropping on a matching weapon preserves its position; no live inventory mutation
+        // Dropping on a matching part preserves its position; no live inventory mutation
         // is allowed until the modal's explicit confirmation.
         private bool TryOfferWeaponMerge(TelekineticItem target, TelekineticItem donor)
         {
-            if (target == null || donor == null || target == donor || !UsesWeaponQuality(target) ||
+            if (target == null || donor == null || target == donor || !UsesQuality(target) ||
                 target.Kind != donor.Kind || target.Level != donor.Level || target.Level >= 3) return false;
-            if (!Build.PreviewWeaponMerge(target, donor, out var proposal))
+            if (!Build.PreviewQualityMerge(target, donor, out var proposal))
             {
                 rejectedAt = Time.unscaledTime;
                 rejection = Text("constructor.weaponMergeInvalid");
@@ -690,11 +690,32 @@ namespace Subject42.Combat.Telekinetic
             var donor = mergeConsume;
             ClearWeaponMerge();
             if (target == null || !confirmed) return false;
-            bool changed = Build.CanMergeWeapons(target, donor) && Merge(target, donor);
+            bool changed = Build.CanMergeQuality(target, donor) && Merge(target, donor);
             if (changed) selected = target;
             Feedback(target, changed);
             if (!changed) rejection = Text("constructor.weaponMergeInvalid");
             return changed;
+        }
+
+        private string ModuleUpgradeValue(TelekineticItem item)
+        {
+            var m = new WeaponModifiers();
+            AddModuleEffect(ref m, item, ModuleStrength(item), 1f);
+            if (item.Kind == TelekineticPart.RIC) return m.Ricochets.ToString();
+            if (item.Kind == TelekineticPart.Pierce) return Mathf.RoundToInt(Modules.PierceBodies * m.PierceStrength).ToString();
+            float fraction = item.Kind switch
+            {
+                TelekineticPart.DMG => m.DamageBonus,
+                TelekineticPart.FR => m.RateBonus,
+                TelekineticPart.Splash => m.SplashFraction,
+                TelekineticPart.Chain => m.ChainFraction,
+                TelekineticPart.Slow => Mathf.Min(m.SlowReduction, 1 - MinSlowFactor),
+                TelekineticPart.Knock => Mathf.Clamp01(m.Knockback / MaxKnockback),
+                TelekineticPart.Echo => m.EchoFractions[0],
+                TelekineticPart.Link => m.Links[0].Fraction,
+                _ => 0
+            };
+            return fraction.ToString("0.#%");
         }
 
         private void DrawWeaponMergeConfirmation()
@@ -702,8 +723,6 @@ namespace Subject42.Combat.Telekinetic
             if (mergeKeep == null) return;
             var target = mergeKeep;
             var upgraded = mergeProposal.Items.Concat(mergeProposal.Reserve).First(item => item.Id == target.Id);
-            var before = DescribeAttack(target, Build.IsInstalled(target) ? ActiveModifiers(target, Build) : new WeaponModifiers());
-            var after = DescribeAttack(upgraded, mergeProposal.IsInstalled(upgraded) ? ActiveModifiers(upgraded, mergeProposal) : new WeaponModifiers());
             var e = Event.current;
             if (e.type == EventType.Repaint)
             {
@@ -711,7 +730,7 @@ namespace Subject42.Combat.Telekinetic
                 var window = new Rect(475, 240, 650, 400);
                 Fill(window, OpenTile);
                 Border(window, Cyan, 2);
-                GUI.Label(new Rect(495, 258, 610, 42), Text("constructor.mergeTitle"), actionStyle);
+                GUI.Label(new Rect(495, 258, 610, 42), Text(target.IsModule ? "constructor.mergeModuleTitle" : "constructor.mergeTitle"), actionStyle);
                 var oldColor = actionStyle.normal.textColor;
                 void Card(Rect r, TelekineticItem item)
                 {
@@ -725,13 +744,27 @@ namespace Subject42.Combat.Telekinetic
                 Card(new Rect(525, 311, 205, 118), target);
                 GUI.Label(new Rect(742, 342, 116, 52), "×2  →", actionStyle);
                 Card(new Rect(870, 311, 205, 118), upgraded);
-                GUI.Label(new Rect(500, 449, 600, 32),
-                    string.Format(Text("constructor.mergeDamage"), before.Damage, after.Damage), actionStyle);
-                GUI.Label(new Rect(500, 484, 600, 32),
-                    string.Format(Text("constructor.mergeRange"), before.Profile.Range, after.Profile.Range), actionStyle);
-                var countText = MergeGridCountText();
-                if (countText != null)
-                    GUI.Label(new Rect(500, 519, 600, 30), countText, smallStyle);
+                if (target.IsModule)
+                {
+                    GUI.Label(new Rect(500, 449, 600, 32),
+                        string.Format(Text("constructor.upgrade." + target.Kind), ModuleUpgradeValue(target), ModuleUpgradeValue(upgraded)), actionStyle);
+                    int count = mergeProposal.IsInstalled(upgraded) ? CountWeapons(upgraded, mergeProposal) : 0;
+                    string hint = upgraded.Kind == TelekineticPart.Link && count < 2
+                        ? "constructor.moduleNeedsTwo" : "constructor.moduleRecipients";
+                    GUI.Label(new Rect(500, 490, 600, 40), string.Format(Text(hint), count), smallStyle);
+                }
+                else
+                {
+                    var before = DescribeAttack(target, Build.IsInstalled(target) ? ActiveModifiers(target, Build) : new WeaponModifiers());
+                    var after = DescribeAttack(upgraded, mergeProposal.IsInstalled(upgraded) ? ActiveModifiers(upgraded, mergeProposal) : new WeaponModifiers());
+                    GUI.Label(new Rect(500, 449, 600, 32),
+                        string.Format(Text("constructor.mergeDamage"), before.Damage, after.Damage), actionStyle);
+                    GUI.Label(new Rect(500, 484, 600, 32),
+                        string.Format(Text("constructor.mergeRange"), before.Profile.Range, after.Profile.Range), actionStyle);
+                    var countText = MergeGridCountText();
+                    if (countText != null)
+                        GUI.Label(new Rect(500, 519, 600, 30), countText, smallStyle);
+                }
             }
             var cancel = new Rect(525, 554, 255, 54);
             var confirm = new Rect(820, 554, 255, 54);
