@@ -121,6 +121,8 @@ public sealed class TrialSessionTests
         var actor = PlayerRuntimeReference.CachedPlayer;
         var wallet = CurrencyManager.Instance;
         int gold = wallet.TotalGold, cores = wallet.TotalCores;
+        int best = TrialProgression.BestSeconds;
+        string mask = PermanentGridProgression.ReadMask();
         var body = actor.GetComponent<Rigidbody2D>();
         var route = new[] { new Vector2(-17,0), new Vector2(-23,0), new Vector2(-32,-5), new Vector2(-32,-14) };
         var gate = Object.FindObjectsByType<BunkerGateVisual>(FindObjectsSortMode.None).Single(g => g.name == "Door_Football");
@@ -153,8 +155,6 @@ public sealed class TrialSessionTests
         Assert.That(Object.FindFirstObjectByType<UpgradeManager>(), Is.Not.Null);
         Assert.That(Object.FindFirstObjectByType<HUDManager>(), Is.Not.Null);
         Assert.That(RunStateManager.Instance.RouteGraph, Is.Null);
-        int best = TrialProgression.BestSeconds;
-        string mask = PermanentGridProgression.ReadMask();
         var station = spawner.Station;
         var build = station.Rig.Build;
         Assert.That(build.Items.Single().Kind, Is.EqualTo(TelekineticPart.Pistol));
@@ -197,6 +197,23 @@ public sealed class TrialSessionTests
         Assert.That(Object.FindFirstObjectByType<UpgradeManager>(), Is.Null);
         actor.transform.position = new Vector2(-35, 0); body.position = new Vector2(-35, 0); Physics2D.SyncTransforms(); yield return null; yield return null;
         Assert.That(room.EntryPhase, Is.EqualTo(TrialEntryPhase.Ready), "Exit resets room");
+
+        // A later visit reads the sandbox's updated unlocks and starts with a fresh inventory.
+        PlayerPrefs.SetInt("BunkerStationLevel_Weapon", 3);
+        actor.transform.position = threshold;
+        body.position = threshold;
+        Physics2D.SyncTransforms();
+        yield return CoreTestSupport.Await(() => room.IsCombatReady);
+        var next = Object.FindFirstObjectByType<CharacterSpawner>().Station.Rig.Build;
+        Assert.That(next.Items.Single().Level, Is.EqualTo(1));
+        Assert.That(next.Reserve.Count(i => i.Kind == TelekineticPart.Sniper), Is.EqualTo(4));
+        Assert.That(next.Reserve.Count(i => i.Kind == TelekineticPart.Shotgun), Is.EqualTo(4));
+        Assert.That(next.Reserve.Any(i => i.Kind == TelekineticPart.Link), Is.True);
+        Assert.That(next.ValidateInventory(), Is.True);
+        room.LeaveRange();
+        yield return CoreTestSupport.Await(() => actor.activeInHierarchy && !RunStateManager.Instance.IsFiringRange);
+        Assert.That(wallet.TotalGold, Is.EqualTo(gold));
+        Assert.That(wallet.TotalCores, Is.EqualTo(cores));
     }
 
     [UnityTest] public IEnumerator TrialRunUsesPermanentFieldWithoutSurfaceProgress()

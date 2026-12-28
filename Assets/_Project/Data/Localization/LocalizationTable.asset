@@ -158,11 +158,11 @@ MonoBehaviour:
     ru: "НАЧАТЬ"
     en: "BEGIN TRIAL"
   - key: npc.iskra.intro
-    ru: "За линией стенд. Не зазевайся."
-    en: "The line marks the trial. Stay sharp."
+    ru: "За линией тир. Открой конструктор и попробуй слияние."
+    en: "The range is past the line. Open the constructor and try a merge."
   - key: npc.iskra.progress
-    ru: "Стенд запомнил твой рекорд. Попробуешь ещё?"
-    en: "The chamber saved your record. Another try?"
+    ru: "Проверь новую сборку в тире перед выходом."
+    en: "Try your new loadout at the range before heading out."
   - key: npc.iskra.idle
     ru: "Если искрит, не паникуй. Это по плану."
     en: "If it sparks, don't panic. That's the plan."
