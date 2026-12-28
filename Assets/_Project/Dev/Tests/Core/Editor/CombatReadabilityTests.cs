@@ -1,4 +1,4 @@
-﻿#if UNITY_EDITOR
+#if UNITY_EDITOR
 using System;
 using System.Collections;
 using System.Linq;
@@ -310,7 +310,25 @@ public sealed class CombatReadabilityTests
         restarted.Start(); relay.Render(restarted.Snapshot, settings);
         Assert.That(phase.text, Is.EqualTo(language.Get("event.relay.stabilize")));
         Assert.That(activations.text, Is.EqualTo("0 / " + settings.RequiredActivations));
+
+        var rain = AssetDatabase.LoadAssetAtPath<WorldRuleData>("Assets/_Project/Data/World/Rules/WorldRule_Rain.asset");
+        Assert.That(rain, Is.Not.Null);
+        WorldRuleController.Instance.Apply(rain);
+        var vitals = Read<Component>(hud, "combatVitals");
+        var strip = vitals.transform.Find("Sector condition");
+        var station = Object.FindFirstObjectByType<CharacterSpawner>().Station;
+        var refresh = vitals.GetType().GetMethod("Refresh", BindingFlags.NonPublic | BindingFlags.Instance);
+        refresh.Invoke(vitals, new object[] { station, null, false });
+        Assert.That(strip.gameObject.activeSelf, Is.True);
+        relay.gameObject.SetActive(true);
+        refresh.Invoke(vitals, new object[] { station, null, true });
+        Assert.That(strip.gameObject.activeSelf, Is.False, "Relay timer must not cover the weather label.");
+        language.SetLanguage(GameLanguage.English);
         relay.Clear();
+        relay.gameObject.SetActive(false);
+        refresh.Invoke(vitals, new object[] { station, null, false });
+        Assert.That(strip.gameObject.activeSelf, Is.True);
+        Assert.That(strip.GetComponentInChildren<TMPro.TextMeshProUGUI>().text, Does.Contain(rain.DisplayName));
     }
 
     [UnityTest, Timeout(120000)]

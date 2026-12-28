@@ -310,8 +310,10 @@ public class HUDManager : MonoBehaviour
         {
             combatVitals.SetVisible(visible);
             var relay = runFlow.ActiveRelay;
-            if (relayReadout != null) relayReadout.gameObject.SetActive(relay != null);
-            combatVitals.Refresh(boundStation, relayReadout == null ? relay : null);
+            bool showRelay = relayReadout != null && relay != null;
+            if (relayReadout != null && relayReadout.gameObject.activeSelf != showRelay)
+                relayReadout.gameObject.SetActive(showRelay);
+            combatVitals.Refresh(boundStation, relayReadout == null ? relay : null, showRelay);
         }
         if (runStateManager == null || runStateManager.CurrentSector == null || runFlow == null)
             return;

@@ -33,7 +33,7 @@ internal sealed class CombatVitalsHud : MonoBehaviour
         portrait.enabled = portrait.sprite != null;
     }
 
-    internal void Refresh(OrbitalStationRuntime station, OrbitalRelayEvent relay)
+    internal void Refresh(OrbitalStationRuntime station, OrbitalRelayEvent relay, bool relayPanelVisible)
     {
         if (panel == null)
         {
@@ -41,7 +41,9 @@ internal sealed class CombatVitalsHud : MonoBehaviour
             compactHeight = panel.sizeDelta.y;
         }
 
-        RefreshCondition(WorldRuleController.Instance);
+        // The timed objective and the condition share the row below health.
+        // Re-read the current rule on exit, including language or wind changes.
+        RefreshCondition(relayPanelVisible ? null : WorldRuleController.Instance);
 
         var rig = station != null && station.IsInitialized ? station.Rig : null;
         bool legacyEnergy = rig != null && !rig.UsesDirectedAim;
