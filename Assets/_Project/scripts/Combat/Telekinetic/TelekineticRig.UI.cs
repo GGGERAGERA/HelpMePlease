@@ -128,6 +128,8 @@ namespace Subject42.Combat.Telekinetic
                 moving |= (mouse - pickupPoint).sqrMagnitude >= 16;
             }
 
+            // The held object follows the last drag position, including on repaint.
+            if (held != null && moving && e.type == EventType.Repaint) mouse = heldPointer;
             bool onBoard = PointerCell(mouse, out var cell);
             if (onBoard) hovered = Build.At(cell);
             else
@@ -203,7 +205,8 @@ namespace Subject42.Combat.Telekinetic
             else if (dragging && previewValid)
                 panelView.Notice(previewTitle, previewEffects == Text("constructor.same") ? null : previewEffects);
             else if (dragging && preview != null && PreviewBounds.Contains(heldPointer))
-                panelView.Notice(preview.Message, error: true);
+                panelView.Notice(held.Footprint.Any(offset => previewAnchor + TelekineticItem.RotateOffset(offset, heldTurns) == Vector2Int.zero)
+                    ? Text("constructor.cellCore") : preview.Message, error: true);
             else if (Time.unscaledTime - rejectedAt < 2.4f)
                 panelView.Notice(rejection, error: true);
             else if (merging)
