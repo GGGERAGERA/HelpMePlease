@@ -191,7 +191,8 @@ namespace Subject42.Combat.OrbitalStation
         private const float LabProjectileRadius = .14f;
         private readonly List<RaycastHit2D> projectileHits = new();
         private ContactFilter2D projectileFilter = new() { useTriggers = true };
-        public void DebugClearProjectiles()
+        public void DebugClearProjectiles() => ClearProjectiles();
+        internal void ClearProjectiles()
         {
             foreach (var projectile in projectiles) if (projectile.Active)
             {

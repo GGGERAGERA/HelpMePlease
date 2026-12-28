@@ -59,7 +59,7 @@ public sealed class RunFlowController : MonoBehaviour
 
     public void InitializeSector(StageProfileData profile) => InitializeSector(profile, true);
 
-    private void InitializeSector(StageProfileData profile, bool includeWorldHazards)
+    internal void InitializeSector(StageProfileData profile, bool includeWorldHazards)
     {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         DebugResetFilmingBoss();

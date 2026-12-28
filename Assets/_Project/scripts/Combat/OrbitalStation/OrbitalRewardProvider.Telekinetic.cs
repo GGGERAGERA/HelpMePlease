@@ -35,7 +35,7 @@ namespace Subject42.Combat.OrbitalStation
         private static bool CanOfferExpansion(TelekineticBuild build, int sector) =>
             !build.HasPermanentField && (build.AvailableRadius switch { 2 => sector >= 3, 3 => sector >= 5, _ => false });
 
-        private static bool IsUsefulRigReward(OrbitalRewardKind kind, TelekineticBuild build)
+        internal static bool IsUsefulRigReward(OrbitalRewardKind kind, TelekineticBuild build)
         {
             // Earned parts and explicit test grants remain valid even when not offered.
             if (kind is OrbitalRewardKind.RigCrit or OrbitalRewardKind.ExtraShotLink or

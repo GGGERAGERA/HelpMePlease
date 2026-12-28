@@ -168,12 +168,6 @@ public sealed class BunkerPanelManager : MonoBehaviour
 
     public void CloseArcadeForTransition() => activeArcade?.Close();
 
-    public void OpenTrial()
-    {
-        if (trialPanel == null) return;
-        CloseAll(false); trialPanel.Show();
-    }
-
     public void OpenMission(MissionProvider provider)
     {
         if(missionPanel==null) { Debug.LogError("Bunker mission panel is not configured.",this); return; }

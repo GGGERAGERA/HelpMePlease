@@ -1,8 +1,8 @@
+using System.Linq;
 using TMPro;
 using UnityEngine;
 
-// Owns only the room boundary, temporary combat composition and bunker restoration.
-// All combat, XP, reward cards, anomalies and settlement are shared production systems.
+// The existing physical room hosts an isolated copy of the directed station.
 public sealed class BunkerTrialRoom : MonoBehaviour
 {
     [SerializeField] private BoxCollider2D entryZone;
@@ -27,11 +27,12 @@ public sealed class BunkerTrialRoom : MonoBehaviour
     private Transform savedCameraTarget;
     private bool savedHud, savedCursor;
     private float savedScale;
-    private RunSummary pendingResult;
-    private int shownCountdown = -1;
+    private bool leaving, ready;
+    private GUIStyle hint;
+    public float DamageDealt { get; private set; }
     public TrialEntryPhase EntryPhase => entry.Phase;
     public Vector2 EntryCenter => entryZone != null ? entryZone.bounds.center : transform.position;
-    public bool IsCombatReady => combat != null && characters != null && characters.Station is { IsInitialized: true } &&
+    public bool IsCombatReady => ready && combat != null && characters != null && characters.Station is { IsInitialized: true } &&
         modifiers != null && modifiers.IsInitialized && hud != null && hud.IsPlayerBound;
 
     private void OnEnable() => LocalizationService.EnsureExists().LanguageChanged += RefreshLanguage;
@@ -46,40 +47,89 @@ public sealed class BunkerTrialRoom : MonoBehaviour
     private void RefreshLanguage(GameLanguage _)
     {
         if (roomLabel == null) return;
-        roomLabel.text = entry.Phase == TrialEntryPhase.Countdown
-            ? Mathf.CeilToInt(entry.Remaining).ToString()
-            : LocalizationService.EnsureExists().Get("trial.title");
+        roomLabel.text = LocalizationService.EnsureExists().Get("trial.title");
     }
 
     private void Update()
     {
-        if (pendingResult != null)
+        if (leaving)
         {
-            var result = pendingResult;
-            pendingResult = null;
-            RunStateManager.Instance?.TryConsumeLastRunSummary(out _); // already presented by this room; no stale summary on next bunker load
             RestoreBunker();
-            if (roomLabel != null) roomLabel.text = $"{result.RunTime:0}/90  +{result.GoldEarned}";
-            summaryPresenter?.PresentLocalTrial(result);
             return;
         }
-        if (combat != null) return;
+        if (combat != null)
+        {
+            if (!ready && characters.Station is { IsInitialized: true } && modifiers.IsInitialized && hud.IsPlayerBound)
+            {
+                characters.Station.Rig.ResetRangeLoadout();
+                CreateTargets();
+                ready = true;
+            }
+            if (!IsCombatReady || Time.timeScale <= 0 || characters.Station.InputOwner.IsConstructing) return;
+            if (Input.GetKeyDown(KeyCode.F)) LeaveRange();
+            else if (Input.GetKeyDown(KeyCode.T)) ResetLoadout();
+            return;
+        }
         var actor = PlayerRuntimeReference.CachedPlayer;
         if (actor == null || entryZone == null) return;
         bool inside = entryZone.OverlapPoint(actor.transform.position);
         if (inside) entry.Enter(); else entry.Leave();
-        if (entry.Phase == TrialEntryPhase.Countdown)
+        if (inside && !SceneTransitionOverlay.IsTransitioning && BunkerContext.Instance?.Panels?.IsAnyPanelOpen != true &&
+            entry.Advance(TrialEntryState.Duration)) BeginTrial(actor);
+    }
+
+    public void LeaveRange()
+    {
+        if (IsCombatReady && !leaving) RunEndService.Instance.ReturnToBunker();
+    }
+
+    public void ResetLoadout()
+    {
+        if (!IsCombatReady || leaving || characters.Station.InputOwner.IsConstructing) return;
+        characters.Station.Rig.ResetRangeLoadout();
+        DamageDealt = 0;
+    }
+
+    private void CreateTargets()
+    {
+        var prefab = RunStateManager.Instance.CurrentSector.SpawnProfile.Phases
+            .SelectMany(phase => phase.enemies).Select(e => e.enemyPrefab)
+            .FirstOrDefault(p => p != null && p.GetComponent<EnemyCollisionHandler>() != null &&
+                p.GetComponent<EnemyHealth>() != null && p.GetComponent<Rigidbody2D>() != null);
+        if (prefab == null)
         {
-            int seconds = Mathf.CeilToInt(entry.Remaining);
-            if (shownCountdown != seconds) { shownCountdown = seconds; RefreshLanguage(default); }
-            if (!SceneTransitionOverlay.IsTransitioning && BunkerContext.Instance?.Panels?.IsAnyPanelOpen != true && entry.Advance(Time.deltaTime))
-                BeginTrial(actor);
+            Debug.LogError("[FiringRange] No compatible target prefab in the starting sector.", this);
+            RunEndService.Instance.ReturnToBunker();
+            return;
         }
-        else if (shownCountdown >= 0)
+        foreach (var offset in new[] { new Vector2(-4, 2), new Vector2(0, 3), new Vector2(4, 2) })
         {
-            shownCountdown = -1;
-            RefreshLanguage(default);
+            var dummy = Instantiate(prefab, EntryCenter + offset, Quaternion.identity, combat.transform);
+            dummy.name = "Range dummy";
+            foreach (var behaviour in dummy.GetComponentsInChildren<MonoBehaviour>())
+                if (behaviour is not (EnemyHealth or EnemyWhiteFlash or EnemyIdentity or EnemyHealthPresentation))
+                    behaviour.enabled = false;
+            Destroy(dummy.GetComponent<EnemyCollisionHandler>());
+            var body = dummy.GetComponent<Rigidbody2D>();
+            body.constraints = RigidbodyConstraints2D.FreezeAll;
+            var target = dummy.GetComponent<EnemyHealth>();
+            target.NotifySpawnConfigured();
+            target.SetRuntimeMaxHealth(10000);
+            target.HitFeedback += (damage, _, _) =>
+            {
+                DamageDealt += damage;
+                target.SetRuntimeMaxHealth(10000);
+            };
         }
+    }
+
+    private void OnGUI()
+    {
+        if (!IsCombatReady || leaving || Time.timeScale <= 0 || characters.Station.InputOwner.IsConstructing) return;
+        hint ??= new GUIStyle(GUI.skin.box) { alignment = TextAnchor.MiddleCenter };
+        hint.fontSize = Mathf.Clamp(Screen.height / 50, 12, 24);
+        var text = string.Format(LocalizationService.EnsureExists().Get("range.controls"), DamageDealt);
+        GUI.Box(new Rect(0, 0, Screen.width, hint.fontSize * 2), text, hint);
     }
 
     private void BeginTrial(GameObject actor)
@@ -112,16 +162,14 @@ public sealed class BunkerTrialRoom : MonoBehaviour
             RestoreBunker();
             return;
         }
-        RunStateManager.Instance.BeginTrialRun(character, stage, worldRule, anomaly);
+        RunStateManager.Instance.BeginTrialRun(character, stage, worldRule, anomaly, firingRange: true);
         RunStateManager.Instance.SetLocalTrialRuntimeRoot(combat.transform);
-        characters.transform.position = savedPosition;
+        characters.transform.position = EntryCenter;
         characters.BindScene(hud, rewards);
         enemies.BindScene(characters, area);
         modifiers.BindScene(characters, enemies);
-        var dynamics = combat.AddComponent<BunkerTrialArenaDynamics>();
-        dynamics.Configure(area, combat.GetComponentInChildren<LevelAnomalyController>(true), enemies, minePrefab, savedPosition);
-        modifiers.ConfigureLocalTrialArena(dynamics);
-        end.ConfigureLocalTrial(result => pendingResult = result);
+        end.ConfigureLocalTrial(_ => leaving = true);
+        DamageDealt = 0;
         characters.CharacterSpawned += BindCombatPlayer;
         BunkerContext.Instance?.Panels?.CloseAll(false);
         if (bunkerCursor != null) bunkerCursor.enabled = false;
@@ -162,7 +210,7 @@ public sealed class BunkerTrialRoom : MonoBehaviour
         if (bunkerHud != null) bunkerHud.SetActive(savedHud);
         if (bunkerCursor != null) bunkerCursor.enabled = savedCursor;
         Time.timeScale = savedScale > 0f ? savedScale : 1f;
-        shownCountdown = -1;
+        ready = leaving = false;
         entry.Finish();
     }
 }

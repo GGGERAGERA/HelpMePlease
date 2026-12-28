@@ -131,7 +131,8 @@ public sealed class RunStateManager : MonoBehaviour
         startingLocalAnomaly = anomaly;
         BeginNewRunInternal(character, null, null, isTrainingRun: true);
     }
-    public void BeginTrialRun(CharacterData character, StageProfileData stage, WorldRuleData rule, LocalAnomalyData anomaly)
+    public bool IsFiringRange { get; private set; }
+    public void BeginTrialRun(CharacterData character, StageProfileData stage, WorldRuleData rule, LocalAnomalyData anomaly, bool firingRange = false)
     {
         if (lifecycleBusy) return;
         if (character == null || stage == null || rule == null || anomaly == null || stage.SectorNumber != 1)
@@ -143,6 +144,7 @@ public sealed class RunStateManager : MonoBehaviour
         startingWorldRule = rule;
         startingLocalAnomaly = anomaly;
         BeginNewRunInternal(character, null, null, isTrialRun: true);
+        IsFiringRange = firingRange;
     }
 
     public bool IsActiveRun(int runId) => !runEnded && !lifecycleBusy && RunId == runId;
@@ -233,7 +235,7 @@ public sealed class RunStateManager : MonoBehaviour
 
     public int GetCurrentGoldReward(RunEndReason endReason)
     {
-        if (IsTrainingRun) return 0;
+        if (IsTrainingRun || IsFiringRange) return 0;
         if (IsTrialRun)
         {
             if (developmentRun || endReason == RunEndReason.ReturnedToBunker && !Trial.Result.HasValue) return 0;
@@ -843,6 +845,11 @@ public sealed class RunStateManager : MonoBehaviour
         lifecycleBusy = true;
         try
         {
+            if (IsFiringRange)
+            {
+                lastRunSummary = null;
+                return null; // Only the finally block runs. No records, gold, missions or summary.
+            }
             CommitCurrentSceneStats();
             if (IsTrialRun)
             {
@@ -1033,6 +1040,7 @@ public sealed class RunStateManager : MonoBehaviour
         Expedition = null;
         Trial = null;
         IsTrainingRun = false;
+        IsFiringRange = false;
         LocalTrialRuntimeRoot = null;
         startingStageProfile = null;
         startingWorldRule = null;

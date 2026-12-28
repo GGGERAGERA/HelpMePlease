@@ -148,6 +148,26 @@ namespace Subject42.Combat.Telekinetic
         public bool Remove(TelekineticItem item) => CanEdit && Apply(Build.Stow(item));
         public bool Merge(TelekineticItem keep,TelekineticItem consume) => CanEdit && Apply(Build.Merge(keep,consume));
         private bool CanEdit => ready && station.InputOwner.CanEditConstructor;
+        internal void ResetRangeLoadout()
+        {
+            if (RunStateManager.Instance?.IsFiringRange != true) return;
+            CancelSelection();
+            combat.ClearProjectiles();
+            ClearEffectState();
+            Build.ClearRangeInventory();
+            Build.Install(Build.Grant(TelekineticPart.Pistol), Vector2Int.right);
+            foreach (OrbitalRewardKind kind in System.Enum.GetValues(typeof(OrbitalRewardKind)))
+            {
+                if (OrbitalRewardProvider.GetRigPart(kind) is not TelekineticPart part ||
+                    !OrbitalRewardProvider.IsSupportedByState(kind, station.State) ||
+                    !OrbitalRewardProvider.IsUsefulRigReward(kind, Build)) continue;
+                int copies = WeaponKind(part) ? (part == TelekineticPart.Pistol ? 3 : 4) : 1;
+                for (int i = 0; i < copies; i++) Build.Grant(part);
+            }
+            Build.AcknowledgeReserve();
+            Apply(true);
+        }
+
         private bool Apply(bool changed)
         {
             if (changed)

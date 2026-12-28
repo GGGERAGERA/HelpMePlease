@@ -97,7 +97,7 @@ public class HUDManager : MonoBehaviour
     private EnemyHealth boundBoss;
     private WorldEventMarker bossMarker;
 
-    public bool IsInformationVisible => boundPlayer != null && !boundPlayer.IsDead &&
+    public bool IsInformationVisible => runStateManager?.IsFiringRange != true && boundPlayer != null && !boundPlayer.IsDead &&
         runStateManager != null && !runStateManager.IsRunEnded &&
         runFlow != null && runFlow.Phase != RunPhase.Victory && runFlow.Phase != RunPhase.Stopped &&
         !(runFlow.IsLevelCompleted && runFlow.Phase == RunPhase.NormalSector) && !pauseMenu.IsPaused &&

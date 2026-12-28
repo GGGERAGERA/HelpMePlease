@@ -19,6 +19,11 @@ namespace Subject42.Combat.Telekinetic
                 return false;
             }
         }
+        internal void ClearRangeInventory()
+        {
+            Clear();
+            reserve.Clear();
+        }
         public void AcknowledgeReserve() => lastReviewedPartId = nextId;
         public bool ValidateInventory()
         {

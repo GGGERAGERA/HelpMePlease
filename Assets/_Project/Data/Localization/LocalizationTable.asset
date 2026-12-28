@@ -119,8 +119,11 @@ MonoBehaviour:
     ru: "В РАЗРАБОТКЕ"
     en: "COMING SOON"
   - key: trial.title
-    ru: "ИСПЫТАНИЕ"
-    en: "TRIAL CHAMBER"
+    ru: "ТИР"
+    en: "FIRING RANGE"
+  - key: range.controls
+    ru: "TAB  Конструктор     T  Сброс     F  Выход     Урон {0:0.#}"
+    en: "TAB  Build     T  Reset     F  Exit     Damage {0:0.#}"
   - key: trial.best
     ru: "Рекорд: {0} / 90 сек."
     en: "Best: {0} / 90 sec."

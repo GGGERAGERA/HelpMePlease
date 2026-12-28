@@ -6,6 +6,7 @@ using UnityEngine.TestTools;
 using System.Collections;
 using System.Linq;
 using TMPro;
+using Subject42.Combat.Telekinetic;
 
 public sealed class TrialSessionTests
 {
@@ -139,13 +140,10 @@ public sealed class TrialSessionTests
         actor.transform.position = new Vector3(-35, 0, actor.transform.position.z); body.position = new Vector2(-35, 0); Physics2D.SyncTransforms(); yield return null; yield return null;
         Assert.That(room.EntryPhase, Is.EqualTo(TrialEntryPhase.Ready));
         Assert.That(RunStateManager.Instance.IsTrialRun, Is.False);
-        actor.transform.position = room.EntryCenter; body.position = room.EntryCenter; Physics2D.SyncTransforms(); yield return null; yield return null;
-        Assert.That(room.EntryPhase, Is.EqualTo(TrialEntryPhase.Countdown), $"Entry center {room.EntryCenter}, actor {actor.transform.position}, timeScale {Time.timeScale}");
-        actor.transform.position = new Vector2(-35, 0); body.position = new Vector2(-35, 0); Physics2D.SyncTransforms(); yield return null; yield return null;
-        Assert.That(room.EntryPhase, Is.EqualTo(TrialEntryPhase.Ready), "Leaving before start cancels countdown");
-        actor.transform.position = room.EntryCenter; body.position = room.EntryCenter; Physics2D.SyncTransforms(); yield return null; yield return null;
-        Debug.Log($"[Trial room QA] Entry: {room.EntryPhase}, actor {actor.transform.position}, timeScale {Time.timeScale}, panel {BunkerContext.Instance.Panels.IsAnyPanelOpen}");
+        var threshold = new Vector2(-35, 5.6f);
+        actor.transform.position = threshold; body.position = threshold; Physics2D.SyncTransforms(); yield return null; yield return null;
         yield return CoreTestSupport.Await(() => room.IsCombatReady);
+        Assert.That(RunStateManager.Instance.IsFiringRange, Is.True);
         Assert.That(UnityEngine.SceneManagement.SceneManager.GetActiveScene(), Is.EqualTo(scene));
         Assert.That(SceneTransitionOverlay.IsTransitioning, Is.False);
         Assert.That(actor.activeInHierarchy, Is.False);
@@ -155,12 +153,45 @@ public sealed class TrialSessionTests
         Assert.That(Object.FindFirstObjectByType<UpgradeManager>(), Is.Not.Null);
         Assert.That(Object.FindFirstObjectByType<HUDManager>(), Is.Not.Null);
         Assert.That(RunStateManager.Instance.RouteGraph, Is.Null);
-        RunStateManager.Instance.Trial.Advance(90);
+        int best = TrialProgression.BestSeconds;
+        string mask = PermanentGridProgression.ReadMask();
+        var station = spawner.Station;
+        var build = station.Rig.Build;
+        Assert.That(build.Items.Single().Kind, Is.EqualTo(TelekineticPart.Pistol));
+        Assert.That(build.Reserve.Count(i => i.Kind == TelekineticPart.Pistol), Is.EqualTo(3));
+        Assert.That(build.Reserve.Any(i => i.Kind == TelekineticPart.DMG), Is.True);
+        Assert.That(build.Reserve.Any(i => i.Kind == TelekineticPart.Sniper), Is.False);
+        Assert.That(Vector2.Distance(station.Owner.Transform.position, room.EntryCenter), Is.LessThan(.5f));
+        station.TestRigAimWorld = room.EntryCenter + Vector2.up * 3;
+        yield return CoreTestSupport.Await(() => room.DamageDealt > 0);
+        string path = "Artifacts/GeneratedQA/range42-" + System.Guid.NewGuid().ToString("N") + ".png";
+        ScreenCapture.CaptureScreenshot(path);
+        yield return CoreTestSupport.Await(() => System.IO.File.Exists(path) && new System.IO.FileInfo(path).Length > 1000);
+        Debug.Log("[Range42] " + path);
+        Assert.That(station.Interaction.OpenConstructor(), Is.True);
+        var gun = build.Items.Single();
+        var stock = build.Reserve.Where(item => item.Kind == TelekineticPart.Pistol).ToArray();
+        Assert.That(station.Rig.Merge(gun, stock[0]), Is.True);
+        Assert.That(station.Rig.Merge(stock[1], stock[2]), Is.True);
+        Assert.That(station.Rig.Merge(gun, stock[1]), Is.True);
+        Assert.That(gun.Level, Is.EqualTo(3));
+        station.Interaction.CloseConstructor();
+        room.ResetLoadout();
+        Assert.That(build.Items.Single().Level, Is.EqualTo(1));
+        Assert.That(build.Reserve.Count(i => i.Kind == TelekineticPart.Pistol), Is.EqualTo(3));
+        Assert.That(room.DamageDealt, Is.Zero);
+        Assert.That(RunStateManager.Instance.Trial.Elapsed, Is.Zero);
+        room.LeaveRange();
         yield return CoreTestSupport.Await(() => room.EntryPhase == TrialEntryPhase.AwaitExit && actor.activeInHierarchy);
+        yield return null;
+        Assert.That(TrialProgression.BestSeconds, Is.EqualTo(best));
+        Assert.That(PermanentGridProgression.ReadMask(), Is.EqualTo(mask));
+        Assert.That(RunStateManager.Instance.TryConsumeLastRunSummary(out _), Is.False);
         Assert.That(UnityEngine.SceneManagement.SceneManager.GetActiveScene(), Is.EqualTo(scene));
         Assert.That(PlayerRuntimeReference.CachedPlayer, Is.SameAs(actor));
+        Assert.That(Vector2.Distance(actor.transform.position, threshold), Is.LessThan(.5f));
         Assert.That(RunStateManager.Instance.IsTrialRun, Is.False);
-        Assert.That(wallet.TotalGold, Is.EqualTo(gold + 30));
+        Assert.That(wallet.TotalGold, Is.EqualTo(gold));
         Assert.That(wallet.TotalCores, Is.EqualTo(cores));
         Assert.That(Object.FindFirstObjectByType<CharacterSpawner>(), Is.Null);
         Assert.That(Object.FindFirstObjectByType<UpgradeManager>(), Is.Null);
@@ -177,282 +208,6 @@ public sealed class TrialSessionTests
         yield return CoreTestSupport.LoadBunker();
         yield return ExerciseTrialBoundary();
         yield return new ExitPlayMode();
-    }
-
-    [UnityTest] public IEnumerator TrialArenaUsesRealWavesWithoutSurfaceRouteAndReturnsAtCompletion()
-    {
-        PlayerPrefs.BeginSandbox(true);
-        PlayerPrefs.SetInt(MetaProgressionManager.FirstSurfaceReturnKey, 1);
-        PlayerPrefs.SetInt(BunkerIntroController.ViewedPreferenceKey, 1);
-        yield return new EnterPlayMode();
-        yield return CoreTestSupport.LoadBunker();
-        yield return ExerciseArena();
-        yield return new ExitPlayMode();
-    }
-
-    private static IEnumerator ExerciseArena()
-    {
-        var run = RunStateManager.EnsureExists();
-        var wallet = CurrencyManager.Instance;
-        int gold = wallet.TotalGold, cores = wallet.TotalCores;
-        var character = AssetDatabase.LoadAssetAtPath<CharacterData>("Assets/_Project/Data/Characters/01_Gera.asset");
-        var stage = AssetDatabase.LoadAssetAtPath<StageProfileData>("Assets/_Project/Data/Stages/StageProfiles/StageProfile_01.asset");
-        var rule = AssetDatabase.LoadAssetAtPath<WorldRuleData>("Assets/_Project/Data/World/Rules/WorldRule_None.asset");
-        var stasis = AssetDatabase.LoadAssetAtPath<LocalAnomalyData>("Assets/_Project/Data/Anomalies/LocalAnomaly_Stasis.asset");
-        var room = Object.FindFirstObjectByType<BunkerTrialRoom>();
-        Assert.That(room, Is.Not.Null);
-        var floor = GameObject.Find("Trial - Floor")?.GetComponent<UnityEngine.Tilemaps.Tilemap>();
-        Assert.That(floor != null && floor.HasTile(floor.WorldToCell(room.EntryCenter)), Is.True, "Use the existing bunker tile palette instead of the black archived football sprite.");
-        Assert.That(GameObject.Find("FOOTBALL - Floor")?.GetComponent<SpriteRenderer>().enabled, Is.False);
-        var bunkerActor = PlayerRuntimeReference.CachedPlayer;
-        var baselineEnemies = EnemyHealth.ActiveInstances.ToArray();
-        var sign = GameObject.Find("TrialEntrance").GetComponentInChildren<TMP_Text>();
-        System.IO.Directory.CreateDirectory("Artifacts/GeneratedQA/Trial");
-        foreach (var language in new[] { GameLanguage.Russian, GameLanguage.English })
-        {
-            LocalizationService.Instance.SetLanguage(language); yield return null;
-            sign.ForceMeshUpdate(); Assert.That(sign.isTextOverflowing, Is.False, "Trial station sign must fit");
-        }
-        RunSelectionManager.Instance.SelectCharacter(character);
-        TeleportIntoTrial(bunkerActor, room);
-        yield return CoreTestSupport.Await(() => room.IsCombatReady);
-        Assert.That(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name, Is.EqualTo("MainMenu"));
-        var modifiers = Object.FindFirstObjectByType<LevelModifiersApplier>();
-        Assert.That(modifiers.IsInitialized, Is.True, "trial must bypass the surface route picker");
-        var player = Object.FindFirstObjectByType<CharacterSpawner>().SpawnedPlayer;
-        var flow = RunFlowController.Instance;
-        var anomaly = Object.FindFirstObjectByType<LevelAnomalyController>();
-        Assert.That(run.RouteGraph, Is.Null);
-        Assert.That(Object.FindFirstObjectByType<LevelChoiceManager>().IsChoosing, Is.False);
-        var localZones = new System.Collections.Generic.List<LevelAnomalyController.LocalAnomalyZoneGeometry>();
-        Assert.That(anomaly.ActiveAnomaly, Is.Null, "A bunker trial must use moving site-local zones, not the surface-wide anomaly.");
-        anomaly.CollectActiveLocalZones(localZones);
-        Assert.That(localZones.Count, Is.EqualTo(2));
-        Assert.That(localZones.All(z => z.Type == LocalAnomalyType.Stasis), Is.True);
-        var initialCenters = localZones.Select(z => z.Center).ToArray();
-        var area = GameplayAreaService.Instance;
-        var contours = Object.FindObjectsByType<LineRenderer>(FindObjectsSortMode.None).Where(line => line.name == "Trial Zone Boundary").ToArray();
-        Assert.That(contours.Length, Is.EqualTo(2), "Physical local zones need exact readable boundaries.");
-        foreach (var line in contours)
-        {
-            var box = line.GetComponentInParent<LocalAnomalyZone>().FocusArea as BoxCollider2D;
-            Assert.That(box, Is.Not.Null);
-            Assert.That(line.loop && !line.useWorldSpace && line.positionCount == 4, Is.True);
-            for (int i = 0; i < line.positionCount; i++)
-            {
-                var corner = (Vector2)line.GetPosition(i) - box.offset;
-                Assert.That(Mathf.Abs(corner.x), Is.EqualTo(box.size.x*.5f).Within(.001f));
-                Assert.That(Mathf.Abs(corner.y), Is.EqualTo(box.size.y*.5f).Within(.001f));
-            }
-        }
-        var hud = HUDManager.Instance;
-        var objective = hud.GetComponentInChildren<RunRouteProgressView>(true);
-        var label = CompactHudTestData.Get<TMP_Text>(objective, "objectiveText");
-        var waveLabel = CompactHudTestData.Get<TMP_Text>(objective, "sectorText");
-        var timer = CompactHudTestData.Get<TMP_Text>(hud, "timerText");
-        var goldPreview = CompactHudTestData.Get<TMP_Text>(CompactHudTestData.Get<HudIconNumber>(hud, "goldCounter"), "valueText");
-        foreach (var language in new[] { GameLanguage.Russian, GameLanguage.English })
-        {
-            LocalizationService.Instance.SetLanguage(language); yield return null; yield return null;
-            Assert.That(label.text, Is.EqualTo(LocalizationService.Instance.Get("trial.wave.stasis")));
-            Assert.That(waveLabel.text, Is.EqualTo("1/3"));
-            Assert.That(timer.gameObject.activeInHierarchy, Is.True);
-            Assert.That(CompactHudTestData.Get<RunPressureMeter>(hud, "pressureMeter").gameObject.activeInHierarchy, Is.False);
-            label.ForceMeshUpdate(); Assert.That(label.isTextOverflowing, Is.False);
-            ScreenCapture.CaptureScreenshot("Artifacts/GeneratedQA/Trial/hud-" + language + ".png"); yield return null;
-        }
-
-        player.GetComponent<PlayerHealth>().AddMaxHealth(100000f); // fixture only, not a balance result
-        Assert.That(ProductionAnomalySite.ActiveSites.Count, Is.Zero);
-        yield return CoreTestSupport.Await(() => EnemyHealth.ActiveInstances.Any(enemy => !baselineEnemies.Contains(enemy)));
-        var realEnemy = EnemyHealth.ActiveInstances.First(enemy => !baselineEnemies.Contains(enemy));
-        var realLoot = realEnemy.SpawnLootPickup(realEnemy.transform.position);
-        Assert.That(realLoot, Is.Not.Null, "Use the existing authored combat pickup.");
-        var hazard = Object.FindFirstObjectByType<WorldHazardDirector>();
-        var mines = Object.FindObjectsByType<EnemyBomberMovement>(FindObjectsSortMode.None)
-            .Where(mine => mine.gameObject.name.Contains("TrialMine")).ToArray();
-        Assert.That(mines.Length, Is.GreaterThanOrEqualTo(4), "Use actual mine-prefab obstacles distributed around the room.");
-        var minePositions = mines.Select(mine => mine.transform.position).ToArray();
-        yield return new WaitForSeconds(1f);
-        anomaly.CollectActiveLocalZones(localZones);
-        Assert.That(localZones.Count, Is.EqualTo(2));
-        for (int i = 0; i < localZones.Count; i++)
-        {
-            Assert.That(Vector2.Distance(initialCenters[i],localZones[i].Center), Is.GreaterThan(.3f).And.LessThan(5f));
-            Assert.That(area.IsInsidePlayableArea(localZones[i].Center, Mathf.Min(localZones[i].Size.x, localZones[i].Size.y)*.5f), Is.True);
-        }
-        for (int i = 0; i < mines.Length; i++)
-        {
-            if (mines[i] == null) continue;
-            Assert.That(Vector3.Distance(minePositions[i],mines[i].transform.position), Is.LessThan(.05f), "Existing mines remain at their scattered positions.");
-            Assert.That(area.IsInsidePlayableArea(mines[i].transform.position), Is.True);
-        }
-        Assert.That(hazard.AttacksStarted, Is.Zero, "Surface attacks must not run inside the bunker.");
-        // Force one authored XP threshold only; the actual production level-up and reward screen run unchanged.
-        var xp = ExperienceManager.Instance;
-        var manager = UpgradeManager.Instance;
-        xp.AddExperience(xp.ExpToNextLevel);
-        yield return CoreTestSupport.Await(() => manager.IsChoosingUpgrade);
-        yield return new WaitForSecondsRealtime(.8f);
-        var buttons = Object.FindObjectsByType<RewardCardButton>(FindObjectsSortMode.None).Where(card => card.interactable).ToArray();
-        Assert.That(buttons.Length, Is.GreaterThanOrEqualTo(2), "No replacement reward panel; original cards with frames are visible.");
-        foreach (var card in buttons)
-        {
-            Assert.That(card.targetGraphic is UnityEngine.UI.Image img && img.sprite != null && img.enabled && img.gameObject.activeInHierarchy, Is.True);
-            var frame = CompactHudTestData.Get<UnityEngine.UI.Image>(card.GetComponent<UpgradeCardView>(), "categoryFrameImage");
-            Assert.That(frame != null && frame.sprite != null && frame.enabled && frame.gameObject.activeInHierarchy, Is.True,
-                $"Authored reward outline is visible: {card.name}, {frame?.name}, active={frame != null && frame.gameObject.activeInHierarchy}");
-        }
-        foreach (var language in new[] { GameLanguage.Russian, GameLanguage.English })
-        {
-            LocalizationService.Instance.SetLanguage(language); yield return null; yield return null;
-            ScreenCapture.CaptureScreenshot("Artifacts/GeneratedQA/Trial/local-reward-" + language + ".png"); yield return null;
-        }
-        var hover = buttons[0].GetComponent<UICardHoverAnimation>();
-        Assert.That(hover, Is.Not.Null);
-        var visual = CompactHudTestData.Get<RectTransform>(hover, "target");
-        float restingScale = visual.localScale.x;
-        hover.OnPointerEnter(null);
-        yield return new WaitForSecondsRealtime(.18f);
-        Assert.That(visual.localScale.x, Is.GreaterThan(restingScale), "Existing authored hover makes the clickable card stand out.");
-        ScreenCapture.CaptureScreenshot("Artifacts/GeneratedQA/Trial/local-reward-hover.png"); yield return null;
-        hover.OnPointerExit(null);
-        Assert.That(manager.DebugSelectCurrentChoice(0), Is.True);
-        yield return CoreTestSupport.Await(() => manager.IsRewardQueueIdle);
-        run.Trial.Advance(Mathf.Max(0, 30.1f - run.Trial.Elapsed));
-        yield return null; yield return null;
-        anomaly.CollectActiveLocalZones(localZones);
-        Assert.That(localZones.Count, Is.EqualTo(2));
-        Assert.That(localZones.All(z => z.Type == LocalAnomalyType.Gravity), Is.True);
-        Assert.That(waveLabel.text, Is.EqualTo("2/3"));
-        Assert.That(label.text, Is.EqualTo(LocalizationService.Instance.Get("trial.wave.gravity")));
-        Assert.That(goldPreview.text, Is.EqualTo("10"));
-        LocalizationService.Instance.SetLanguage(GameLanguage.Russian); yield return null; yield return null;
-        label.ForceMeshUpdate(); Assert.That(label.isTextOverflowing, Is.False);
-        Assert.That(label.text, Is.EqualTo(LocalizationService.Instance.Get("trial.wave.gravity")));
-        ScreenCapture.CaptureScreenshot("Artifacts/GeneratedQA/Trial/wave2-Russian.png"); yield return null;
-        LocalizationService.Instance.SetLanguage(GameLanguage.English); yield return null;
-        Assert.That(flow.IsExitUnlocked, Is.False); Assert.That(flow.HandleExitReached(), Is.False);
-        run.Trial.Advance(Mathf.Max(0, 60.1f - run.Trial.Elapsed));
-        yield return null; yield return null;
-        anomaly.CollectActiveLocalZones(localZones);
-        Assert.That(localZones.Count, Is.EqualTo(2));
-        Assert.That(localZones.All(z => z.Type == LocalAnomalyType.Berserk), Is.True);
-        Assert.That(waveLabel.text, Is.EqualTo("3/3"));
-        Assert.That(label.text, Is.EqualTo(LocalizationService.Instance.Get("trial.wave.berserk")));
-        Assert.That(goldPreview.text, Is.EqualTo("20"));
-        Assert.That(run.GetCurrentGoldReward(RunEndReason.ReturnedToBunker), Is.Zero);
-        run.Trial.Advance(99);
-        yield return CoreTestSupport.Await(() => room.EntryPhase == TrialEntryPhase.AwaitExit && bunkerActor.activeInHierarchy);
-        Assert.That(run.IsRunEnded, Is.True);
-        Assert.That(wallet.TotalGold, Is.EqualTo(gold + 30));
-        Assert.That(wallet.TotalCores, Is.EqualTo(cores));
-        Assert.That(TrialProgression.BestSeconds, Is.EqualTo(90));
-        Assert.That(room.EntryPhase, Is.EqualTo(TrialEntryPhase.AwaitExit));
-        Assert.That(bunkerActor.activeInHierarchy, Is.True);
-        yield return null;
-        Assert.That(EnemyHealth.ActiveInstances.Where(enemy => !baselineEnemies.Contains(enemy)), Is.Empty, "No trial enemies may remain in the bunker.");
-        Assert.That(realLoot == null, Is.True, "Uncollected trial XP must also be removed.");
-        Assert.That(sign.text, Does.Contain("90")); Assert.That(sign.text, Does.Contain("30"));
-        ScreenCapture.CaptureScreenshot("Artifacts/GeneratedQA/Trial/local-result.png"); yield return null;
-    }
-
-    // Actual 90 game seconds with normal HP, standard speed, real movement,
-    // station shots, damage, pickups and player-equivalent placement choices.
-    [UnityTest, Timeout(240000)] public IEnumerator NaturalTrialBotSurvivalSettlesActualRecord()
-    {
-        PlayerPrefs.BeginSandbox(true);
-        PlayerPrefs.SetInt(MetaProgressionManager.FirstSurfaceReturnKey, 1);
-        PlayerPrefs.SetInt(BunkerIntroController.ViewedPreferenceKey, 1);
-        PlayerPrefs.SetInt(TutorialController.CompletionKey, 1);
-        yield return new EnterPlayMode();
-        yield return CoreTestSupport.LoadBunker();
-        yield return ExerciseNaturalTrial();
-        yield return new ExitPlayMode();
-    }
-
-    private static IEnumerator ExerciseNaturalTrial()
-    {
-        GameplayRandom.Begin(49);
-        var wallet = CurrencyManager.Instance;
-        int gold = wallet.TotalGold, cores = wallet.TotalCores;
-        RunSelectionManager.Instance.SelectCharacter(AssetDatabase.LoadAssetAtPath<CharacterData>("Assets/_Project/Data/Characters/01_Gera.asset"));
-        var room = Object.FindFirstObjectByType<BunkerTrialRoom>();
-        var bunkerActor = PlayerRuntimeReference.CachedPlayer;
-        TeleportIntoTrial(bunkerActor, room);
-        yield return CoreTestSupport.Await(() => room.IsCombatReady);
-        var run = RunStateManager.Instance; var trial = run.Trial;
-        var player = Object.FindFirstObjectByType<CharacterSpawner>();
-        var health = player.SpawnedPlayer.GetComponent<PlayerHealth>();
-        var station = player.Station; var rig = station.Rig;
-        Assert.That(health.MaxHealth, Is.EqualTo(100));
-        int rewards = 0, kills = 0, nextWaveLogged = 0;
-        float lastHp = health.CurrentHealth, nextThink = 0;
-        using (var bot = new BotController(player.SpawnedPlayer.GetComponent<CharacterMovement2D>(), GameplayAreaService.Instance))
-        {
-            float deadline = Time.realtimeSinceStartup + 170f;
-            while (Time.realtimeSinceStartup < deadline && !run.IsRunEnded && health != null && !health.IsDead && !trial.Result.HasValue)
-            {
-                lastHp = health.CurrentHealth; kills = run.GetCurrentRunKills();
-                if (trial.Wave >= nextWaveLogged)
-                {
-                    Debug.Log($"[TrialNatural] wave={trial.Wave+1}, elapsed={trial.Elapsed:F1}, HP={lastHp:F1}, kills={kills}, parts={rig.Build.Items.Count}");
-                    nextWaveLogged = trial.Wave + 1;
-                }
-                var manager = UpgradeManager.Instance;
-                if (manager.IsChoosingUpgrade && manager.DebugCurrentChoices.Count > 0)
-                {
-                    bot.Pause("Choosing upgrade");
-                    var cards = manager.DebugCurrentChoices.ToArray();
-                    int selected = Enumerable.Range(0,cards.Length).OrderByDescending(i => Subject42GoldenPathTests.PartScore(rig.Build,cards[i])).First();
-                    if (manager.DebugSelectCurrentChoice(selected))
-                    {
-                        rewards++; yield return null;
-                        if (rig.Build.Reserve.Any(p => Subject42GoldenPathTests.FindPlacement(rig.Build,p.Kind).HasValue) && station.InputOwner.TryToggleConstructor())
-                        {
-                            foreach (var part in rig.Build.Reserve.ToArray())
-                            {
-                                var place = Subject42GoldenPathTests.FindPlacement(rig.Build,part.Kind);
-                                if (place.HasValue) Assert.That(rig.Place(part.Kind,place.Value.cell,place.Value.turns), Is.True);
-                            }
-                            Assert.That(station.InputOwner.TryToggleConstructor(),Is.True);
-                        }
-                    }
-                }
-                if (Time.timeScale > 0f && manager.IsRewardQueueIdle)
-                {
-                    var target = EnemyHealth.ActiveInstances.Where(e => e != null && !e.IsDead).OrderBy(e => (e.transform.position - player.SpawnedPlayer.transform.position).sqrMagnitude).FirstOrDefault();
-                    if (target != null) station.TestRigAimWorld = target.transform.position;
-                    if (Time.time >= nextThink)
-                    {
-                        nextThink = Time.time + .12f;
-                        bot.ObserveGoldenProjectiles();
-                        bot.TickDirectedSurvival(trial.Elapsed);
-                    }
-                }
-                else bot.Pause("Waiting for UI");
-                yield return null;
-            }
-            if (station != null) station.TestRigAimWorld = null;
-        }
-        if (health != null && health.IsDead) lastHp = 0;
-        yield return CoreTestSupport.Await(() => room.EntryPhase == TrialEntryPhase.AwaitExit && bunkerActor.activeInHierarchy);
-        Assert.That(trial.Result.HasValue, Is.True);
-        var result = trial.Result.Value;
-        int expectedGold = (result.SurvivedSeconds / 30) * 10;
-        Assert.That(result.Reason, Is.Not.EqualTo(TrialEndReason.Cancelled));
-        Assert.That(wallet.TotalGold, Is.EqualTo(gold + expectedGold));
-        Assert.That(wallet.TotalCores, Is.EqualTo(cores));
-        Assert.That(TrialProgression.BestSeconds, Is.EqualTo(result.SurvivedSeconds));
-        Debug.Log($"[TrialNatural] RESULT {result.Reason}, elapsed={result.SurvivedSeconds}, HP={lastHp:F1}, kills={kills}, upgrades={rewards}, gold={expectedGold}");
-        GameplayRandom.End();
-    }
-
-    private static void TeleportIntoTrial(GameObject actor, BunkerTrialRoom room)
-    {
-        var body = actor.GetComponent<Rigidbody2D>();
-        body.constraints = RigidbodyConstraints2D.FreezeAll;
-        actor.transform.position = room.EntryCenter; body.position = room.EntryCenter; Physics2D.SyncTransforms();
     }
 
     [UnityTearDown] public IEnumerator CleanupSandbox()

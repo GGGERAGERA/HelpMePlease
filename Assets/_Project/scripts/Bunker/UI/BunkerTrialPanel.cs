@@ -15,7 +15,6 @@ public sealed class BunkerTrialPanel : MonoBehaviour
         startButton.onClick.AddListener(Confirm);
         leaveButton.onClick.AddListener(Leave);
     }
-    public void Show() { startTutorial = null; skipTutorial = null; gameObject.SetActive(true); Refresh(); }
     public void ShowTutorialOffer(System.Func<bool> start, System.Action skip)
     {
         startTutorial = start;
@@ -44,10 +43,7 @@ public sealed class BunkerTrialPanel : MonoBehaviour
             leaveButton.GetComponentInChildren<TMP_Text>().text = L("tutorial.offer.skip");
             return;
         }
-        title.text = L("trial.title");
-        body.text = L("trial.brief") + "\n\n" + string.Format(L("trial.best"), TrialProgression.BestSeconds);
-        startButton.GetComponentInChildren<TMP_Text>().text = L("trial.start");
-        leaveButton.GetComponentInChildren<TMP_Text>().text = L("mission.ui.leave");
     }
-    private void Confirm() { if (startTutorial != null ? startTutorial() : starter != null && starter.StartTrial()) Hide(); }
+    private void Confirm() { if (startTutorial?.Invoke() == true) Hide(); }
+
 }

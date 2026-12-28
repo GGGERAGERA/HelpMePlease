@@ -105,6 +105,15 @@ public sealed class LevelModifiersApplier : MonoBehaviour
         worldRuleController.BindPlayer(player);
         var run = RunStateManager.Instance;
         var sector = run.CurrentSector;
+        if (run.IsFiringRange)
+        {
+            enemySpawner.StopSpawning();
+            eventSpawner.ConfigureSiteControlledMode(0);
+            runFlowController.BindEnemySpawner(enemySpawner);
+            runFlowController.InitializeSector(sector.StageProfile, false);
+            IsInitialized = true;
+            return;
+        }
         if (run.IsTrialRun) { IsInitialized = InitializeTrial(sector); return; }
         run.RouteGraph ??= runFlowController.LevelChoice.CreateGraph(sector.WorldRule, run.CurrentConfig.WorldRule != null);
         if (sector.SectorNumber == RunRoute.FirstSector && sector.RouteNode == null)

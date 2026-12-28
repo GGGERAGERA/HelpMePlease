@@ -3,10 +3,12 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public sealed class BunkerTrialStation : MonoBehaviour, IBunkerInteractable, IBunkerHoverable
 {
+    // Legacy scene binding. The physical entrance owns the range.
     [SerializeField] private SpriteRenderer plate;
-    public bool CanInteract => isActiveAndEnabled && BunkerContext.Instance?.Panels != null && !SceneTransitionOverlay.IsTransitioning;
-    public string InteractionText => LocalizationService.EnsureExists().Get("trial.title");
-    public void Interact() { if (CanInteract) BunkerContext.Instance.Panels.OpenTrial(); }
-    public void SetHovered(bool hovered) { if (plate != null) plate.color = hovered ? new Color(.65f, .95f, 1f) : Color.white; }
-    private void OnDisable() => SetHovered(false);
+    public bool CanInteract => false;
+    public string InteractionText => string.Empty;
+    public void Interact() { }
+    public void SetHovered(bool hovered) { }
+    private void Awake() { if (plate != null) plate.enabled = false; }
+
 }
