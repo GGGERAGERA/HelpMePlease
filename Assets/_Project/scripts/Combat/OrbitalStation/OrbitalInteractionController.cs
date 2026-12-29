@@ -233,13 +233,6 @@ namespace Subject42.Combat.OrbitalStation
         public bool TryConsumeEscape()
         {
             if (escapeFrame == Time.frameCount) return true;
-            var exchange = ProductionExplorationSectorController.ActiveInstance?.Exchange;
-            if (exchange != null && exchange.IsOpen)
-            {
-                escapeFrame = consumedFrame = Time.frameCount;
-                exchange.Cancel();
-                return true;
-            }
             if (IsGameplayInputBlocked) { escapeFrame = consumedFrame = Time.frameCount; return true; }
             if (IsIdle) return false;
             escapeFrame = consumedFrame = Time.frameCount;

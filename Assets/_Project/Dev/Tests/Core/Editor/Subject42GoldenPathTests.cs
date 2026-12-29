@@ -969,67 +969,8 @@ public sealed class Subject42GoldenPathTests
             Assert.That(intercepts, Is.EqualTo(expected), $"Sector {sector} relay mix");
             Assert.That(relays.All(relay => !relay.IsStarted), Is.True, "Walking past cannot start a relay.");
             Debug.Log($"[RelayMix] sector={sector} ordinary={relays.Length - intercepts} intercept={intercepts}");
-            var exchange = Object.FindFirstObjectByType<FieldExchange>();
-            Assert.That(run.ExchangeSector, Is.InRange(2, 4));
-            Assert.That(exchange != null, Is.EqualTo(sector == run.ExchangeSector));
-            if (exchange)
-            {
-                var trader = Object.FindFirstObjectByType<CharacterSpawner>().SpawnedPlayer;
-                var body = trader.GetComponent<Rigidbody2D>();
-                var start = body.position;
-                var installedPart = build.Items.First();
-                Assert.That(build.QuoteExchange(), Is.Not.Null, "A real route reward should be eligible.");
-                var stock = build.Reserve.ToArray();
-                var field = build.Items.ToArray();
-                var beforeGold = CurrencyManager.Instance.TotalGold;
-                Assert.That(exchange.TryOpen(), Is.False, "Opening from spawn must fail.");
-                body.position = exchange.transform.position + Vector3.left * 1.65f;
-                Physics2D.SyncTransforms();
-                yield return null;
-                yield return Capture("exchange-site");
-                yield return CoreTestSupport.Await(() => exchange.IsOpen || exchange.TryOpen());
-                Assert.That(Time.timeScale, Is.Zero);
-                var offered = exchange.Receive;
-                var payment = exchange.Payment;
-                yield return Capture("exchange");
-                Assert.That(trader.GetComponentInChildren<OrbitalStationRuntime>().InputOwner.TryConsumeEscape());
-                Assert.That(exchange.IsOpen, Is.False);
-                Assert.That(Time.timeScale, Is.GreaterThan(0f));
-                Assert.That(build.Reserve, Is.EqualTo(stock));
-                Assert.That(run.ExchangeUsed, Is.False);
-                yield return null;
-                yield return CoreTestSupport.Await(() => exchange.IsOpen || exchange.TryOpen());
-                Assert.That(exchange.Receive, Is.EqualTo(offered));
-                Assert.That(exchange.Payment, Is.SameAs(payment));
-                Assert.That(exchange.Accept(), Is.True);
-                Assert.That(exchange.Accept(), Is.False);
-                Assert.That(exchange.TryOpen(), Is.False);
-                Assert.That(run.ExchangeUsed, Is.True);
-                Assert.That(build.Items, Is.EqualTo(field));
-                Assert.That(build.Reserve, Has.Count.EqualTo(stock.Length));
-                Assert.That(build.Reserve.Contains(payment), Is.False);
-                var acquired = build.Reserve.Single(item => !stock.Contains(item));
-                Assert.That(acquired.Kind, Is.EqualTo(offered));
-                Assert.That(acquired.Level, Is.EqualTo(1));
-                Assert.That(CurrencyManager.Instance.TotalGold, Is.EqualTo(beforeGold));
-                Assert.That(build.ValidateInventory());
-                Assert.That(Time.timeScale, Is.GreaterThan(0f));
-                body.position = start;
-                Physics2D.SyncTransforms();
-                Debug.Log($"[Exchange42] sector={sector} paid={payment.Kind} received={offered} newId={acquired.Id} active={installedPart.Kind}");
-            }
             var ownedBefore = build.Items.Concat(build.Reserve).Select(item => item.Id).ToArray();
-            if (victory && sector < run.ExchangeSector)
-            {
-                yield return CoreTestSupport.LeaveSectorViaExit(false);
-                var choices = UpgradeManager.Instance.DebugCurrentChoices.ToArray();
-                int index = System.Array.FindIndex(choices, card => card is OrbitalRewardData part &&
-                    OrbitalRewardProvider.GetRigPart(part.RewardKind) is TelekineticPart kind &&
-                    build.Items.All(item => item.Kind != kind));
-                Assert.That(index, Is.GreaterThanOrEqualTo(0), "Expected an alternative to the starter.");
-                Assert.That(UpgradeManager.Instance.DebugSelectCurrentChoice(index));
-            }
-            else yield return CoreTestSupport.LeaveSectorViaExit();
+            yield return CoreTestSupport.LeaveSectorViaExit();
             yield return CoreTestSupport.Await(() => UpgradeManager.Instance.IsRewardQueueIdle);
             Assert.That(build.PermanentField, Is.EqualTo(mask));
             Assert.That(build.Items.Concat(build.Reserve).Select(item => item.Id), Is.SupersetOf(ownedBefore));
