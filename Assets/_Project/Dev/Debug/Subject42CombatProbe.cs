@@ -71,6 +71,108 @@ public sealed class Subject42CombatProbe : MonoBehaviour
         }
     }
 
+    // Unity's delta and the monotonic interval between two LateUpdates have
+    // different boundaries. Keep both maxima independently, plus their neighbours.
+    public struct Interval
+    {
+        public int Frame, Enemies, Collections;
+        public float SectorTime;
+        public double UnityMs, WallMs, ToUpdateMs, ThreadCpuMs;
+        public long AllocatedBytes;
+
+        public override string ToString() => FormattableString.Invariant(
+            $"frame={Frame} t={SectorTime:F2} unityMs={UnityMs:F2} lateToLateMs={WallMs:F2} lateToUpdateMs={ToUpdateMs:F2} updateToLateMs={WallMs-ToUpdateMs:F2} threadCpuMs={ThreadCpuMs:F2} gc={Collections} allocated={AllocatedBytes} enemies={Enemies}");
+    }
+
+    public struct Peak
+    {
+        public Interval Before { get; private set; }
+        public Interval Sample { get; private set; }
+        public Interval After { get; private set; }
+
+        internal void Observe(Interval previous, Interval current, bool higher)
+        {
+            if (higher)
+            {
+                Sample = current;
+                Before = previous.Frame + 1 == current.Frame ? previous : default;
+                After = default;
+            }
+            else if (current.Frame == Sample.Frame + 1) After = current;
+        }
+
+        internal void Write(int run, int sector, int phase, string source)
+        {
+            string prefix = $"[DemoHitch] run={run} sector={sector} boss={phase} peak={source}";
+            if (Before.Frame > 0) Debug.Log($"{prefix} at=-1 {Before}");
+            Debug.Log($"{prefix} at=0 {Sample}");
+            if (After.Frame > 0) Debug.Log($"{prefix} at=1 {After}");
+        }
+    }
+
+    public sealed class Peaks
+    {
+        private const double BudgetMs = 1000d / 30d;
+        private Interval previous;
+        private Peak unity, wall;
+        public Peak UnityPeak => unity;
+        public Peak WallPeak => wall;
+        public int WallOver33 { get; private set; }
+
+        public void Add(Interval sample)
+        {
+            if (sample.WallMs > BudgetMs) WallOver33++;
+            unity.Observe(previous, sample, sample.UnityMs > unity.Sample.UnityMs);
+            wall.Observe(previous, sample, sample.WallMs > wall.Sample.WallMs);
+            previous = sample;
+        }
+
+        public void Report(int run, int sector, int phase)
+        {
+            bool reportedUnity = unity.Sample.UnityMs > BudgetMs;
+            if (reportedUnity) unity.Write(run, sector, phase, "unity");
+            if (WallOver33 > 0 && (!reportedUnity || wall.Sample.Frame != unity.Sample.Frame))
+                wall.Write(run, sector, phase, "clock");
+        }
+
+        public void Clear()
+        {
+            previous = default;
+            unity = wall = default;
+            WallOver33 = 0;
+        }
+    }
+
+    // CPU time is coarse (Windows scheduler ticks). A zero sample cannot prove
+    // the thread was idle. No native calls in builds without the opt-in probe.
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    private static extern IntPtr GetCurrentThread();
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    private static extern bool GetThreadTimes(IntPtr thread, out long created, out long exited, out long kernel, out long user);
+#endif
+    private static long ThreadCpuTicks()
+    {
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
+        if (GetThreadTimes(GetCurrentThread(), out _, out _, out long kernel, out long user))
+            return kernel + user;
+#endif
+        return -1;
+    }
+
+    private readonly Peaks peaks = new Peaks();
+    private const double CpuTicksPerMs = TimeSpan.TicksPerMillisecond;
+    private static double Ms(long ticks) => ticks * 1000d / System.Diagnostics.Stopwatch.Frequency;
+    private long updateAt, lastLate, lastCpu, lastAllocated;
+    private int updateFrame, lastCollections;
+    private float lastSectorTime;
+
+    private void Update()
+    {
+        updateFrame = Time.frameCount;
+        updateAt = System.Diagnostics.Stopwatch.GetTimestamp();
+    }
+
     // Totals remain available to the Editor test after per-phase summaries are flushed.
     public int SectorFourFrames { get; private set; }
     public int SectorFiveFrames { get; private set; }
@@ -134,8 +236,27 @@ public sealed class Subject42CombatProbe : MonoBehaviour
         }
         // unscaledDeltaTime describes a frame interval. Reject intervals crossing
         // a pause, transition, speed change, loss of focus or a phase boundary.
-        if (lastFrame + 1 == Time.frameCount)
+        long late = System.Diagnostics.Stopwatch.GetTimestamp();
+        long cpu = ThreadCpuTicks();
+        long allocated = GC.GetAllocatedBytesForCurrentThread();
+        int collections = GC.CollectionCount(0);
+        if (lastFrame + 1 == Time.frameCount && updateFrame == Time.frameCount)
+        {
             frames.Add(Time.unscaledDeltaTime, previousEnemies);
+            peaks.Add(new Interval
+            {
+                Frame = Time.frameCount, SectorTime = lastSectorTime, Enemies = previousEnemies,
+                UnityMs = Time.unscaledDeltaTime * 1000d,
+                WallMs = Ms(late - lastLate), ToUpdateMs = Ms(updateAt - lastLate),
+                ThreadCpuMs = cpu < 0 || lastCpu < 0 ? -1 : (cpu - lastCpu) / CpuTicksPerMs,
+                Collections = collections - lastCollections, AllocatedBytes = allocated - lastAllocated
+            });
+        }
+        lastSectorTime = flow.SectorElapsedTime;
+        lastLate = late;
+        lastCpu = cpu;
+        lastAllocated = allocated;
+        lastCollections = collections;
         previousEnemies = EnemyHealth.ActiveInstances.Count;
         lastFrame = Time.frameCount;
     }
@@ -148,7 +269,9 @@ public sealed class Subject42CombatProbe : MonoBehaviour
         else if (phase == 1) FirstPhaseFrames += frames.Count;
         else if (sector == 5) SectorFiveFrames += frames.Count;
         else if (sector == 4) SectorFourFrames += frames.Count;
-        Debug.Log(FormattableString.Invariant($"[DemoFrames] run={runId} sector={sector} boss={phase} size={width}x{height} n={frames.Count} seconds={frames.Seconds:F3} fps={frames.Count / frames.Seconds:F1} p95CeilMs={frames.P95()} worstMs={frames.WorstMs:F2} over33ms={frames.Over33} peakEnemies={frames.PeakEnemies}"));
+        Debug.Log(FormattableString.Invariant($"[DemoFrames] run={runId} sector={sector} boss={phase} size={width}x{height} n={frames.Count} seconds={frames.Seconds:F3} fps={frames.Count / frames.Seconds:F1} p95CeilMs={frames.P95()} worstMs={frames.WorstMs:F2} over33ms={frames.Over33} clockOver33ms={peaks.WallOver33} peakEnemies={frames.PeakEnemies}"));
+        peaks.Report(runId, sector, phase);
+        peaks.Clear();
         frames.Clear();
     }
 

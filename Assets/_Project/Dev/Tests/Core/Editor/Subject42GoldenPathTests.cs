@@ -465,6 +465,32 @@ public sealed class Subject42GoldenPathTests
         Assert.That(window.P95(), Is.EqualTo(1001));
     }
 
+    [Test]
+    public void DemoPerfSeparatesUnityAndWallClockPeaksWithoutBridgingGaps()
+    {
+        var peaks = new Subject42CombatProbe.Peaks();
+        void Add(int frame, double unity, double wall) =>
+            peaks.Add(new Subject42CombatProbe.Interval { Frame = frame, UnityMs = unity, WallMs = wall });
+        // Values from the earlier Windows capture. The last row is a synthetic neighbour.
+        Add(50935, 119.4, 25.0);
+        Add(51219, 132.8, 205.3);
+        Add(51220, 237.8, 144.0);
+        Add(51221, 12, 12);
+        Assert.That(peaks.WallOver33, Is.EqualTo(2));
+        Assert.That(peaks.UnityPeak.Sample.Frame, Is.EqualTo(51220));
+        Assert.That(peaks.WallPeak.Sample.Frame, Is.EqualTo(51219));
+        Assert.That(peaks.UnityPeak.Sample.WallMs, Is.EqualTo(144));
+        Assert.That(peaks.WallPeak.Sample.UnityMs, Is.EqualTo(132.8));
+        Assert.That(peaks.WallPeak.Before.Frame, Is.Zero, "A gap must not join unrelated frames.");
+        Assert.That(peaks.WallPeak.After.Frame, Is.EqualTo(51220));
+        Assert.That(peaks.UnityPeak.Before.Frame, Is.EqualTo(51219));
+        Assert.That(peaks.UnityPeak.After.Frame, Is.EqualTo(51221));
+        peaks.Clear();
+        Assert.That(peaks.UnityPeak.Sample.Frame, Is.Zero);
+        Assert.That(peaks.WallPeak.Sample.Frame, Is.Zero);
+        Assert.That(peaks.WallOver33, Is.Zero);
+    }
+
     // Explicit invocation through TutorialVerificationRunner, without changing Editor launch flags.
     [UnityTest, Explicit("Single natural run with real-time late combat"), Timeout(1200000)]
     public IEnumerator ProfileLateCombatFromBunker()
