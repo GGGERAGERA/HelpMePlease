@@ -20,9 +20,6 @@ public sealed class RunSummary
     public int OrbitalModuleCount;
     public ExpeditionCoreRewards Cores;
     public bool EscapeProtocolCompleted;
-    public bool IsTrial;
-    public int TrialBestSeconds;
-    public bool TrialNewRecord;
     public string[] OpenedSurfaceSectors = Array.Empty<string>();
 
     public RunSummary(

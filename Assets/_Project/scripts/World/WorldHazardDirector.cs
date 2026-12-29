@@ -14,11 +14,7 @@ public sealed class WorldHazardDirector : MonoBehaviour
     private PlayerHealth player;
     private int runId;
     private float timer;
-    // A compact 90-second simulation needs several warnings rather than the
-    // surface's 45-second opening grace period. Keep the same authored attacks.
-    private bool trialCadence;
-    private float InitialDelay => preset == null ? 0f : trialCadence ? 8f : preset.InitialDelay;
-    private float NextInterval() => trialCadence ? Random.Range(9f, 14f) : preset.NextInterval();
+    private float InitialDelay => preset == null ? 0f : preset.InitialDelay;
     public int AttacksStarted { get; private set; }
     public Vector3 LastTarget { get; private set; }
     public bool HasPendingAttack => attacks.Exists(attack => attack.IsBusy);
@@ -28,7 +24,6 @@ public sealed class WorldHazardDirector : MonoBehaviour
     {
         DisposeAttacks();
         preset = config;
-        trialCadence = RunStateManager.Instance?.IsTrialRun == true;
         flow = runFlow;
         spawner = characterSpawner;
         area = gameplayArea;
@@ -65,7 +60,7 @@ public sealed class WorldHazardDirector : MonoBehaviour
         if (HasPendingAttack) return;
         timer -= Time.deltaTime;
         if (timer > 0f || attacks.Count == 0) return;
-        timer = NextInterval();
+        timer = preset.NextInterval();
         int first = Random.Range(0, attacks.Count);
         for (int i = 0; i < attacks.Count; i++)
         {

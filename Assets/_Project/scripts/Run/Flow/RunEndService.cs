@@ -10,11 +10,11 @@ public sealed class RunEndService : MonoBehaviour
     private bool isEndingRun;
     private int runId;
     private System.Action<RunSummary> localTrialSettled;
-    public bool IsLocalTrial => localTrialSettled != null && RunStateManager.Instance?.IsTrialRun == true;
+    public bool IsLocalTrial => localTrialSettled != null && RunStateManager.Instance?.IsFiringRange == true;
     // Local trial uses the same settlement path as a surface run, but the owner remains in the bunker.
     public void ConfigureLocalTrial(System.Action<RunSummary> settled)
     {
-        if (settled == null || RunStateManager.Instance?.IsTrialRun != true)
+        if (settled == null || RunStateManager.Instance?.IsFiringRange != true)
             throw new System.InvalidOperationException("Local settlement requires a trial and an owner.");
         localTrialSettled = settled;
         runId = RunStateManager.Instance.RunId;
@@ -49,12 +49,6 @@ public sealed class RunEndService : MonoBehaviour
     public void EndRunAfterDeath()
     {
         EndRun(RunEndReason.PlayerDied);
-    }
-
-    public void CompleteTrial()
-    {
-        if (RunStateManager.Instance?.Trial?.Result?.Reason != TrialEndReason.Completed) return;
-        EndRun(RunEndReason.TrialCompleted);
     }
 
     public void CompleteRunVictory()

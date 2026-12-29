@@ -39,7 +39,7 @@ public sealed class BunkerTrialRoom : MonoBehaviour
     private void OnDisable()
     {
         if (LocalizationService.Instance != null) LocalizationService.Instance.LanguageChanged -= RefreshLanguage;
-        if (combat != null && RunStateManager.Instance?.IsTrialRun == true)
+        if (combat != null && RunStateManager.Instance?.IsFiringRange == true)
             RunStateManager.Instance.EndRun(RunEndReason.ReturnedToBunker);
         if (combat != null) RestoreBunker();
     }
@@ -162,7 +162,7 @@ public sealed class BunkerTrialRoom : MonoBehaviour
             RestoreBunker();
             return;
         }
-        RunStateManager.Instance.BeginTrialRun(character, stage, worldRule, anomaly, firingRange: true);
+        RunStateManager.Instance.BeginFiringRange(character, stage, worldRule, anomaly);
         RunStateManager.Instance.SetLocalTrialRuntimeRoot(combat.transform);
         characters.transform.position = EntryCenter;
         characters.BindScene(hud, rewards);

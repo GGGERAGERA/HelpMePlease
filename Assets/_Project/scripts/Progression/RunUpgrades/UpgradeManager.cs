@@ -530,7 +530,7 @@ public sealed partial class UpgradeManager : MonoBehaviour
                 isChestReward: false
             );
         var run = RunStateManager.Instance;
-        if (run != null && !run.IsDevelopmentRun && !run.IsTrialRun && !TutorialController.IsTutorialSector &&
+        if (run != null && !run.IsDevelopmentRun && !run.IsFiringRange && !TutorialController.IsTutorialSector &&
             RunFlowController.Instance?.Phase == RunPhase.NormalSector &&
             (HasEarnedLevels || isChoosingUpgrade || WithinChoiceGap))
         {

@@ -237,7 +237,7 @@ public class HUDManager : MonoBehaviour
     {
         runStatsManager = RunStatsManager.Instance;
         runStateManager = RunStateManager.Instance;
-        if (runStateManager?.IsTrialRun == true) threatPanel.gameObject.SetActive(false);
+        if (runStateManager?.IsFiringRange == true) threatPanel.gameObject.SetActive(false);
 
         if (runStateManager != null && runStateManager.CurrentSector != null)
         {
@@ -318,17 +318,7 @@ public class HUDManager : MonoBehaviour
         if (runStateManager == null || runStateManager.CurrentSector == null || runFlow == null)
             return;
 
-        if (runStateManager.Trial is TrialSession trial)
-        {
-            string waveKey = trial.Wave switch
-            {
-                0 => "trial.wave.stasis",
-                1 => "trial.wave.gravity",
-                _ => "trial.wave.berserk"
-            };
-            routeProgressView.ShowObjective(trial.Wave + 1, 3, waveKey, null, runStateManager.AnomalyInventory);
-            return;
-        }
+        if (runStateManager.IsFiringRange) return;
         bool exitAvailable = false;
         var exits = ProductionSectorExit.ActiveExits;
         for (int i = 0; i < exits.Count; i++)
@@ -365,7 +355,6 @@ public class HUDManager : MonoBehaviour
             {
                 lastDisplayedTimerSecond = seconds;
                 timerText.SetText("{0}:{1:00}", seconds / 60, seconds % 60);
-                if (runStateManager?.IsTrialRun == true) RefreshRunCurrency();
             }
         }
         RunStateManager runState = RunStateManager.Instance;
@@ -446,7 +435,7 @@ public class HUDManager : MonoBehaviour
     {
         RunStateManager runState = RunStateManager.Instance;
         int amount = runState != null
-            ? runState.GetCurrentGoldReward(runState.IsTrialRun ? RunEndReason.PlayerDied : RunEndReason.ReturnedToBunker)
+            ? runState.GetCurrentGoldReward(RunEndReason.ReturnedToBunker)
             : 0;
 
         SetCurrentRunCurrency(amount);

@@ -119,7 +119,7 @@ public sealed class OrbitalRelayEvent : WorldEvent
     {
         if (!interceptRequested || spawner == null || TutorialController.IsTutorialSector) return false;
         var run = RunStateManager.Instance;
-        if (run == null || run.IsRunEnded || run.IsTrialRun || run.CurrentLevel is < 2 or > 4) return false;
+        if (run == null || run.IsRunEnded || run.IsFiringRange || run.CurrentLevel is < 2 or > 4) return false;
         // The layout already randomizes sites. Do not advance the combat or loot random stream.
         var events = spawner.SpawnedEvents;
         for (int i = 0; i < events.Count; ++i)

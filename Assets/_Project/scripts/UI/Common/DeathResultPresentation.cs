@@ -56,7 +56,7 @@ public sealed class DeathResultPresentation : MonoBehaviour
 
     private static string ChooseRetryHint(RunSummary summary)
     {
-        if (summary.IsTrial || summary.SectorNumber == RunRoute.TutorialSector || summary.GridUnlockedCells <= 0)
+        if (summary.SectorNumber == RunRoute.TutorialSector || summary.GridUnlockedCells <= 0)
             return null;
         if (RunFlowController.Instance?.FinalBoss is { } boss && boss != null)
             return boss.GetComponent<BossRocketAttack>() is { SecondPhase: true }
@@ -82,7 +82,7 @@ public sealed class DeathResultPresentation : MonoBehaviour
     {
         if (!viewValid || displayedSummary == null) return;
         if (subject != null) subjectName.text = $"{subject.LocalizedName.ToUpperInvariant()}   /   {(int)subject.Id:00}";
-        sector.text = displayedSummary.IsTrial ? string.Format(LocalizationService.EnsureExists().Get("trial.death.wave"), Mathf.Min(3, (int)displayedSummary.RunTime / TrialSession.WaveDuration + 1)) : displayedSummary.SectorNumber == RunRoute.TutorialSector ? LocalizationService.EnsureExists().Get("run.tutorialSectorLabel") : string.Format(LocalizationService.EnsureExists().Get("hud.sector"),
+        sector.text = displayedSummary.SectorNumber == RunRoute.TutorialSector ? LocalizationService.EnsureExists().Get("run.tutorialSectorLabel") : string.Format(LocalizationService.EnsureExists().Get("hud.sector"),
             Mathf.Clamp(displayedSummary.SectorNumber, 1, RunRoute.TotalSectors), RunRoute.TotalSectors);
         comment.text = retryHint == null ? AICommentGenerator.GetComment(false)
             : LocalizationService.EnsureExists().Get(retryHint);

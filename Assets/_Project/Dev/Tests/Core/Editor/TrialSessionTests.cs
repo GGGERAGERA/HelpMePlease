@@ -5,7 +5,6 @@ using UnityEditor;
 using UnityEngine.TestTools;
 using System.Collections;
 using System.Linq;
-using TMPro;
 using Subject42.Combat.Telekinetic;
 
 public sealed class TrialSessionTests
@@ -53,7 +52,7 @@ public sealed class TrialSessionTests
         Assert.That(entry.Phase, Is.EqualTo(TrialEntryPhase.Ready));
     }
 
-    [UnityTest] public IEnumerator LocalTrialEndsInSameBunkerAndSettlesOnce()
+    [UnityTest] public IEnumerator RangeExitAndDeathCloseOnceWithoutRewards()
     {
         PlayerPrefs.BeginSandbox(true);
         PlayerPrefs.SetInt(MetaProgressionManager.FirstSurfaceReturnKey, 1);
@@ -75,25 +74,23 @@ public sealed class TrialSessionTests
         var stage = AssetDatabase.LoadAssetAtPath<StageProfileData>("Assets/_Project/Data/Stages/StageProfiles/StageProfile_01.asset");
         var rule = AssetDatabase.LoadAssetAtPath<WorldRuleData>("Assets/_Project/Data/World/Rules/WorldRule_None.asset");
         var anomaly = AssetDatabase.LoadAssetAtPath<LocalAnomalyData>("Assets/_Project/Data/Anomalies/LocalAnomaly_Stasis.asset");
-        foreach (var reason in new[] { RunEndReason.PlayerDied, RunEndReason.ReturnedToBunker, RunEndReason.TrialCompleted })
+        foreach (var reason in new[] { RunEndReason.PlayerDied, RunEndReason.ReturnedToBunker })
         {
-            run.BeginTrialRun(character, stage, rule, anomaly);
-            run.Trial.Advance(reason == RunEndReason.TrialCompleted ? 90 : 37);
+            run.BeginFiringRange(character, stage, rule, anomaly);
             var owner = new GameObject("Local trial ending fixture").AddComponent<RunEndService>();
             RunSummary result = null;
             int callbacks = 0;
             owner.ConfigureLocalTrial(summary => { result = summary; callbacks++; });
             if (reason == RunEndReason.PlayerDied) owner.EndRunAfterDeath();
-            else if (reason == RunEndReason.TrialCompleted) owner.CompleteTrial();
             else owner.ReturnToBunker();
             Assert.That(callbacks, Is.EqualTo(1), "An in-place trial must settle without invoking the scene transition.");
-            Assert.That(result.EndReason, Is.EqualTo(reason));
-            Assert.That(run.IsTrialRun, Is.False);
+            Assert.That(result, Is.Null);
+            Assert.That(run.IsFiringRange, Is.False);
             Assert.That(SceneTransitionOverlay.IsTransitioning, Is.False);
             Assert.That(UnityEngine.SceneManagement.SceneManager.GetActiveScene(), Is.EqualTo(scene));
             Assert.That(actor != null, Is.True);
             Assert.That(wallet.TotalCores, Is.EqualTo(cores));
-            Assert.That(wallet.TotalGold, Is.EqualTo(gold + (reason == RunEndReason.TrialCompleted ? 30 : 10)));
+            Assert.That(wallet.TotalGold, Is.EqualTo(gold));
             owner.ReturnToBunker();
             Assert.That(callbacks, Is.EqualTo(1));
             Object.Destroy(owner.gameObject);
@@ -112,6 +109,52 @@ public sealed class TrialSessionTests
         yield return CoreTestSupport.LoadBunker();
         yield return ExercisePhysicalRoom();
         yield return new ExitPlayMode();
+    }
+
+    private static IEnumerator CaptureRange(string step)
+    {
+        yield return null;
+        yield return null;
+        System.IO.Directory.CreateDirectory("Artifacts/GeneratedQA");
+        string path = "Artifacts/GeneratedQA/range42-" + step + "-" + System.Guid.NewGuid().ToString("N") + ".png";
+        ScreenCapture.CaptureScreenshot(path);
+        yield return CoreTestSupport.Await(() => System.IO.File.Exists(path) && new System.IO.FileInfo(path).Length > 1000);
+        Debug.Log("[Range42] " + path);
+    }
+
+    private static IEnumerator MergeOnBoard(TelekineticRig rig, TelekineticItem target, TelekineticItem donor)
+    {
+        // Drive the same reserve-to-board drop and confirmation handlers as the constructor.
+        const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var type = typeof(TelekineticRig);
+        var begin = type.GetMethod("BeginHold", flags);
+        var drop = type.GetMethod("FinishHold", flags);
+        var confirm = type.GetMethod("ResolveWeaponMerge", flags);
+        var pending = type.GetField("mergeKeep", flags);
+        int level = target.Level;
+        int count = rig.Build.Reserve.Count;
+        void Offer()
+        {
+            begin.Invoke(rig, new object[] { donor, donor.Position, true, Vector2.zero });
+            drop.Invoke(rig, new object[] { Vector2.right * 100f, target.Position, true });
+            Assert.That(pending.GetValue(rig), Is.SameAs(target));
+            Assert.That(target.Level, Is.EqualTo(level));
+            Assert.That(rig.Build.Reserve.Contains(donor), Is.True);
+        }
+        Offer();
+        Assert.That(confirm.Invoke(rig, new object[] { false }), Is.False);
+        Assert.That(pending.GetValue(rig), Is.Null);
+        Assert.That(rig.Build.Reserve.Count, Is.EqualTo(count));
+        Offer();
+        if (level == 2) yield return CaptureRange(target.Kind.ToString());
+        Assert.That(confirm.Invoke(rig, new object[] { true }), Is.True);
+        Assert.That(pending.GetValue(rig), Is.Null);
+        Assert.That(target.Level, Is.EqualTo(level + 1));
+        Assert.That(rig.Build.At(target.Position), Is.SameAs(target));
+        Assert.That(rig.Build.Reserve.Contains(donor), Is.False);
+        Assert.That(rig.Build.Reserve.Count, Is.EqualTo(count - 1));
+        Assert.That(rig.Build.ValidateInventory(), Is.True);
+        Debug.Log($"[Range42] {target.Kind} {level} + {level} -> {target.Level}, cancel and confirm passed.");
     }
 
     private static IEnumerator ExercisePhysicalRoom()
@@ -142,7 +185,7 @@ public sealed class TrialSessionTests
         Assert.That(hits.Take(entryHits).Where(hit=>hit.rigidbody!=body).Select(hit=>hit.collider.name), Is.Empty, "Player can walk through the actual entrance, not just teleport inside.");
         actor.transform.position = new Vector3(-35, 0, actor.transform.position.z); body.position = new Vector2(-35, 0); Physics2D.SyncTransforms(); yield return null; yield return null;
         Assert.That(room.EntryPhase, Is.EqualTo(TrialEntryPhase.Ready));
-        Assert.That(RunStateManager.Instance.IsTrialRun, Is.False);
+        Assert.That(RunStateManager.Instance.IsFiringRange, Is.False);
         var threshold = new Vector2(-35, 5.6f);
         actor.transform.position = threshold; body.position = threshold; Physics2D.SyncTransforms(); yield return null; yield return null;
         yield return CoreTestSupport.Await(() => room.IsCombatReady);
@@ -171,17 +214,13 @@ public sealed class TrialSessionTests
         station.TestRigAimWorld = room.EntryCenter + Vector2.up * 3;
         yield return CoreTestSupport.Await(() => room.DamageDealt > 0);
         Debug.Log("[Range42] Hit confirmed");
-        System.IO.Directory.CreateDirectory("Artifacts/GeneratedQA");
-        string path = "Artifacts/GeneratedQA/range42-" + System.Guid.NewGuid().ToString("N") + ".png";
-        ScreenCapture.CaptureScreenshot(path);
-        yield return CoreTestSupport.Await(() => System.IO.File.Exists(path) && new System.IO.FileInfo(path).Length > 1000);
-        Debug.Log("[Range42] " + path);
+        yield return CaptureRange("targets");
         Assert.That(station.Interaction.OpenConstructor(), Is.True);
         var gun = build.Items.Single();
         var stock = build.Reserve.Where(item => item.Kind == TelekineticPart.Pistol).ToArray();
-        Assert.That(station.Rig.Merge(gun, stock[0]), Is.True);
+        yield return MergeOnBoard(station.Rig, gun, stock[0]);
         Assert.That(station.Rig.Merge(stock[1], stock[2]), Is.True);
-        Assert.That(station.Rig.Merge(gun, stock[1]), Is.True);
+        yield return MergeOnBoard(station.Rig, gun, stock[1]);
         Assert.That(gun.Level, Is.EqualTo(3));
         var mods = build.Reserve.Where(item => item.Kind == TelekineticPart.DMG).ToArray();
         Assert.That(mods.Length, Is.EqualTo(4));
@@ -189,10 +228,10 @@ public sealed class TrialSessionTests
         Assert.That(station.Rig.Place(TelekineticPart.DMG, slot, 3), Is.True);
         var damage = build.At(slot);
         var donors = mods.Where(item => item != damage).ToArray();
-        Assert.That(station.Rig.Merge(damage, donors[0]), Is.True);
+        yield return MergeOnBoard(station.Rig, damage, donors[0]);
         Assert.That(station.Rig.DamageFactor(gun), Is.EqualTo(1.9f).Within(.001f));
         Assert.That(station.Rig.Merge(donors[1], donors[2]), Is.True);
-        Assert.That(station.Rig.Merge(damage, donors[1]), Is.True);
+        yield return MergeOnBoard(station.Rig, damage, donors[1]);
         Assert.That(station.Rig.DamageFactor(gun), Is.EqualTo(2.6f).Within(.001f));
         station.Interaction.CloseConstructor();
         var previousDamage = room.DamageDealt;
@@ -202,7 +241,7 @@ public sealed class TrialSessionTests
         Assert.That(build.Items.Single().Level, Is.EqualTo(1));
         Assert.That(build.Reserve.Count(i => i.Kind == TelekineticPart.Pistol), Is.EqualTo(3));
         Assert.That(room.DamageDealt, Is.Zero);
-        Assert.That(RunStateManager.Instance.Trial.Elapsed, Is.Zero);
+        Assert.That(RunFlowController.Instance.SectorElapsedTime, Is.Zero);
         room.LeaveRange();
         yield return CoreTestSupport.Await(() => room.EntryPhase == TrialEntryPhase.AwaitExit && actor.activeInHierarchy);
         yield return null;
@@ -212,7 +251,7 @@ public sealed class TrialSessionTests
         Assert.That(UnityEngine.SceneManagement.SceneManager.GetActiveScene(), Is.EqualTo(scene));
         Assert.That(PlayerRuntimeReference.CachedPlayer, Is.SameAs(actor));
         Assert.That(Vector2.Distance(actor.transform.position, threshold), Is.LessThan(.5f));
-        Assert.That(RunStateManager.Instance.IsTrialRun, Is.False);
+        Assert.That(RunStateManager.Instance.IsFiringRange, Is.False);
         Assert.That(wallet.TotalGold, Is.EqualTo(gold));
         Assert.That(wallet.TotalCores, Is.EqualTo(cores));
         Assert.That(Object.FindFirstObjectByType<CharacterSpawner>(), Is.Null);
@@ -238,7 +277,7 @@ public sealed class TrialSessionTests
         Assert.That(wallet.TotalCores, Is.EqualTo(cores));
     }
 
-    [UnityTest] public IEnumerator TrialRunUsesPermanentFieldWithoutSurfaceProgress()
+    [UnityTest] public IEnumerator RangePreservesPermanentFieldAndPendingSurfaceBonus()
     {
         PlayerPrefs.BeginSandbox(true);
         PlayerPrefs.SetInt(MetaProgressionManager.FirstSurfaceReturnKey, 1);
@@ -266,6 +305,7 @@ public sealed class TrialSessionTests
         var anomaly = AssetDatabase.LoadAssetAtPath<LocalAnomalyData>("Assets/_Project/Data/Anomalies/LocalAnomaly_Stasis.asset");
         Assert.That(character != null && stage != null && rule != null && anomaly != null, Is.True);
         int gold = wallet.TotalGold, cores = wallet.TotalCores;
+        PlayerPrefs.SetInt(TrialProgression.BestKey, 37);
         PlayerPrefs.SetInt("ORBITAL_SLOT_PENDING", (int)OrbitalSlotSymbol.Gun);
         int finishes = 0, content = 0;
         System.Action<RunConfig,RunEndReason,bool> onFinish = (_,__,___) => finishes++;
@@ -273,8 +313,8 @@ public sealed class TrialSessionTests
         RunStateManager.RunFinished += onFinish; RunStateManager.ContentEventCompleted += onContent;
         try
         {
-            run.BeginTrialRun(character, stage, rule, anomaly);
-            Assert.That(run.IsTrialRun, Is.True);
+            run.BeginFiringRange(character, stage, rule, anomaly);
+            Assert.That(run.IsFiringRange, Is.True);
             Assert.That(run.SuppressPersistentProgress, Is.True);
             Assert.That(run.IsDevelopmentRun, Is.False);
             Assert.That(run.OrbitalStationState.UsesTelekineticRig, Is.True);
@@ -283,23 +323,23 @@ public sealed class TrialSessionTests
             Assert.That(run.RouteGraph, Is.Null);
             Assert.That(TutorialController.IsTutorialSector, Is.False);
             Assert.That(OrbitalSlotMachine.Pending, Is.EqualTo(OrbitalSlotSymbol.Gun));
-            run.Trial.Advance(37);
+            Assert.That(run.CanRetryCurrentRun, Is.False);
+            Assert.That(run.RestartRun(RunEndReason.ReturnedToBunker, run.RunId), Is.False);
+            Assert.That(run.IsFiringRange, Is.True);
+            Assert.That(run.GetCurrentGoldReward(RunEndReason.PlayerDied), Is.Zero);
             run.ReportCompletedEvent(null,"fake");
-            var summary = run.EndRun(RunEndReason.PlayerDied);
-            Assert.That(summary.GoldEarned, Is.EqualTo(10));
-            Assert.That(summary.RunTime, Is.EqualTo(37));
-            Assert.That(wallet.TotalGold, Is.EqualTo(gold + 10));
+            Assert.That(run.EndRun(RunEndReason.PlayerDied), Is.Null);
+            Assert.That(run.EndRun(RunEndReason.PlayerDied), Is.Null);
+            Assert.That(wallet.TotalGold, Is.EqualTo(gold));
             Assert.That(wallet.TotalCores, Is.EqualTo(cores));
             Assert.That(finishes, Is.Zero); Assert.That(content, Is.Zero);
-            Assert.That(run.EndRun(RunEndReason.PlayerDied), Is.SameAs(summary));
-            Assert.That(wallet.TotalGold, Is.EqualTo(gold + 10));
-            Assert.That(run.Trial, Is.Null);
-            run.BeginTrialRun(character, stage, rule, anomaly); run.Trial.Advance(70);
-            Assert.That(run.EndRun(RunEndReason.ReturnedToBunker).GoldEarned, Is.Zero);
+            Assert.That(run.IsFiringRange, Is.False);
+            run.BeginFiringRange(character, stage, rule, anomaly);
+            Assert.That(run.EndRun(RunEndReason.ReturnedToBunker), Is.Null);
             Assert.That(TrialProgression.BestSeconds, Is.EqualTo(37));
             Assert.That(OrbitalSlotMachine.Pending, Is.EqualTo(OrbitalSlotSymbol.Gun));
             run.BeginNewRun(character, null, stage, rule, anomaly);
-            Assert.That(run.IsTrialRun, Is.False);
+            Assert.That(run.IsFiringRange, Is.False);
             Assert.That(run.SuppressPersistentProgress, Is.False);
             Assert.That(OrbitalSlotMachine.Pending, Is.EqualTo(OrbitalSlotSymbol.None));
             run.EndRun(RunEndReason.ReturnedToBunker);
@@ -307,74 +347,6 @@ public sealed class TrialSessionTests
         }
         finally { RunStateManager.RunFinished -= onFinish; RunStateManager.ContentEventCompleted -= onContent; }
         yield break;
-    }
-
-    [Test] public void WavesAndFinishRespectElapsedTimeAndLatchOnce()
-    {
-        var trial = new TrialSession();
-        trial.Advance(29.5f);
-        Assert.That(trial.Elapsed, Is.EqualTo(29.5f));
-        Assert.That(trial.Wave, Is.Zero);
-        trial.Advance(.5f);
-        Assert.That(trial.Wave, Is.EqualTo(1));
-        trial.Advance(0f); // paused clock cannot advance
-        Assert.That(trial.Elapsed, Is.EqualTo(30f));
-        trial.Advance(30);
-        Assert.That(trial.Wave, Is.EqualTo(2));
-        trial.Advance(100);
-        Assert.That(trial.Elapsed, Is.EqualTo(90));
-        Assert.That(trial.Result?.Reason, Is.EqualTo(TrialEndReason.Completed));
-        Assert.That(trial.Finish(TrialEndReason.Died).Reason, Is.EqualTo(TrialEndReason.Completed));
-        Assert.That(trial.Result?.SurvivedSeconds, Is.EqualTo(90));
-    }
-
-    [Test] public void DeathPaysOnlyNewMilestonesAndCancelCannotFarmWallet()
-    {
-        PlayerPrefs.BeginSandbox(true);
-        PlayerPrefs.SetInt(MetaProgressionManager.FirstSurfaceReturnKey, 1);
-        var root = new GameObject("Trial wallet fixture");
-        try
-        {
-            var wallet = root.AddComponent<CurrencyManager>();
-            wallet.AddGoldExact(50);
-            TrialResult Finish(int seconds, TrialEndReason reason)
-            { var trial = new TrialSession(); trial.Advance(seconds); return trial.Finish(reason); }
-            var first = Finish(37, TrialEndReason.Died);
-            Assert.That(TrialProgression.TrySettle(first, wallet, out var paid), Is.True);
-            Assert.That(paid.Gold, Is.EqualTo(10)); Assert.That(paid.BestSeconds, Is.EqualTo(37));
-            Assert.That(wallet.TotalGold, Is.EqualTo(60)); Assert.That(PlayerPrefs.GetInt("TOTAL_GOLD"), Is.EqualTo(60));
-            Assert.That(TrialProgression.TrySettle(first, wallet, out var repeat), Is.True);
-            Assert.That(repeat.Gold, Is.Zero); Assert.That(repeat.NewRecord, Is.False);
-            Assert.That(TrialProgression.TrySettle(Finish(89,TrialEndReason.Cancelled), wallet, out var cancel), Is.True);
-            Assert.That(cancel.Gold, Is.Zero); Assert.That(TrialProgression.BestSeconds, Is.EqualTo(37));
-            Assert.That(TrialProgression.TrySettle(Finish(65,TrialEndReason.Died), wallet, out var next), Is.True);
-            Assert.That(next.Gold, Is.EqualTo(10));
-            Assert.That(TrialProgression.TrySettle(Finish(90,TrialEndReason.Completed), wallet, out var full), Is.True);
-            Assert.That(full.Gold, Is.EqualTo(10)); Assert.That(wallet.TotalGold, Is.EqualTo(80));
-            Assert.That(PlayerPrefs.GetInt(TrialProgression.BestKey), Is.EqualTo(90));
-            Assert.That(TrialProgression.TrySettle(Finish(90,TrialEndReason.Completed), wallet, out var replay), Is.True);
-            Assert.That(replay.Gold, Is.Zero); Assert.That(wallet.TotalGold, Is.EqualTo(80));
-            Assert.That(wallet.TotalCores, Is.Zero);
-        }
-        finally { Object.DestroyImmediate(root); PlayerPrefs.EndSandbox(); }
-    }
-
-    [Test] public void OverflowDoesNotCommitBestTimeWithoutItsGold()
-    {
-        PlayerPrefs.BeginSandbox(true);
-        PlayerPrefs.SetInt(MetaProgressionManager.FirstSurfaceReturnKey, 1);
-        var root = new GameObject("Trial overflow fixture");
-        try
-        {
-            var wallet = root.AddComponent<CurrencyManager>(); wallet.AddGoldExact(int.MaxValue);
-            var trial = new TrialSession(); trial.Advance(35); var result = trial.Finish(TrialEndReason.Died);
-            Assert.That(TrialProgression.TrySettle(result,wallet,out _), Is.False);
-            Assert.That(TrialProgression.BestSeconds, Is.Zero);
-            Assert.That(wallet.TryChangeGoldExact(-100,()=>{}), Is.True);
-            Assert.That(TrialProgression.TrySettle(result,wallet,out var paid), Is.True);
-            Assert.That(paid.Gold, Is.EqualTo(10)); Assert.That(TrialProgression.BestSeconds, Is.EqualTo(35));
-        }
-        finally { Object.DestroyImmediate(root); PlayerPrefs.EndSandbox(); }
     }
 }
 #endif
