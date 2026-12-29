@@ -77,6 +77,7 @@ public class CharacterMovement2D : MonoBehaviour, IAnomalyExternalVelocity
     public Vector2 LastMoveDirection => lastMoveDirection;
     public bool HasMovementInput => moveInput.sqrMagnitude > .01f;
     public float MeasuredMovementSpeed => measuredMovementSpeed;
+    public Vector2 MeasuredVelocity { get; private set; }
 
     // Optional input ownership; physics, animation and status effects remain here.
     public System.Func<Vector2> MovementIntent { get; set; }
@@ -307,15 +308,22 @@ public class CharacterMovement2D : MonoBehaviour, IAnomalyExternalVelocity
 
     private void FixedUpdate()
     {
-        if (SceneTransitionOverlay.IsTransitioning) { if (rb != null) rb.linearVelocity = Vector2.zero; return; }
+        if (SceneTransitionOverlay.IsTransitioning)
+        {
+            if (rb != null) rb.linearVelocity = Vector2.zero;
+            MeasuredVelocity = Vector2.zero;
+            return;
+        }
         if (rb == null)
             return;
 
         // Accelerated simulations can run several physics steps per rendered frame.
-        float travelled = Vector2.Distance(previousPhysicsPosition, rb.position);
+        Vector2 displacement = rb.position - previousPhysicsPosition;
+        float travelled = displacement.magnitude;
         previousPhysicsPosition = rb.position;
         // MovePosition clears its temporary velocity after simulation. Animate the
         // completed displacement instead, including collision response, not input intent.
+        MeasuredVelocity = travelled < 2f ? displacement / Time.fixedDeltaTime : Vector2.zero;
         measuredMovementSpeed = travelled < 2f ? travelled / Time.fixedDeltaTime : 0f;
         // Measure completed physics movement; holding a wall or teleporting is not walking.
         if (hadMovementIntent && travelled > 0f && travelled < 2f) Travelled?.Invoke(travelled);
@@ -471,6 +479,7 @@ public class CharacterMovement2D : MonoBehaviour, IAnomalyExternalVelocity
         moveInput = Vector2.zero;
         currentVelocity = Vector2.zero;
         measuredMovementSpeed = 0f;
+        MeasuredVelocity = Vector2.zero;
         if (animator != null) animator.SetFloat("Speed", 0f);
         dashDirection = Vector2.zero;
         dashTimeRemaining = 0f;

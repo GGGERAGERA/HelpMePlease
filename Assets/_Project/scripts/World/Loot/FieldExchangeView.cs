@@ -88,7 +88,7 @@ internal sealed class FieldExchangeView
         Fill(new Rect(x, 100, 280, 180), Slate);
         Label(new Rect(x, 110, 280, 24), caption, 16, color);
         rig.DrawIcon(new Rect(x+92, 146, 96, 66), item);
-        Label(new Rect(x+6, 220, 268, 35), TelekineticBuild.LocalizedLabel(item) + " I", 20, Color.white);
+        Label(new Rect(x+6, 220, 268, 35), TelekineticBuild.LocalizedLabel(item).ToUpperInvariant() + " I", 20, Color.white);
     }
 
     private bool Button(Rect rect, string title, bool primary)

@@ -3,7 +3,8 @@ using UnityEngine;
 [DefaultExecutionOrder(110)]
 public sealed class PixelWeatherParticles : MonoBehaviour
 {
-    public enum Kind { Snow, Rain, Wind, WarningRing }
+    public enum Kind { Snow, Rain, Wind, WarningRing, LeadWarning }
+    public bool IsLeadWarning => kind == Kind.LeadWarning;
     private ParticleSystem source;
     private ParticleSystemRenderer sourceRenderer;
     private ParticleSystem.Particle[] particles = new ParticleSystem.Particle[0];
@@ -22,7 +23,12 @@ public sealed class PixelWeatherParticles : MonoBehaviour
         foreach (var system in root.GetComponentsInChildren<ParticleSystem>(true))
         {
             var adapter = system.GetComponent<PixelWeatherParticles>();
-            if (adapter != null) continue;
+            if (adapter != null)
+            {
+                // Both hands draw from the same pool. Reset the warning on every checkout.
+                if (kind is Kind.LeadWarning or Kind.WarningRing) adapter.kind = kind;
+                continue;
+            }
             adapter = system.gameObject.AddComponent<PixelWeatherParticles>();
             adapter.source = system;
             adapter.sourceRenderer = system.GetComponent<ParticleSystemRenderer>();
@@ -91,8 +97,19 @@ public sealed class PixelWeatherParticles : MonoBehaviour
             float worldSize = particle.GetCurrentSize(source) * sizeScale;
             int size = Mathf.Clamp(Mathf.RoundToInt(worldSize * PixelEffectMesh.Ppu), 1, 8);
             int x = Mathf.FloorToInt(p.x * PixelEffectMesh.Ppu), y = Mathf.FloorToInt(p.y * PixelEffectMesh.Ppu);
-            if (kind == Kind.WarningRing)
+            if (kind is Kind.WarningRing or Kind.LeadWarning)
             {
+                if (IsLeadWarning)
+                {
+                    color = new Color(1f, .73f, .16f, color.a);
+                    // Fixed hollow diamond at the locked impact point, independent of the expanding edge.
+                    for (int d = -3; d <= 3; d++)
+                    {
+                        int dy = 3 - Mathf.Abs(d);
+                        raster.Cell(x + d, y + dy, p.z, color);
+                        raster.Cell(x + d, y - dy, p.z, color);
+                    }
+                }
                 float radius = Mathf.Max(1, Mathf.Round(worldSize * PixelEffectMesh.Ppu * 0.5f));
                 // Plot the ring perimeter, keeping work proportional to circumference.
                 int samples = Mathf.CeilToInt(radius * Mathf.PI * 4);

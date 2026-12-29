@@ -56,6 +56,7 @@ public sealed class BossRocketAttack : MonoBehaviour
     }
     private PlayerHealth player;
     private Rigidbody2D playerBody;
+    private CharacterMovement2D playerMovement;
     private float timer;
     private bool preparing;
     private bool attackTriggered;
@@ -107,6 +108,7 @@ public sealed class BossRocketAttack : MonoBehaviour
             cachedTarget = chase.Target;
             player = cachedTarget != null ? cachedTarget.GetComponent<PlayerHealth>() : null;
             playerBody = cachedTarget != null ? cachedTarget.GetComponent<Rigidbody2D>() : null;
+            playerMovement = cachedTarget != null ? cachedTarget.GetComponent<CharacterMovement2D>() : null;
         }
         if (!CombatAllowed())
         {
@@ -255,6 +257,10 @@ public sealed class BossRocketAttack : MonoBehaviour
             muzzle.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
             muzzle.Play(false);
         }
+        // MovePosition clears linearVelocity after simulation. Sample the completed step,
+        // including collisions, once for both hands. Other target types still use physics.
+        Vector2 velocity = playerMovement != null ? playerMovement.MeasuredVelocity :
+            playerBody != null ? playerBody.linearVelocity : Vector2.zero;
         Vector2 firstOffset = Vector2.zero;
         float spread = Mathf.Max(0.01f, TargetSpreadRadius);
         for (int i = 0; i < 2; i++)
@@ -268,15 +274,16 @@ public sealed class BossRocketAttack : MonoBehaviour
                     ? -firstOffset.normalized * spread : Vector2.right * spread;
             }
             // Keep the existing warning and fall time. Only the second impact leads the player.
-            if (SecondPhase && i == 1 && playerBody != null && playerBody.linearVelocity.sqrMagnitude > .25f)
-                offset = playerBody.linearVelocity.normalized * (ExplosionRadius + .5f);
+            bool leadsPlayer = SecondPhase && i == 1 && velocity.sqrMagnitude > .25f;
+            if (leadsPlayer)
+                offset = velocity.normalized * (ExplosionRadius + .5f);
             Vector3 point = target + (Vector3)offset;
             Transform muzzle = i == 0 ? leftMuzzle : rightMuzzle;
             Vector3 origin = muzzle.position;
             float minDelay = Mathf.Max(.01f, Mathf.Min(RocketFallDelayMin, RocketFallDelayMax));
             float maxDelay = Mathf.Max(minDelay, Mathf.Max(RocketFallDelayMin, RocketFallDelayMax));
             rocketRunner.Launch(point, origin, Random.Range(minDelay, maxDelay),
-                Mathf.Max(.05f, RocketFallDuration), ExplosionRadius);
+                Mathf.Max(.05f, RocketFallDuration), ExplosionRadius, leadsPlayer);
         }
     }
 

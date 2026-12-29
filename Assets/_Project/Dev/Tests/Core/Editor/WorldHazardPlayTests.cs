@@ -60,15 +60,19 @@ public sealed class WorldHazardPlayTests
         var rocket = AssetDatabase.LoadAssetAtPath<GameObject>(Fx + "p_fxRocket1.prefab");
         var marker = AssetDatabase.LoadAssetAtPath<GameObject>(Fx + "fx_BossTaget1.prefab");
         var explosion = AssetDatabase.LoadAssetAtPath<GameObject>(Fx + "fx_BomberExplosion.prefab").GetComponent<ParticleSystem>();
-        using var runner = new RocketAttackRunner(owner, rocket, marker, explosion);
+        Assert.That(rocket && marker && explosion, Is.True, "Flight prefabs must exist.");
+        var runner = new RocketAttackRunner(owner, rocket, marker, explosion);
         int markerId = 0, rocketId = 0, impactId = 0;
         yield return null;
         for (int round = 0; round < 3; round++)
         {
             Assert.That(health != null, Is.True, $"Lost the scene player before rocket {round}, scene={UnityEngine.SceneManagement.SceneManager.GetActiveScene().name}, playing={Application.isPlaying}");
             float hp = health.CurrentHealth;
-            Assert.That(runner.Launch(Vector3.zero, Vector3.left * 8f, .8f, .4f, 2f), Is.True);
+            Assert.That(runner.Launch(Vector3.zero, Vector3.left * 8f, .8f, .4f, 2f, leadsPlayer: round == 1), Is.True);
             var warning = ActiveFx(marker.name).Single();
+            var rings = warning.GetComponentsInChildren<PixelWeatherParticles>(true);
+            Assert.That(rings, Is.Not.Empty);
+            Assert.That(rings.All(r => r.IsLeadWarning == (round == 1)), "Reused rings must forget the prior shot.");
             if (round == 0) markerId = warning.GetInstanceID();
             Assert.That(warning.GetInstanceID(), Is.EqualTo(markerId));
             Assert.That(warning.transform.localScale.x, Is.EqualTo(4f));
@@ -114,7 +118,7 @@ public sealed class WorldHazardPlayTests
         runner.Tick(2.1f, 14f, 2f, 25, () => true, true);
         Assert.That(health.CurrentHealth, Is.EqualTo(1f).Within(.0001f));
         Assert.That(health.IsDead, Is.False);
-        runner.Cancel();
+        runner.Dispose();
     }
 
     [UnityTest]

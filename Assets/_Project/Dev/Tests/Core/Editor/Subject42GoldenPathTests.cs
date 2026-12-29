@@ -983,7 +983,7 @@ public sealed class Subject42GoldenPathTests
                 var field = build.Items.ToArray();
                 var beforeGold = CurrencyManager.Instance.TotalGold;
                 Assert.That(exchange.TryOpen(), Is.False, "Opening from spawn must fail.");
-                body.position = exchange.transform.position;
+                body.position = exchange.transform.position + Vector3.left * 1.65f;
                 Physics2D.SyncTransforms();
                 yield return null;
                 yield return Capture("exchange-site");
@@ -1124,11 +1124,18 @@ public sealed class Subject42GoldenPathTests
             Assert.That(attack.State, Is.EqualTo(BossRocketAttack.AttackState.Chasing));
             Assert.That(attack.PendingRocketCount, Is.Zero, "A lifted weapon is not a launch.");
             Assert.That(boss.GetComponent<EnemyChaseMovement>().IsAttackPaused, Is.False);
+            var mover = player.SpawnedPlayer.GetComponent<CharacterMovement2D>();
+            var previousDirection = mover.DirectionalInputFilter;
+            mover.DirectionalInputFilter = _ => Vector2.right;
             float thresholdAt = Time.time;
             boss.TakeDamage(boss.CurrentHealth - boss.MaxHealth * .49f, boss.transform.position);
             yield return CoreTestSupport.Await(() => attack.SecondPhase);
             Assert.That(attack.IsBurstActive, Is.True, "Start preparing without the old chase cooldown.");
             yield return CoreTestSupport.Await(() => attack.PendingRocketCount > 0);
+            mover.DirectionalInputFilter = previousDirection;
+            var phaseWarnings = Object.FindObjectsByType<PixelWeatherParticles>(FindObjectsSortMode.None);
+            Debug.Log($"[Lead42] step={mover.MeasuredVelocity:F2} physics={mover.GetComponent<Rigidbody2D>().linearVelocity:F2} lead={phaseWarnings.Count(w => w.IsLeadWarning)}");
+            Assert.That(phaseWarnings.Any(w => w.IsLeadWarning), "The moving target must have a distinct lead marker.");
             float response = Time.time - thresholdAt;
             Debug.Log($"[Guardian42] threshold to launch {response:F3}s");
             Assert.That(response, Is.LessThan(attack.PreAttackDuration), "Do not replay an already visible wind-up.");
@@ -1138,6 +1145,8 @@ public sealed class Subject42GoldenPathTests
             Assert.That(MarkerVisible(bossMarker), Is.False, "Defeated boss marker must hide immediately.");
             Assert.That(RunFlowController.Instance.IsVictoryConfirmed, Is.True);
             Assert.That(attack.PendingRocketCount, Is.Zero);
+            Assert.That(Object.FindObjectsByType<PixelWeatherParticles>(FindObjectsSortMode.None)
+                .Any(w => w.IsLeadWarning), Is.False, "No lead warning after victory.");
             var view = Object.FindFirstObjectByType<RunMessageView>();
             Assert.That(Field<string>(view, "displayedTitleKey"), Is.EqualTo("guardian.defeated"));
             var resultText = Field<TextMeshProUGUI>(view, "titleText");

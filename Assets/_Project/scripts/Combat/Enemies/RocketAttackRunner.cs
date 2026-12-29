@@ -45,7 +45,7 @@ public sealed class RocketAttackRunner : IDisposable
         impacts.Capacity = Mathf.Max(impacts.Capacity, prewarmImpacts);
     }
 
-    public bool Launch(Vector3 target, Vector3? origin, float delay, float duration, float radius)
+    public bool Launch(Vector3 target, Vector3? origin, float delay, float duration, float radius, bool leadsPlayer = false)
     {
         using var profilerScope = LaunchProfile.Auto();
         if (!IsReady) return false;
@@ -53,7 +53,7 @@ public sealed class RocketAttackRunner : IDisposable
             duration = Mathf.Max(.05f, duration), launchStart = origin ?? target };
         shot.marker = markers.Get(target, Quaternion.identity, configurePresentation: item =>
         {
-            ExplosionWarningVisual.Configure(item.gameObject, radius, shot.delay + shot.duration, pixelWarnings);
+            ExplosionWarningVisual.Configure(item.gameObject, radius, shot.delay + shot.duration, pixelWarnings, leadsPlayer);
             foreach (var ps in item.GetComponentsInChildren<ParticleSystem>(true))
             {
                 ps.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
