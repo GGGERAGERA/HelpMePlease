@@ -195,6 +195,21 @@ public sealed class RunStateManager : MonoBehaviour
             catch (System.Exception error) { Debug.LogException(error); }
         }
     }
+    public int ExchangeSector { get; private set; }
+    public bool ExchangeUsed { get; private set; }
+
+    internal bool CanExchange => !runEnded && !lifecycleBusy && !ExchangeUsed &&
+        ExchangeSector is >= 2 and <= 4 && CurrentLevel == ExchangeSector;
+
+    internal bool TryExchange(int id, Subject42.Combat.Telekinetic.TelekineticBuild.ExchangeOffer offer,
+        Subject42.Combat.Telekinetic.TelekineticItem payment)
+    {
+        if (!IsActiveRun(id) || !CanExchange || offer == null ||
+            !offer.TryAccept(OrbitalStationState?.Telekinetic, payment)) return false;
+        ExchangeUsed = true;
+        return true;
+    }
+
     public int ProductionRewardChestSectorNumber =>
         productionRewardChestSectorNumber;
     public bool ProductionRewardChestSpawned => productionRewardChestSpawned;
@@ -424,6 +439,11 @@ public sealed class RunStateManager : MonoBehaviour
                 ? UnityEngine.Random.Range(1, 4)
                 : 0;
         productionRewardChestSpawned = false;
+
+        // Use an independent draw so the exchange never shifts enemy or reward rolls.
+        ExchangeSector = productionRewardChestSectorNumber == 0 ? 0 :
+            new System.Random(GameplayRandom.IsActive ? GameplayRandom.Seed : System.Guid.NewGuid().GetHashCode()).Next(2, 5);
+        ExchangeUsed = false;
 
         // Restart can begin before the current gameplay scene is unloaded.
         // Treat its scene-local stats as belonging to the previous run until
@@ -1048,6 +1068,8 @@ public sealed class RunStateManager : MonoBehaviour
         completedLevels = 0;
         completedLevelRewardMultiplierTotal = 0f;
         lastCompletedSectorNumber = 0;
+        ExchangeSector = 0;
+        ExchangeUsed = false;
         productionRewardChestSectorNumber = 0;
         productionRewardChestSpawned = false;
         lastCommittedStatsId = 0;

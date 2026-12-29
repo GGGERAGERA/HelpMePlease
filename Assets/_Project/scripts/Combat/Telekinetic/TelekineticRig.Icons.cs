@@ -46,7 +46,7 @@ namespace Subject42.Combat.Telekinetic
                 graded == icon.Sprite ? QualityColor(item.Level) : Color.white, graded != icon.Sprite);
         }
 
-        private void DrawIcon(Rect rect, TelekineticPart kind) => DrawIcon(rect, GetItemIcon(kind));
+        internal void DrawIcon(Rect rect, TelekineticPart kind) => DrawIcon(rect, GetItemIcon(kind));
         private void DrawIcon(Rect rect, TelekineticItem item) => DrawIcon(rect, GetItemIcon(item));
         private static void DrawIcon(Rect rect, OrbitalRewardIconResolver.Icon icon)
         {

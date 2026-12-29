@@ -106,6 +106,12 @@ public sealed class ProductionExplorationSectorController : MonoBehaviour
 
     private void ReleaseRunScene()
     {
+        if (Exchange != null)
+        {
+            Exchange.gameObject.SetActive(false);
+            Destroy(Exchange.gameObject);
+            Exchange = null;
+        }
         ClearOwnedSites();
         if (tutorialRelay != null)
         {
@@ -315,6 +321,7 @@ public sealed class ProductionExplorationSectorController : MonoBehaviour
         propScatter.Regenerate();
 
         SpawnPortalPair();
+        PlaceExchange();
         threatController.Initialize(config.ThreatConfig, enemySpawner);
 
         Debug.Log(
@@ -324,6 +331,45 @@ public sealed class ProductionExplorationSectorController : MonoBehaviour
             $"Exit at {exitPosition}."
         );
         return true;
+    }
+
+    internal FieldExchange Exchange { get; private set; }
+
+    private void PlaceExchange()
+    {
+        var run = RunStateManager.Instance;
+        if (run == null || run.ExchangeUsed || run.ExchangeSector == 0 || run.ExchangeSector != run.CurrentLevel) return;
+        var player = PlayerRuntimeReference.ResolvePlayerTransform(forceLookup: true);
+        if (!player) return;
+        var rng = new System.Random(GameplayRandom.IsActive ? GameplayRandom.Seed : System.Guid.NewGuid().GetHashCode());
+        var occupied = new List<Vector2>();
+        foreach (var node in resourceNodes) if (node) occupied.Add(node.transform.position);
+        foreach (var chest in ownedRewardChests) if (chest) occupied.Add(chest.transform.position);
+        foreach (var obstacle in spawnedBreakables) if (obstacle) occupied.Add(obstacle.transform.position);
+        if (PortalPair) { occupied.Add(PortalPair.PositionA); occupied.Add(PortalPair.PositionB); }
+        Physics2D.SyncTransforms();
+        var filter = new ContactFilter2D { useTriggers = false };
+        for (int i = 0; i < 128; i++)
+        {
+            float angle = (float)rng.NextDouble() * 2f * Mathf.PI;
+            float radius = Mathf.Lerp(6f, 13f, (float)rng.NextDouble());
+            Vector2 point = (Vector2)player.position + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
+            if (!IsBreakablePositionValid(point, player.position, breakableNormalSitePositions,
+                breakableSpecialSitePosition, breakableExitPosition, occupied, 5f, 1f) ||
+                Physics2D.OverlapCircle(point, 1.2f, filter, breakableOverlapBuffer) != 0 ||
+                occupied.Exists(p => (point - p).sqrMagnitude < 9f)) continue;
+            bool tooClose = false;
+            foreach (var site in eventSpawner.SpawnedEvents)
+                if (site && Vector2.Distance(point, site.transform.position) < 4f) { tooClose = true; break; }
+            if (tooClose) continue;
+            var root = new GameObject("Field Exchange");
+            root.transform.SetParent(transform, false);
+            root.transform.position = point;
+            Exchange = root.AddComponent<FieldExchange>();
+            Exchange.Initialize(run, player);
+            return;
+        }
+        Debug.LogWarning("[FieldExchange] No safe position near the entrance.", this);
     }
 
     public ProductionPortalPair PortalPair { get; private set; }

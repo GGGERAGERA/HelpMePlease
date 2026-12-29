@@ -268,6 +268,16 @@ public sealed class TacticalMapHUD : MonoBehaviour
             }
         }
 
+        var exchange = ProductionExplorationSectorController.ActiveInstance?.Exchange;
+        if (hasBounds && exchange != null && exchange.isActiveAndEnabled)
+        {
+            var marker = GetMarker(eventMarkers, eventCount++, eventPrefab, eventRoot);
+            marker.Rect.anchoredPosition = WorldToMap(exchange.transform.position);
+            marker.Rect.localRotation = Quaternion.identity;
+            marker.Rect.sizeDelta = new Vector2(portalSize.x * 1.35f, portalSize.y);
+            SetMarkerStyle(marker, FieldExchange.Accent, Color.white);
+        }
+
         var portals = ProductionExplorationSectorController.ActiveInstance?.PortalPair;
         if (hasBounds && portals != null && portals.isActiveAndEnabled)
         {
