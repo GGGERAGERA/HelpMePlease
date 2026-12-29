@@ -35,15 +35,27 @@ public sealed class BunkerTrialRoom : MonoBehaviour
     public bool IsCombatReady => ready && combat != null && characters != null && characters.Station is { IsInitialized: true } &&
         modifiers != null && modifiers.IsInitialized && hud != null && hud.IsPlayerBound;
 
-    private void OnEnable() => LocalizationService.EnsureExists().LanguageChanged += RefreshLanguage;
+    // Room access can disable this component before its first OnEnable.
+    private void Awake()
+    {
+        if (roomLabel != null) roomLabel.enabled = enabled;
+    }
+
+    private void OnEnable()
+    {
+        if (roomLabel != null) roomLabel.enabled = true;
+        LocalizationService.EnsureExists().LanguageChanged += RefreshLanguage;
+        RefreshLanguage(default);
+    }
     private void OnDisable()
     {
+        if (roomLabel != null) roomLabel.enabled = false;
         if (LocalizationService.Instance != null) LocalizationService.Instance.LanguageChanged -= RefreshLanguage;
         if (combat != null && RunStateManager.Instance?.IsFiringRange == true)
             RunStateManager.Instance.EndRun(RunEndReason.ReturnedToBunker);
         if (combat != null) RestoreBunker();
     }
-    private void Start() { gate.SetActive(false); RefreshLanguage(default); }
+    private void Start() => gate.SetActive(false);
     private void RefreshLanguage(GameLanguage _)
     {
         if (roomLabel == null) return;

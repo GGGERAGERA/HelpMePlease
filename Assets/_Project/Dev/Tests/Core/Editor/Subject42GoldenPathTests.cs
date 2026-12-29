@@ -150,6 +150,9 @@ public sealed class Subject42GoldenPathTests
         var hud = Object.FindFirstObjectByType<BunkerHudView>();
         var label = Field<TMPro.TMP_Text>(hud, "objectiveTitle");
         yield return Capture("guide-door");
+        var range = Object.FindFirstObjectByType<BunkerTrialRoom>();
+        Assert.That(Field<TMPro.TMP_Text>(range, "roomLabel").isActiveAndEnabled, Is.False,
+            "The locked room sign must not show through the fog.");
         Assert.That(label.text, Does.Contain("ВЫЛАЗКА"));
         Assert.That(CurrencyManager.Instance.TryGrantCoresOnce("test/guide", 4, () => { }), Is.True);
         yield return null;
@@ -1184,7 +1187,9 @@ public sealed class Subject42GoldenPathTests
         var access = Object.FindObjectsByType<BunkerRoomAccess>(FindObjectsSortMode.None)
             .Single(room => room.RoomId == BunkerRoomId.Trial);
         Assert.That(access.Unlocked && Field<BunkerGateVisual>(access, "gate").IsUnlocked, Is.True);
-        Assert.That(Object.FindFirstObjectByType<BunkerTrialRoom>().isActiveAndEnabled, Is.True);
+        var range = Object.FindFirstObjectByType<BunkerTrialRoom>();
+        Assert.That(range.isActiveAndEnabled, Is.True);
+        Assert.That(Field<TMPro.TMP_Text>(range, "roomLabel").isActiveAndEnabled, Is.True);
         Debug.Log($"[Range42] Unlocked after {reason}.");
         Assert.That(station == null && power == null, Is.True, "Previous combat objects survived unloading MVP.");
         var agents = (System.Collections.Generic.List<EnemyMovement>)typeof(CrowdSteeringRuntime)
