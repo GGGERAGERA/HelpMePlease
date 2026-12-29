@@ -370,6 +370,7 @@ public sealed class Subject42GoldenPathTests
 
     private static IEnumerator ExerciseEasyOpening()
     {
+        if (Subject42CombatProbe.Requested) Subject42CombatProbe.Attach();
         GameplayRandom.Begin(49);
         Object.FindFirstObjectByType<StartScreenController>().Begin();
         yield return AwaitBunker();

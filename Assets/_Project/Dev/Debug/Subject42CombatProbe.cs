@@ -2,6 +2,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.Profiling;
+using Unity.Profiling;
 using UnityEngine.SceneManagement;
 
 // Opt-in QA only. No UI, saved components, input overrides or timing changes.
@@ -81,7 +82,7 @@ public sealed class Subject42CombatProbe : MonoBehaviour
         public long AllocatedBytes;
 
         public override string ToString() => FormattableString.Invariant(
-            $"frame={Frame} t={SectorTime:F2} unityMs={UnityMs:F2} lateToLateMs={WallMs:F2} lateToUpdateMs={ToUpdateMs:F2} updateToLateMs={WallMs-ToUpdateMs:F2} threadCpuMs={ThreadCpuMs:F2} gc={Collections} allocated={AllocatedBytes} enemies={Enemies}");
+            $"frame={Frame} t={SectorTime:F2} unityMs={UnityMs:F2} lateToLateMs={WallMs:F2} lateToUpdateMs={ToUpdateMs:F2} updateToLateMs={WallMs-ToUpdateMs:F2} threadCpuMs={ThreadCpuMs:F2} gc={Collections} unityFrameBytes={AllocatedBytes} enemies={Enemies}");
     }
 
     public struct Peak
@@ -163,7 +164,15 @@ public sealed class Subject42CombatProbe : MonoBehaviour
     private readonly Peaks peaks = new Peaks();
     private const double CpuTicksPerMs = TimeSpan.TicksPerMillisecond;
     private static double Ms(long ticks) => ticks * 1000d / System.Diagnostics.Stopwatch.Frequency;
-    private long updateAt, lastLate, lastCpu, lastAllocated;
+    private long updateAt, lastLate, lastCpu;
+    // Unity's Mono can return zero even for known allocations via the .NET
+    // thread counter. This marker covers the last completed Unity frame.
+    private ProfilerRecorder allocatedInFrame;
+    private long peakAllocated = -1;
+    private void Awake()
+    {
+        allocatedInFrame = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame", 1);
+    }
     private int updateFrame, lastCollections;
     private float lastSectorTime;
 
@@ -238,24 +247,24 @@ public sealed class Subject42CombatProbe : MonoBehaviour
         // a pause, transition, speed change, loss of focus or a phase boundary.
         long late = System.Diagnostics.Stopwatch.GetTimestamp();
         long cpu = ThreadCpuTicks();
-        long allocated = GC.GetAllocatedBytesForCurrentThread();
         int collections = GC.CollectionCount(0);
         if (lastFrame + 1 == Time.frameCount && updateFrame == Time.frameCount)
         {
             frames.Add(Time.unscaledDeltaTime, previousEnemies);
+            long allocated = allocatedInFrame.Valid && allocatedInFrame.Count > 0 ? allocatedInFrame.LastValue : -1;
+            peakAllocated = Math.Max(peakAllocated, allocated);
             peaks.Add(new Interval
             {
                 Frame = Time.frameCount, SectorTime = lastSectorTime, Enemies = previousEnemies,
                 UnityMs = Time.unscaledDeltaTime * 1000d,
                 WallMs = Ms(late - lastLate), ToUpdateMs = Ms(updateAt - lastLate),
                 ThreadCpuMs = cpu < 0 || lastCpu < 0 ? -1 : (cpu - lastCpu) / CpuTicksPerMs,
-                Collections = collections - lastCollections, AllocatedBytes = allocated - lastAllocated
+                Collections = collections - lastCollections, AllocatedBytes = allocated
             });
         }
         lastSectorTime = flow.SectorElapsedTime;
         lastLate = late;
         lastCpu = cpu;
-        lastAllocated = allocated;
         lastCollections = collections;
         previousEnemies = EnemyHealth.ActiveInstances.Count;
         lastFrame = Time.frameCount;
@@ -269,12 +278,17 @@ public sealed class Subject42CombatProbe : MonoBehaviour
         else if (phase == 1) FirstPhaseFrames += frames.Count;
         else if (sector == 5) SectorFiveFrames += frames.Count;
         else if (sector == 4) SectorFourFrames += frames.Count;
-        Debug.Log(FormattableString.Invariant($"[DemoFrames] run={runId} sector={sector} boss={phase} size={width}x{height} n={frames.Count} seconds={frames.Seconds:F3} fps={frames.Count / frames.Seconds:F1} p95CeilMs={frames.P95()} worstMs={frames.WorstMs:F2} over33ms={frames.Over33} clockOver33ms={peaks.WallOver33} peakEnemies={frames.PeakEnemies}"));
+        Debug.Log(FormattableString.Invariant($"[DemoFrames] run={runId} sector={sector} boss={phase} size={width}x{height} n={frames.Count} seconds={frames.Seconds:F3} fps={frames.Count / frames.Seconds:F1} p95CeilMs={frames.P95()} worstMs={frames.WorstMs:F2} over33ms={frames.Over33} clockOver33ms={peaks.WallOver33} maxUnityFrameBytes={peakAllocated} peakEnemies={frames.PeakEnemies}"));
         peaks.Report(runId, sector, phase);
         peaks.Clear();
+        peakAllocated = -1;
         frames.Clear();
     }
 
-    private void OnDestroy() => Flush();
+    private void OnDestroy()
+    {
+        if (allocatedInFrame.Valid) allocatedInFrame.Dispose();
+        Flush();
+    }
 }
 #endif
