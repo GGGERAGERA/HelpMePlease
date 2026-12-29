@@ -346,7 +346,10 @@ public sealed class RunFlowController : MonoBehaviour
         RegisterCurrentLevelCompletion();
         run.RegisterCompletedLevel(rewardTarget);
         if (finalSector)
+        {
+            worldEventSpawner?.CloseForFinalBoss();
             yield return FinalBossRoutine();
+        }
         else if (!levelChoiceManager.TryShowChoices())
             Debug.LogError("[RunFlowController] Could not show the next route choices.", this);
     }

@@ -73,6 +73,7 @@ public class WorldEventSpawner : MonoBehaviour
     private readonly HashSet<WorldEvent> warnedUnsupportedEventPrefabs = new();
     private readonly HashSet<WorldEvent> siteRewardSuppressedEvents = new();
     private bool siteControlledMode;
+    internal bool ClosedForFinalBoss { get; private set; }
     private Vector2 reservedExit;
     private float reservedExitRadius;
     public void ReserveSectorExit(Vector2 position, float radius) { reservedExit = position; reservedExitRadius = Mathf.Max(0,radius); }
@@ -134,12 +135,27 @@ public class WorldEventSpawner : MonoBehaviour
                 worldEvent.Cancel();
     }
 
-    private void ReleaseRunScene()
+    // Only after the last route reward commits. Normal departure has already
+    // resolved any started objective. Unused sites must not fail, pay out or retry.
+    internal void CloseForFinalBoss()
     {
-        enabled = false;
+        if (ClosedForFinalBoss) return;
+        ClosedForFinalBoss = true;
+        DisposeRemainingEvents();
+    }
+
+    private void DisposeRemainingEvents()
+    {
+        // Each disposal unregisters itself through the owning site.
         foreach (var worldEvent in spawnedEvents.ToArray())
             if (worldEvent != null)
                 worldEvent.DisposeForOwnerReset();
+    }
+
+    private void ReleaseRunScene()
+    {
+        enabled = false;
+        DisposeRemainingEvents();
         spawnedEvents.Clear();
         eventRootOwners.Clear();
         foreach (var container in ownedRewardContainers)
@@ -166,7 +182,7 @@ public class WorldEventSpawner : MonoBehaviour
 
     private void Update()
     {
-        if (siteControlledMode || TutorialController.IsTutorialSector)
+        if (ClosedForFinalBoss || siteControlledMode || TutorialController.IsTutorialSector)
             return;
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -541,7 +557,7 @@ public class WorldEventSpawner : MonoBehaviour
 
     public bool IsEventPrefabEnabled(WorldEvent eventPrefab)
     {
-        return eventPrefab != null &&
+        return !ClosedForFinalBoss && eventPrefab != null &&
             eventPrefab.AvailableInProduction && IsRegisteredEventSupported(eventPrefab);
     }
 
@@ -804,7 +820,7 @@ public class WorldEventSpawner : MonoBehaviour
     {
         if (TutorialController.IsTutorialSector &&
             (!TutorialController.IsActive || !TutorialController.Active.CanStartEvent(worldEvent))) return false;
-        return worldEvent != null &&
+        return !ClosedForFinalBoss && worldEvent != null &&
             ActiveEvent == null &&
             spawnedEvents.Contains(worldEvent) &&
             !worldEvent.IsStarted &&

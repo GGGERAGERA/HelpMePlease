@@ -981,11 +981,19 @@ public sealed class Subject42GoldenPathTests
             if (sector == RunRoute.FinalSector)
             {
                 yield return CoreTestSupport.Await(() => RunFlowController.Instance.Phase == RunPhase.FinalBossIntro);
+                var events = Object.FindFirstObjectByType<WorldEventSpawner>();
+                Assert.That(events.SpawnedEvents, Is.Empty, "No launch prompts during the Guardian intro.");
+                Assert.That(events.ActiveEvent, Is.Null);
+                Assert.That(events.EventPrefabs.Any(events.IsEventPrefabEnabled), Is.False, "Site retries must stop.");
                 var protectedPlayer = Object.FindFirstObjectByType<CharacterSpawner>().SpawnedPlayer.GetComponent<PlayerHealth>();
                 float before = protectedPlayer.CurrentHealth;
                 Assert.That(protectedPlayer.TakeDamage(10, Vector2.left), Is.False);
                 Assert.That(protectedPlayer.CurrentHealth, Is.EqualTo(before));
                 yield return CoreTestSupport.Await(() => RunFlowController.Instance.Phase == RunPhase.FinalBossCombat);
+                Assert.That(events.SpawnedEvents, Is.Empty);
+                Assert.That(Object.FindObjectsByType<WorldEvent>(FindObjectsSortMode.None), Is.Empty,
+                    "Unregistered activation areas must not remain on the field.");
+                Debug.Log("[GuardianArena] No active objectives, retry prefabs or launch areas.");
             }
             else
             {

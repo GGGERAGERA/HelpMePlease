@@ -647,7 +647,7 @@ public sealed class ProductionAnomalySite : MonoBehaviour
 
     private void Update()
     {
-        if (!initialized || !isSpecial || completed) return;
+        if (!initialized || !isSpecial || completed || eventSpawner == null || eventSpawner.ClosedForFinalBoss) return;
         if (!specialInstructionsShown)
         {
             var player = PlayerRuntimeReference.ResolvePlayerTransform(forceLookup: true);
