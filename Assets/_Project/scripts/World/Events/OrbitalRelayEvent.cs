@@ -31,6 +31,11 @@ public sealed class OrbitalRelayEvent : WorldEvent
     public Vector2 BaseNodeSpawnRange => new(nodeMinRadius, nodeMaxRadius);
     public bool IsPlayerInside { get; private set; }
     public bool IsPlayerInStartZone { get; private set; }
+    // Optional experiment. Keep ordinary relays, first contact, tutorial and finale unchanged.
+    private static readonly bool interceptRequested = Array.IndexOf(Environment.GetCommandLineArgs(), "-relayAim") >= 0;
+    public override string EventDisplayName => Snapshot.Intercept ? "event.intercept.name" : base.EventDisplayName;
+    public override string EventDescription => Snapshot.Intercept ? "event.intercept.description" : base.EventDescription;
+
     public int RequiredActivations => config != null ? config.requiredActivations : 0;
     public override Vector3 RewardPosition => rewardAnchor != null ? rewardAnchor.position : transform.position;
     public override bool UsesStandardSpawnPressure => false;
@@ -101,14 +106,28 @@ public sealed class OrbitalRelayEvent : WorldEvent
         base.Initialize(spawner);
         if (!TryValidateConfiguration(out string error)) { Debug.LogError(error, this); return; }
         config.TryGetSettings(out settings, out _);
+        bool intercept = ShouldOfferIntercept(spawner);
         state = new OrbitalRelayState(settings, nodes.Length, previous => previous < 0
             ? UnityEngine.Random.Range(0, nodes.Length)
-            : (previous + UnityEngine.Random.Range(1, nodes.Length)) % nodes.Length);
+            : (previous + UnityEngine.Random.Range(1, nodes.Length)) % nodes.Length, intercept);
         BindPlayer();
-        presentation.Bind(settings, nodes);
+        presentation.Bind(settings, nodes, intercept);
         presentation.Render(Snapshot);
-        ShowEventMarker(markerAnchor, "event.relay.marker");
+        ShowEventMarker(markerAnchor, intercept ? "event.intercept.marker" : "event.relay.marker");
     }
+    private static bool ShouldOfferIntercept(WorldEventSpawner spawner)
+    {
+        if (!interceptRequested || spawner == null || TutorialController.IsTutorialSector) return false;
+        var run = RunStateManager.Instance;
+        if (run == null || run.IsRunEnded || run.IsTrialRun || run.CurrentLevel is < 2 or > 4) return false;
+        // The layout already randomizes sites. Do not advance the combat or loot random stream.
+        var events = spawner.SpawnedEvents;
+        for (int i = 0; i < events.Count; ++i)
+            if (events[i] is OrbitalRelayEvent other && other != null && other.Snapshot.Intercept)
+                return false;
+        return true;
+    }
+
     private void BindPlayer()
     {
         player = PlayerRuntimeReference.ResolvePlayerTransform(forceLookup: true);
@@ -144,7 +163,10 @@ public sealed class OrbitalRelayEvent : WorldEvent
         bool contact = false;
         if (before.Phase != OrbitalRelayPhase.Transition && IsPlayerInside && station != null && station.IsInitialized && !station.Owner.IsDead && ActiveNode != null &&
             ActiveNode.TryGetContactCircle(out Vector2 center, out float radius))
-            contact = ((Vector2)player.position - center).sqrMagnitude <= radius * radius;
+        {
+            Vector2? point = before.AimRequired ? station.DirectedPointer : (Vector2)player.position;
+            contact = point.HasValue && (point.Value - center).sqrMagnitude <= radius * radius;
+        }
         state.Tick(Time.deltaTime, contact);
         var after = Snapshot;
         if (after.StabilizationActivations + after.BonusActivations > before.StabilizationActivations + before.BonusActivations)

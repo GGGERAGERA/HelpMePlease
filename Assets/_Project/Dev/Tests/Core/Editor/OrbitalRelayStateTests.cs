@@ -11,6 +11,50 @@ public sealed class OrbitalRelayStateTests
     }
     private static void Stabilize(OrbitalRelayState state)
     { for (int i = 0; i < 3; i++) state.Tick(.6f, true); }
+    [Test] public void InterceptAlternatesAndKeepsTheOriginalRewardBarrier()
+    {
+        var s = new OrbitalRelayState(Settings, 3, previous => (previous + 1) % 3, intercept: true);
+        Assert.That(s.Snapshot.AimRequired, Is.False);
+        s.Start();
+        Assert.That(s.Snapshot.AimRequired, Is.True);
+        s.Tick(.3f, true);
+        var partial = s.Snapshot.ContactProgress;
+        s.Tick(0f, false);
+        Assert.That(s.Snapshot.ContactProgress, Is.EqualTo(partial));
+        s.Tick(.1f, false);
+        Assert.That(s.Snapshot.ContactProgress, Is.Zero);
+        s.Tick(.6f, true);
+        Assert.That(s.Snapshot.AimRequired, Is.False);
+        s.Tick(.6f, true);
+        Assert.That(s.Snapshot.AimRequired, Is.True);
+        s.Tick(.6f, true);
+        Assert.That(s.Snapshot.Phase, Is.EqualTo(OrbitalRelayPhase.Transition));
+        Assert.That(s.Result.HasValue, Is.False);
+        s.Tick(.75f, false);
+        Assert.That(s.Snapshot.AimRequired, Is.False);
+        s.Tick(.6f, true);
+        Assert.That(s.Snapshot.AimRequired, Is.True);
+        s.CancelGameplay();
+        Assert.That(s.Snapshot.AimRequired, Is.False);
+        Assert.That(s.Result.Value.UpgradeSelections, Is.EqualTo(1));
+        Assert.That(s.Result.Value.Gold, Is.EqualTo(10));
+        s.Tick(10, true);
+        Assert.That(s.Result.Value.Gold, Is.EqualTo(10));
+    }
+    [Test] public void InterceptTimeoutDoesNotCreateLootAndDefaultRelayRemainsPhysical()
+    {
+        var s = new OrbitalRelayState(Settings, 2, previous => previous == 0 ? 1 : 0, intercept: true);
+        s.Start();
+        s.Tick(.6f, true);
+        s.Tick(20f, false);
+        Assert.That(s.Result.Value.UpgradeSelections, Is.Zero);
+        Assert.That(s.Result.Value.Gold, Is.Zero);
+        var ordinary = Create();
+        Assert.That(ordinary.Snapshot.Intercept, Is.False);
+        Assert.That(ordinary.Snapshot.AimRequired, Is.False);
+        ordinary.Tick(.6f, true);
+        Assert.That(ordinary.Snapshot.AimRequired, Is.False);
+    }
     [Test] public void ThresholdStartsTransitionNotCompletion()
     {
         var s = Create(); Stabilize(s);

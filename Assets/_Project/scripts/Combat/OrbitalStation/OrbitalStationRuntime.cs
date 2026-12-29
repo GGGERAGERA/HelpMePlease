@@ -76,6 +76,13 @@ namespace Subject42.Combat.OrbitalStation
         private bool initialized;
         private bool segmentedOrbit, telekineticRig;
         public Subject42.Combat.Telekinetic.TelekineticRig Rig { get; private set; }
+        // World events sample the very same world point as directed fire.
+        // Never reuse a previous aim when the pointer leaves gameplay or the rig stops.
+        private Vector2? directedPointer;
+        private int directedPointerFrame = -1;
+        internal Vector2? DirectedPointer => directedPointerFrame == Time.frameCount && isActiveAndEnabled && initialized
+            ? directedPointer : null;
+
         public bool UsesTelekineticRig => State?.UsesTelekineticRig==true;
         public bool UsesSegmentedOrbit => State != null && State.UsesSegmentedOrbit;
         public float RotationEnergy => State.RotationEnergy;
@@ -360,10 +367,12 @@ namespace Subject42.Combat.OrbitalStation
 #if UNITY_EDITOR
                 if (TestRigAimWorld is Vector2 aim) cursor = aim;
 #endif
-                Rig.TickDirected(Time.deltaTime,cursor,
-                    // Queued nonmodal loot is not a pause; only an active modal interaction stops combat.
-                    Owner.CanControl && !IsRunEnded && Time.timeScale>0 && InputOwner.IsIdle &&
-                    !InputOwner.IsGameplayInputBlocked && !InputOwner.IsChoosingReward);
+                // Queued nonmodal loot keeps control. A modal interaction stops combat and aiming.
+                bool allowed = Owner.CanControl && !IsRunEnded && Time.timeScale > 0 && InputOwner.IsIdle &&
+                    !InputOwner.IsGameplayInputBlocked && !InputOwner.IsChoosingReward;
+                directedPointer = allowed ? cursor : null;
+                directedPointerFrame = Time.frameCount;
+                Rig.TickDirected(Time.deltaTime, cursor, allowed);
                 UpdateRightMouse(Time.unscaledDeltaTime);
                 UpdateFlashes(); return;
             }

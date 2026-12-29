@@ -96,7 +96,9 @@ internal sealed class CombatVitalsHud : MonoBehaviour
         if (!stabilizing) return;
 
         var localization = LocalizationService.EnsureExists();
-        relayCaption.text = localization.Get("hud.relay.stabilization");
+        relayCaption.text = localization.Get(snapshot.Intercept
+            ? snapshot.AimRequired ? "event.intercept.aim" : "event.intercept.step"
+            : "hud.relay.stabilization");
         string format = localization.Get("hud.relay.time");
         int remaining = Mathf.CeilToInt(snapshot.RemainingTime);
         int total = Mathf.CeilToInt(relay.StabilizationDuration);

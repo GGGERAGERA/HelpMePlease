@@ -7,10 +7,13 @@ public readonly struct OrbitalRelaySnapshot
     public readonly OrbitalRelayPhase Phase;
     public readonly int ActiveNodeIndex, StabilizationActivations, BonusActivations, Combo;
     public readonly float RemainingTime, ContactProgress, ComboRemaining;
+    public readonly bool Intercept;
+    public bool AimRequired => Intercept && (Phase == OrbitalRelayPhase.Stabilization || Phase == OrbitalRelayPhase.Bonus) &&
+        (StabilizationActivations + BonusActivations) % 2 == 0;
     public bool Stabilized => Phase == OrbitalRelayPhase.Transition || Phase == OrbitalRelayPhase.Bonus || Phase == OrbitalRelayPhase.Completed;
     internal OrbitalRelaySnapshot(OrbitalRelayPhase phase, int node, float remaining,
-        float progress, int stabilization, int bonus, int combo, float comboRemaining)
-    { Phase = phase; ActiveNodeIndex = node; RemainingTime = remaining; ContactProgress = progress;
+        float progress, int stabilization, int bonus, int combo, float comboRemaining, bool intercept)
+    { Intercept = intercept; Phase = phase; ActiveNodeIndex = node; RemainingTime = remaining; ContactProgress = progress;
       StabilizationActivations = stabilization; BonusActivations = bonus; Combo = combo; ComboRemaining = comboRemaining; }
 }
 
@@ -19,15 +22,17 @@ public sealed class OrbitalRelayState
 {
     private readonly OrbitalRelaySettings settings;
     private readonly int nodeCount;
+    private readonly bool intercept;
     private readonly Func<int, int> selectNextNode;
     private OrbitalRelayPhase phase;
     private int node = -1, stabilization, bonus, combo;
     private float remaining, contact, comboRemaining;
     public OrbitalRelaySnapshot Snapshot => new(phase, node, remaining,
-        contact / settings.ContactTime, stabilization, bonus, combo, comboRemaining);
+        contact / settings.ContactTime, stabilization, bonus, combo, comboRemaining, intercept);
     public OrbitalRelayResult? Result { get; private set; }
-    public OrbitalRelayState(OrbitalRelaySettings settings, int nodeCount, Func<int, int> selectNextNode)
+    public OrbitalRelayState(OrbitalRelaySettings settings, int nodeCount, Func<int, int> selectNextNode, bool intercept = false)
     {
+        this.intercept = intercept;
         if (!settings.TryValidate(out string error)) throw new ArgumentException(error);
         if (nodeCount < 2 || selectNextNode == null) throw new ArgumentException("Relay requires two nodes and a selector.");
         this.settings = settings; this.nodeCount = nodeCount; this.selectNextNode = selectNextNode;

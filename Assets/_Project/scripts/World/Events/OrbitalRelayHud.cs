@@ -23,6 +23,7 @@ public sealed class OrbitalRelayHud : MonoBehaviour
     private int previousActivations, previousGold, previousCombo;
     private float activationFlash, goldFlash, comboFlash, transitionFlash, urgentElapsed;
     private bool urgent, bonus, hasDisplay;
+    private string phaseKey;
     private int displayedTenths, displayedRequired;
     private GameLanguage displayedLanguage;
     public bool IsValid => phase != null && timeCaption != null && timeValue != null && activationsCaption != null &&
@@ -56,8 +57,14 @@ public sealed class OrbitalRelayHud : MonoBehaviour
             goldCaption.text = Caption("event.relay.gold");
             comboCaption.text = Caption("event.relay.combo");
         }
-        if (captionsChanged || changedPhase)
-            phase.text = L(transition ? "event.relay.stabilized" : bonus ? "event.relay.bonus" : "event.relay.stabilize");
+        string label = transition ? "event.relay.stabilized" :
+            snapshot.Intercept ? (snapshot.AimRequired ? "event.intercept.aim" : "event.intercept.step") :
+            bonus ? "event.relay.bonus" : "event.relay.stabilize";
+        if (captionsChanged || phaseKey != label)
+        {
+            phaseKey = label;
+            phase.text = L(label);
+        }
         int tenths = Mathf.FloorToInt(snapshot.RemainingTime * 10f + .5f);
         if (!hasDisplay || changedPhase || tenths != displayedTenths)
         {
@@ -83,6 +90,7 @@ public sealed class OrbitalRelayHud : MonoBehaviour
     }
     private void Update()
     {
+        if (!urgent && activationFlash <= 0 && goldFlash <= 0 && comboFlash <= 0 && transitionFlash <= 0) return;
         float dt = Time.unscaledDeltaTime;
         activationFlash = Mathf.Max(0, activationFlash - dt); goldFlash = Mathf.Max(0, goldFlash - dt);
         comboFlash = Mathf.Max(0, comboFlash - dt); transitionFlash = Mathf.Max(0, transitionFlash - dt);
@@ -91,7 +99,7 @@ public sealed class OrbitalRelayHud : MonoBehaviour
     }
     private void DrawFeedback()
     {
-        Color accent = bonus ? bonusTint : stabilizationTint;
+        Color accent = phaseKey == "event.intercept.aim" ? alertTint : bonus ? bonusTint : stabilizationTint;
         bool brightAlert = urgent && urgentElapsed % urgentPeriod < urgentPeriod * .5f;
         border.color = brightAlert ? alertTint : transitionFlash > 0 ? valueTint : accent;
         phase.color = accent; phaseStrip.color = accent;
@@ -115,7 +123,7 @@ public sealed class OrbitalRelayHud : MonoBehaviour
     public void Clear()
     {
         previousPhase = OrbitalRelayPhase.Inactive; previousActivations = previousGold = previousCombo = 0;
-        activationFlash = goldFlash = comboFlash = transitionFlash = urgentElapsed = 0; urgent = bonus = hasDisplay = false;
+        activationFlash = goldFlash = comboFlash = transitionFlash = urgentElapsed = 0; urgent = bonus = hasDisplay = false; phaseKey = null;
         if (!IsValid) return;
         DrawFeedback(); transitionWipe.enabled = false; goldPopup.gameObject.SetActive(false);
     }

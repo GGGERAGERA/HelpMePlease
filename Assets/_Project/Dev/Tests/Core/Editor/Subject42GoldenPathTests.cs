@@ -962,6 +962,13 @@ public sealed class Subject42GoldenPathTests
         {
             var node = run.CurrentSector.RouteNode;
             Assert.That(node.SectorNumber, Is.EqualTo(sector));
+            var relays = Object.FindFirstObjectByType<WorldEventSpawner>().SpawnedEvents.OfType<OrbitalRelayEvent>().ToArray();
+            int intercepts = relays.Count(relay => relay.Snapshot.Intercept);
+            bool experiment = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-relayAim") >= 0;
+            int expected = experiment && sector is >= 2 and <= 4 && relays.Length > 0 ? 1 : 0;
+            Assert.That(intercepts, Is.EqualTo(expected), $"Sector {sector} relay mix");
+            Assert.That(relays.All(relay => !relay.IsStarted), Is.True, "Walking past cannot start a relay.");
+            Debug.Log($"[RelayMix] sector={sector} ordinary={relays.Length - intercepts} intercept={intercepts}");
             var ownedBefore = build.Items.Concat(build.Reserve).Select(item => item.Id).ToArray();
             yield return CoreTestSupport.LeaveSectorViaExit();
             yield return CoreTestSupport.Await(() => UpgradeManager.Instance.IsRewardQueueIdle);

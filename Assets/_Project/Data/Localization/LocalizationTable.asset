@@ -2152,6 +2152,24 @@ MonoBehaviour:
   - key: hud.startEvent
     ru: "НАЧАТЬ СОБЫТИЕ"
     en: "START EVENT"
+  - key: event.intercept.marker
+    ru: "ПЕРЕХВАТ"
+    en: "INTERCEPT"
+  - key: event.intercept.start
+    ru: "[E] ПРИЦЕЛ / ШАГ"
+    en: "[E] AIM / STEP"
+  - key: event.intercept.name
+    ru: "ПЕРЕХВАТ"
+    en: "INTERCEPT"
+  - key: event.intercept.description
+    ru: "Жёлтый узел — наведи прицел. Бирюзовый — встань на него. Три узла дадут улучшение."
+    en: "Aim at amber nodes. Stand on teal nodes. Link three for an upgrade."
+  - key: event.intercept.aim
+    ru: "НАВЕДИ ПРИЦЕЛ"
+    en: "AIM AT NODE"
+  - key: event.intercept.step
+    ru: "ВСТАНЬ НА УЗЕЛ"
+    en: "STEP ON NODE"
   - key: event.relay.startPrompt
     ru: "[E] НАЧАТЬ СОБЫТИЕ"
     en: "[E] START EVENT"

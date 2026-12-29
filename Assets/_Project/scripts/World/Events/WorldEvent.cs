@@ -29,8 +29,8 @@ public abstract class WorldEvent : Interactable, ITacticalMapMarkerProvider
     public bool IsCompleted { get; private set; }
     public bool IsFailed { get; private set; }
     public bool IsStarted { get; private set; }
-    public string EventDisplayName => eventDisplayName;
-    public string EventDescription => eventDescription;
+    public virtual string EventDisplayName => eventDisplayName;
+    public virtual string EventDescription => eventDescription;
     public bool AllowedInSite => allowedInSite;
     public bool AvailableInProduction => availableInProduction;
     public bool RequiresHoldPointFeature => requiresHoldPointFeature;

@@ -8,18 +8,25 @@ public sealed class OrbitalRelayPresentation : MonoBehaviour
     [SerializeField] private OrbitalRelaySpawnFeedback[] spawnFeedback;
     private OrbitalRelaySettings settings;
     private OrbitalRelayNode[] nodes;
+    private bool wasIntercept;
     private int previousNode = -1;
     private OrbitalRelayPhase previousPhase = OrbitalRelayPhase.Inactive;
     public bool IsValid => startZoneVisual != null && startPrompt != null && nodesRoot != null && presentationCanvas != null &&
         arenaVisual != null && arenaVisual.IsValid && hud != null && hud.IsValid && spawnFeedback != null && spawnFeedback.Length >= 2 &&
         System.Array.TrueForAll(spawnFeedback, feedback => feedback != null && feedback.IsValid);
-    public void Bind(OrbitalRelaySettings settings, OrbitalRelayNode[] nodes)
+    public void Bind(OrbitalRelaySettings settings, OrbitalRelayNode[] nodes, bool intercept = false)
     {
+        if ((intercept || wasIntercept) && startPrompt != null && startPrompt.TryGetComponent<LocalizedText>(out var label))
+            label.SetKey(intercept ? "event.intercept.start" : "event.relay.startPrompt");
+        wasIntercept = intercept;
         Clear(); this.settings = settings; this.nodes = nodes;
         previousNode = -1; previousPhase = OrbitalRelayPhase.Inactive;
     }
     private static string L(string key) => LocalizationService.EnsureExists().Get(key);
-    public void ShowStartPrompt(bool visible) => startPrompt.SetActive(visible);
+    public void ShowStartPrompt(bool visible)
+    {
+        if (startPrompt.activeSelf != visible) startPrompt.SetActive(visible);
+    }
     public void Render(OrbitalRelaySnapshot snapshot)
     {
         if (nodes == null) return;
@@ -36,7 +43,7 @@ public sealed class OrbitalRelayPresentation : MonoBehaviour
         bool started = previousPhase == OrbitalRelayPhase.Inactive;
         for (int i = 0; i < nodes.Length; i++)
         {
-            nodes[i].Apply(!transition && i == snapshot.ActiveNodeIndex, i == snapshot.ActiveNodeIndex ? snapshot.ContactProgress : 0);
+            nodes[i].Apply(!transition && i == snapshot.ActiveNodeIndex, i == snapshot.ActiveNodeIndex ? snapshot.ContactProgress : 0, snapshot.AimRequired);
             if (i < spawnFeedback.Length && !transition && i == snapshot.ActiveNodeIndex &&
                 (started || i != previousNode || previousPhase == OrbitalRelayPhase.Transition)) spawnFeedback[i].Play();
         }

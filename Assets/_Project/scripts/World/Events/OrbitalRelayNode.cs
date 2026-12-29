@@ -19,10 +19,11 @@ public sealed class OrbitalRelayNode : MonoBehaviour
     }
     public bool IsValid => core != null && activeGlow != null && progressFill != null &&
         activation != null && activation.runtimeAnimatorController != null && TryGetContactCircle(out _, out _);
-    public void Apply(bool active, float progress)
+    public void Apply(bool active, float progress, bool aimRequired = false)
     {
-        activeGlow.SetActive(active);
-        core.color = active ? new Color(.2f, 1f, .9f) : new Color(.2f, .35f, .4f);
+        if (activeGlow.activeSelf != active) activeGlow.SetActive(active);
+        core.color = !active ? new Color(.2f, .35f, .4f) :
+            aimRequired ? new Color(1f, .74f, .21f) : new Color(.2f, 1f, .9f);
         Vector3 scale = progressFill.localScale; scale.x = Mathf.Clamp01(progress) * .7f;
         progressFill.localScale = scale;
     }
