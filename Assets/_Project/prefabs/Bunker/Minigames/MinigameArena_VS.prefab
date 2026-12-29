@@ -3819,6 +3819,7 @@ Transform:
   m_Children:
   - {fileID: 8745665813284256172}
   - {fileID: 6734394461517300540}
+  - {fileID: 810420000000000003}
   m_Father: {fileID: 3261475587165236332}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &255197450834016315
@@ -12976,7 +12977,7 @@ MonoBehaviour:
   - {fileID: 1747615991246982539}
   - {fileID: 7712452928607236875}
   gates:
-  - {fileID: 0}
+  - {fileID: 810420000000000002}
   - {fileID: 4035288491915943071}
   - {fileID: 2029858089545639439}
 --- !u!1 &3812484248173699714
@@ -16249,3 +16250,80 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ea9ca4a8a876e1a49984317255089911, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BallRollVisual
+--- !u!1001 &810420000000000001
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 5742253722592594297}
+    m_Modifications:
+    - target: {fileID: 1949286931143255485, guid: cedb69f7b7a926a4e91991590f7a323f, type: 3}
+      propertyPath: minigame
+      value:
+      objectReference: {fileID: 7219808618289439419}
+    - target: {fileID: 2852339436542180633, guid: cedb69f7b7a926a4e91991590f7a323f, type: 3}
+      propertyPath: m_Name
+      value: Goal_Center
+      objectReference: {fileID: 0}
+    - target: {fileID: 6508725219682680974, guid: cedb69f7b7a926a4e91991590f7a323f, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 4.6
+      objectReference: {fileID: 0}
+    - target: {fileID: 6508725219682680974, guid: cedb69f7b7a926a4e91991590f7a323f, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -2
+      objectReference: {fileID: 0}
+    - target: {fileID: 6508725219682680974, guid: cedb69f7b7a926a4e91991590f7a323f, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -2.220446e-15
+      objectReference: {fileID: 0}
+    - target: {fileID: 6508725219682680974, guid: cedb69f7b7a926a4e91991590f7a323f, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6508725219682680974, guid: cedb69f7b7a926a4e91991590f7a323f, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6508725219682680974, guid: cedb69f7b7a926a4e91991590f7a323f, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6508725219682680974, guid: cedb69f7b7a926a4e91991590f7a323f, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 6.873204e-21
+      objectReference: {fileID: 0}
+    - target: {fileID: 6508725219682680974, guid: cedb69f7b7a926a4e91991590f7a323f, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6508725219682680974, guid: cedb69f7b7a926a4e91991590f7a323f, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6508725219682680974, guid: cedb69f7b7a926a4e91991590f7a323f, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: cedb69f7b7a926a4e91991590f7a323f, type: 3}
+--- !u!114 &810420000000000002 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1949286931143255485, guid: cedb69f7b7a926a4e91991590f7a323f, type: 3}
+  m_PrefabInstance: {fileID: 810420000000000001}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b03cb2d024e447af9f5255f99aed257c, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::FootballGateScoreZone
+--- !u!4 &810420000000000003 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 6508725219682680974, guid: cedb69f7b7a926a4e91991590f7a323f, type: 3}
+  m_PrefabInstance: {fileID: 810420000000000001}
+  m_PrefabAsset: {fileID: 0}

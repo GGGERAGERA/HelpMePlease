@@ -165,8 +165,9 @@ public sealed class BunkerGateVisual : MonoBehaviour
         if (closedDoor != null)
             closedDoor.SetActive(!open);
         Color indicatorColor = unlocked ? openIndicatorColor : closedIndicatorColor;
+        // A room may release the door while its child renderers are being unloaded.
         foreach (var indicator in availabilityIndicators)
-            indicator.color = indicatorColor;
+            if (indicator != null) indicator.color = indicatorColor;
         if (changed) AvailabilityChanged?.Invoke();
     }
 

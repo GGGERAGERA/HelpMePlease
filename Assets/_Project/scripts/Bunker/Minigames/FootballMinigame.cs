@@ -244,7 +244,7 @@ public sealed class FootballMinigame : BunkerMinigame
         hud.SetGoalStats(GoalCount, GoalScore);
         remainingTime = roundDuration;
         startStation.SetRoundActive(true);
-        entranceDoor?.Close();
+        if (entranceDoor != null) entranceDoor.Close();
         hud?.ShowRunning(roundDuration, currentScore, bestScore);
         SpawnInitialBalls();
         SpawnInitialAnomalies();
@@ -263,7 +263,7 @@ public sealed class FootballMinigame : BunkerMinigame
         RestoreCamera();
         AllowRestart();
         startStation.SetRoundActive(false);
-        entranceDoor?.Open();
+        if (entranceDoor != null) entranceDoor.Open();
         hud?.ShowCompleted(currentScore, bestScore, newRecord, devReward);
     }
 
@@ -278,7 +278,7 @@ public sealed class FootballMinigame : BunkerMinigame
         currentScore = 0;
         GoalCount = GoalScore = 0;
         remainingTime = roundDuration;
-        entranceDoor?.Open();
+        if (entranceDoor != null) entranceDoor.Open();
         // Disabling the arena also runs during scene teardown, after services may
         // have been destroyed. Refresh localized presentation only while active.
         if (!isActiveAndEnabled)

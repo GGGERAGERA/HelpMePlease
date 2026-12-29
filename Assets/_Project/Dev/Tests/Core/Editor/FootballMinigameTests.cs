@@ -15,8 +15,38 @@ public sealed class FootballMinigameTests
     private static T Read<T>(Object owner, string field) =>
         (T)owner.GetType().GetField(field, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(owner);
 
-    [SetUp] public void Setup() => CoreTestSupport.PreservePreferences();
-    [UnityTearDown] public IEnumerator Cleanup() => CoreTestSupport.CleanupPlayMode();
+    private const string OwnsSession = "Subject42.Tests.FootballSession";
+
+    [UnityTearDown] public IEnumerator Cleanup()
+    {
+        if (!SessionState.GetBool(OwnsSession, false)) yield break;
+        var cleanup = CoreTestSupport.CleanupPlayMode();
+        while (cleanup.MoveNext()) yield return cleanup.Current;
+        PlayerPrefs.EndSandbox();
+        SessionState.EraseBool(OwnsSession);
+    }
+
+    [Test]
+    public void DoorReleaseSkipsDestroyedIndicatorsAndUpdatesSurvivors()
+    {
+        var root = new GameObject("Gate teardown");
+        try
+        {
+            var gate = root.AddComponent<BunkerGateVisual>();
+            var removed = new GameObject("Old lamp").AddComponent<SpriteRenderer>();
+            removed.transform.SetParent(root.transform);
+            var active = root.AddComponent<SpriteRenderer>();
+            typeof(BunkerGateVisual).GetField("availabilityIndicators", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(gate, new[] { removed, active });
+            gate.SetUnlocked(false);
+            Object.DestroyImmediate(removed.gameObject);
+            gate.SetUnlocked(true);
+            gate.Open();
+            Assert.That(gate.IsOpen, Is.True);
+            Assert.That(active.color, Is.EqualTo(Read<Color>(gate, "openIndicatorColor")));
+        }
+        finally { Object.DestroyImmediate(root); }
+    }
 
     [Test]
     public void AuthoredLayoutHasThreeGoalsAlignedFieldsAndRoomPanel()
@@ -54,6 +84,9 @@ public sealed class FootballMinigameTests
     [UnityTest]
     public IEnumerator StartScoreCancelAndRestartReleaseSessionOwnership()
     {
+        PlayerPrefs.BeginSandbox(true);
+        SessionState.SetBool(OwnsSession, true);
+        CoreTestSupport.PreservePreferences();
         EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);
         yield return new EnterPlayMode();
         yield return CoreTestSupport.LoadBunker();
@@ -64,8 +97,22 @@ public sealed class FootballMinigameTests
 
     private static IEnumerator RunRoundScenario()
     {
-        var game = Object.FindFirstObjectByType<FootballMinigame>();
-        Assert.That(game, Is.Not.Null);
+        // The shipping room is intentionally retired. Exercise the archived arena in
+        // a separate position in this transient play scene, keeping the real bunker idle.
+        var retired = Object.FindFirstObjectByType<FootballMinigame>(FindObjectsInactive.Include);
+        Assert.That(retired, Is.Not.Null);
+        Assert.That(retired.isActiveAndEnabled, Is.False);
+        Assert.That(retired.StartStation.CanInteract, Is.False);
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Root + "prefabs/Bunker/Minigames/MinigameArena_VS.prefab");
+        var arena = Object.Instantiate(prefab, new Vector3(200, 200, 0), Quaternion.identity);
+        var game = arena.GetComponentInChildren<FootballMinigame>(true);
+        Assert.That(game.isActiveAndEnabled, Is.True);
+        foreach (string field in new[] { "entranceDoor", "cameraFollow" })
+        {
+            var reference = typeof(FootballMinigame).GetField(field, BindingFlags.NonPublic | BindingFlags.Instance);
+            reference.SetValue(game, reference.GetValue(retired));
+        }
+        yield return null;
         // Use the same controlled bunker player as FootballMinigame, rather than
         // the first tagged actor (the room also contains authored player previews).
         var player = PlayerRuntimeReference.CachedPlayer.GetComponent<CharacterMovement2D>();
@@ -182,10 +229,15 @@ public sealed class FootballMinigameTests
         pause.Resume();
         game.StartStation.Interact();
         Assert.That(game.IsRunning, Is.True);
-        game.CompleteGame(); // Zero score: exercise completion without changing records or rewards.
-        Assert.That(panel.activeSelf, Is.False);
+        game.CompleteGame(); // The result is visible for eight unscaled seconds, unlike cancellation.
+        // Completion releases the gate immediately. The next physics tick applies
+        // normal proximity logic because the player is in the isolated arena.
         Assert.That(game.CanStart, Is.True);
         Assert.That(door.IsOpen, Is.True);
+        Assert.That(panel.activeSelf, Is.True, "Completion must show the round result.");
+        float deadline = Time.realtimeSinceStartup + 12f;
+        while (panel.activeSelf && Time.realtimeSinceStartup < deadline) yield return null;
+        Assert.That(panel.activeSelf, Is.False, "The result must dismiss itself.");
         game.StartStation.Interact();
         Assert.That(game.IsRunning, Is.True);
         game.OnPlayerLeftArena();
