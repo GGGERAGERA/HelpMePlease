@@ -163,6 +163,31 @@ public sealed partial class TelekineticVisualCorrectionTests
         yield return ExerciseHeroStyles();
     }
 
+    // Measure only the steady-state refresh. Constructing the delegate and
+    // switching labels are outside the measured region.
+    private static void CheckSteadyVitals(OrbitalStationRuntime station)
+    {
+        var hud = typeof(HUDManager).GetField("combatVitals", Hidden).GetValue(HUDManager.Instance);
+        var method = hud.GetType().GetMethod("Refresh", Hidden);
+        var refresh = (System.Action<OrbitalStationRuntime, OrbitalRelayEvent, bool>)
+            method.CreateDelegate(typeof(System.Action<OrbitalStationRuntime, OrbitalRelayEvent, bool>), hud);
+        for (int i = 0; i < 8; i++) refresh(station, null, false);
+        using var recorder = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Memory, "GC.Alloc", 4096,
+            Unity.Profiling.ProfilerRecorderOptions.CollectOnlyOnCurrentThread | Unity.Profiling.ProfilerRecorderOptions.WrapAroundWhenCapacityReached);
+        Assert.That(recorder.Valid, Is.True);
+        var allocation = new byte[128];
+        System.GC.KeepAlive(allocation);
+        Assert.That(recorder.Count, Is.Positive, "The allocation recorder must detect the control array.");
+        recorder.Reset();
+        recorder.Start();
+        for (int i = 0; i < 256; i++) refresh(station, null, false);
+        recorder.Stop();
+        long recordedBytes = 0;
+        for (int i = 0; i < recorder.Count; i++) recordedBytes += recorder.GetSample(i).Value;
+        Debug.Log($"[Hud42] tempo refreshes=256 profiler={recordedBytes} samples={recorder.Count}");
+        Assert.That(recordedBytes, Is.LessThanOrEqualTo(512), "Stable movement tempo must not allocate every frame.");
+    }
+
     private static IEnumerator ExerciseHeroStyles()
     {
         Object.FindFirstObjectByType<StartScreenController>().Begin();
@@ -221,6 +246,7 @@ public sealed partial class TelekineticVisualCorrectionTests
                 {
                     Assert.That(tempoHud, Is.Not.Null, "Gera needs visible feedback for the actual movement rate bonus.");
                     Assert.That(tempoHud.GetComponentInChildren<TMPro.TMP_Text>().text, Does.Contain("+20%"));
+                    CheckSteadyVitals(station);
                     yield return Capture("hero-tempo-hud");
                 }
                 else Assert.That(tempoHud, Is.Null, "Do not add Gera's stat to other heroes.");

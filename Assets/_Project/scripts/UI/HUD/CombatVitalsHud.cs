@@ -53,7 +53,7 @@ internal sealed class CombatVitalsHud : MonoBehaviour
         if (tempo)
         {
             // Reuse the compact bolt slot as a percentage, not an obsolete energy meter.
-            if (energyStat.name != "Movement tempo") energyStat.name = "Movement tempo";
+            if (shownTempo < 0) energyStat.name = "Movement tempo";
             int percent = Mathf.RoundToInt(rig.MovementTempoBonus * 100f);
             if (shownTempo != percent)
             {
@@ -64,7 +64,7 @@ internal sealed class CombatVitalsHud : MonoBehaviour
         }
         else if (legacyEnergy)
         {
-            if (energyStat.name != "Rotation energy") energyStat.name = "Rotation energy";
+            if (shownEnergy < 0) energyStat.name = "Rotation energy";
             shownTempo = -1;
             int capacity = Mathf.CeilToInt(rig.RotationCapacity);
             int current = Mathf.Clamp(Mathf.CeilToInt(rig.RotationEnergy), 0, capacity);
@@ -78,7 +78,7 @@ internal sealed class CombatVitalsHud : MonoBehaviour
         else shownTempo = -1;
 
         var wallet = CurrencyManager.Instance;
-        coreStat.gameObject.SetActive(wallet != null);
+        if (coreStat.gameObject.activeSelf != (wallet != null)) coreStat.gameObject.SetActive(wallet != null);
         if (wallet != null && shownCores != wallet.TotalCores)
         {
             shownCores = wallet.TotalCores;
