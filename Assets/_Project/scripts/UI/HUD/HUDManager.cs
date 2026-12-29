@@ -252,14 +252,14 @@ public class HUDManager : MonoBehaviour
         }
 
         if (runStatsManager != null)
-            runStatsManager.RewardRelevantStatsChanged += RefreshRunCurrency;
+            runStatsManager.RewardRelevantStatsChanged += RefreshRunTotals;
         if (runStateManager != null)
         {
-            runStateManager.CurrentRewardChanged += RefreshRunCurrency;
+            runStateManager.CurrentRewardChanged += RefreshRunTotals;
             runStateManager.RegisterSceneCleanup(ReleaseRunScene);
         }
 
-        RefreshRunCurrency();
+        RefreshRunTotals();
     }
 
     private void OnDestroy()
@@ -271,10 +271,10 @@ public class HUDManager : MonoBehaviour
     private void UnbindRunSubscriptions()
     {
         if (runStatsManager != null)
-            runStatsManager.RewardRelevantStatsChanged -= RefreshRunCurrency;
+            runStatsManager.RewardRelevantStatsChanged -= RefreshRunTotals;
         if (runStateManager != null)
         {
-            runStateManager.CurrentRewardChanged -= RefreshRunCurrency;
+            runStateManager.CurrentRewardChanged -= RefreshRunTotals;
             runStateManager.UnregisterSceneCleanup(ReleaseRunScene);
         }
         runStateManager = null;
@@ -305,7 +305,7 @@ public class HUDManager : MonoBehaviour
         if (damagePulseEndsAt > 0f) RefreshDamageVignette();
         bool visible = IsInformationVisible;
         informationGroup.alpha = visible ? 1f : 0f;
-        RefreshRunCounters();
+        RefreshSectorTimer();
         if (combatVitals != null)
         {
             combatVitals.SetVisible(visible);
@@ -346,7 +346,7 @@ public class HUDManager : MonoBehaviour
             ProductionSectorCount, objective, special, runStateManager.AnomalyInventory);
     }
 
-    private void RefreshRunCounters()
+    private void RefreshSectorTimer()
     {
         if (timerText != null && runFlow != null)
         {
@@ -357,8 +357,6 @@ public class HUDManager : MonoBehaviour
                 timerText.SetText("{0}:{1:00}", seconds / 60, seconds % 60);
             }
         }
-        RunStateManager runState = RunStateManager.Instance;
-        killsCounter.SetValue(runState != null ? runState.GetCurrentRunKills() : 0);
     }
 
     public void SetHealth(float currentHealth, float maxHealth)
@@ -431,11 +429,11 @@ public class HUDManager : MonoBehaviour
         tacticalMap?.SetVisible(visible);
     }
 
-    private void RefreshRunCurrency()
+    private void RefreshRunTotals()
     {
-        RunStateManager runState = RunStateManager.Instance;
-        int amount = runState != null
-            ? runState.GetCurrentGoldReward(RunEndReason.ReturnedToBunker)
+        killsCounter.SetValue(runStateManager != null ? runStateManager.GetCurrentRunKills() : 0);
+        int amount = runStateManager != null
+            ? runStateManager.GetCurrentGoldReward(RunEndReason.ReturnedToBunker)
             : 0;
 
         SetCurrentRunCurrency(amount);

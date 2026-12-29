@@ -29,7 +29,7 @@ public sealed class ExpeditionTaskDefinition : ScriptableObject
 
     public int Measure(int kills, float seconds, int locations) => condition switch
     {
-        ExpeditionTaskCondition.SurviveMinutes => Mathf.FloorToInt(seconds / 60f),
+        ExpeditionTaskCondition.SurviveMinutes => RunRewardCalculator.WholeMinutes(seconds),
         ExpeditionTaskCondition.Kills => kills,
         ExpeditionTaskCondition.CompletedLocations => locations,
         _ => 0

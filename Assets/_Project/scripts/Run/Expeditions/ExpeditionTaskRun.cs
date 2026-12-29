@@ -24,6 +24,7 @@ public sealed class ExpeditionTaskRun
     public ExpeditionTaskDefinition Task { get; }
     public int Progress { get; private set; }
     public bool IsCompleted => rewards.TaskCompleted;
+    internal bool HasPendingReward => !finished && !IsCompleted && target > 0 && Progress >= target;
     public ExpeditionCoreRewards Snapshot => rewards.Copy();
     private readonly RunConfig config;
     private readonly CurrencyManager currency;

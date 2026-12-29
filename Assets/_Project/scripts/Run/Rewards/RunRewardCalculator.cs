@@ -6,6 +6,8 @@ public static class RunRewardCalculator
     private const int GoldPerCompletedLevel = 100;
     private const int GoldPerMinute = 5;
 
+    internal static int WholeMinutes(float seconds) => Mathf.FloorToInt(seconds / 60f);
+
     public static int CalculateGold(
         int kills,
         float runTime,
@@ -27,7 +29,7 @@ public static class RunRewardCalculator
         RunEndReason endReason)
     {
         int killReward = Mathf.FloorToInt(killRewardUnits / KillsPerGold);
-        int timeReward = Mathf.FloorToInt(runTime / 60f) * GoldPerMinute;
+        int timeReward = WholeMinutes(runTime) * GoldPerMinute;
         int levelReward = Mathf.RoundToInt(
             Mathf.Max(0f, completedLevelRewardMultiplierTotal) *
             GoldPerCompletedLevel

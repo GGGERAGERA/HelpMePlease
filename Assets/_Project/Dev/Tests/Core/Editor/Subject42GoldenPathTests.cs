@@ -962,6 +962,8 @@ public sealed class Subject42GoldenPathTests
         var expectedRoutes = victory ? discoveryMap.Definition.Find(config.SectorId).Neighbours
             .Where(next => discoveryMap.GetStatus(next) == SurfaceSectorStatus.Locked && !discoveryMap.Definition.Find(next).IsEscapeFinal).ToArray()
             : System.Array.Empty<string>();
+        if (reason == RunEndReason.ReturnedToBunker)
+            AdvanceSceneClock(45f - run.GetCurrentRunTime());
         int completed = victory ? RunRoute.FinalSector : 1;
         for (int sector = 1; sector <= completed; ++sector)
         {
@@ -1015,6 +1017,8 @@ public sealed class Subject42GoldenPathTests
         var power = player.SpawnedPlayer.GetComponents<MonoBehaviour>()
             .Single(component => component is IAnomalyPowerRuntime runtime && runtime.Type == arc.PowerType);
         Assert.That(power.isActiveAndEnabled, Is.True);
+        if (reason == RunEndReason.ReturnedToBunker)
+            CheckRewardAcrossScenes(run);
         int expectedGold = run.GetCurrentGoldReward(reason);
         Assert.That(expectedGold, Is.Positive);
         if (victory)
@@ -1281,6 +1285,48 @@ public sealed class Subject42GoldenPathTests
         Assert.That(Time.timeScale, Is.Positive);
         AssertWallet(gold, cores);
         yield return Capture("next-" + reason);
+    }
+
+    private static void AdvanceSceneClock(float seconds)
+    {
+        Assert.That(seconds, Is.GreaterThanOrEqualTo(0f));
+        typeof(RunStatsManager).GetMethod("AdvanceClock", BindingFlags.Instance | BindingFlags.NonPublic)
+            .Invoke(RunStatsManager.Instance, new object[] { seconds });
+    }
+
+    // The second sector starts partway through a reward minute. Drive the actual
+    // scene clock without kills, rendering delays or a minute-long wait.
+    private static void CheckRewardAcrossScenes(RunStateManager run)
+    {
+        var stats = RunStatsManager.Instance;
+        var counter = Field<HudIconNumber>(HUDManager.Instance, "goldCounter");
+        var label = Field<TMPro.TMP_Text>(counter, "valueText");
+        int updates = 0;
+        void Changed() => updates++;
+        stats.RewardRelevantStatsChanged += Changed;
+        try
+        {
+            int before = run.GetCurrentGoldReward(RunEndReason.ReturnedToBunker);
+            float next = (Mathf.Floor(run.GetCurrentRunTime() / 60f) + 1f) * 60f;
+            Assert.That(run.AccumulatedRunTime, Is.Positive);
+            AdvanceSceneClock(next - run.GetCurrentRunTime() - .05f);
+            Assert.That(updates, Is.Zero);
+            AdvanceSceneClock(.06f);
+            int after = run.GetCurrentGoldReward(RunEndReason.ReturnedToBunker);
+            Debug.Log($"[RewardClock] carried={run.AccumulatedRunTime:F2} local={stats.RunTime:F2} notifications={updates} hud={label.text} calculated={after}");
+            Assert.That(after, Is.GreaterThan(before));
+            Assert.That(label.text, Is.EqualTo(after.ToString()), "HUD missed a minute across two sectors.");
+            AdvanceSceneClock(0f);
+            AdvanceSceneClock(60.1f - stats.RunTime);
+            Assert.That(updates, Is.EqualTo(1), "A scene-local minute cannot count the same reward twice.");
+            int kills = run.GetCurrentRunKills();
+            stats.AddKill(5f);
+            Assert.That(updates, Is.EqualTo(2));
+            var killCounter = Field<HudIconNumber>(HUDManager.Instance, "killsCounter");
+            Assert.That(Field<TMPro.TMP_Text>(killCounter, "valueText").text, Is.EqualTo((kills + 1).ToString()));
+            Assert.That(label.text, Is.EqualTo(run.GetCurrentGoldReward(RunEndReason.ReturnedToBunker).ToString()));
+        }
+        finally { stats.RewardRelevantStatsChanged -= Changed; }
     }
 
     private static IEnumerator AwaitBunker() => CoreTestSupport.Await(() =>
