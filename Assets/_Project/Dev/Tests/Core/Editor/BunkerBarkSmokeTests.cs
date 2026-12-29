@@ -4,6 +4,7 @@ using System.Collections;
 using System.IO;
 using System.Linq;
 using TMPro;
+using Subject42.Combat.Telekinetic;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -63,8 +64,29 @@ public sealed class BunkerBarkSmokeTests
                 Assert.That(zones[i].bounds.Intersects(zones[j].bounds), Is.False, "Room triggers must not overlap.");
     }
 
+    [TestCase(RunEndReason.Victory, 5, TelekineticPart.Pistol, 3, "pistol")]
+    [TestCase(RunEndReason.Victory, 5, TelekineticPart.Shotgun, 3, "shotgun")]
+    [TestCase(RunEndReason.Victory, 5, TelekineticPart.Sniper, 3, "sniper")]
+    [TestCase(RunEndReason.Victory, 5, TelekineticPart.Sniper, 2, "victory")]
+    [TestCase(RunEndReason.PlayerDied, 5, TelekineticPart.Pistol, 3, "late")]
+    [TestCase(RunEndReason.PlayerDied, 2, TelekineticPart.Pistol, 3, "retry")]
+    [TestCase(RunEndReason.ReturnedToBunker, 1, TelekineticPart.Sniper, 3, "home")]
+    public void IskraRecognizesOutcomeAndInstalledGun(RunEndReason reason, int sector, TelekineticPart gun, int grade, string expected)
+    {
+        var summary = new RunSummary(reason, 0, 0, 0, 0) {
+            SectorNumber = sector, Parts = new[] { TelekineticPart.DMG, gun }, Grades = new[] { 3, grade }
+        };
+        var pick = typeof(BunkerNpcResident).GetMethod("RangeReaction",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+        Assert.That(pick.Invoke(null, new object[] { summary }), Is.EqualTo(expected));
+        if (reason != RunEndReason.Victory) return;
+        summary.Grades = null;
+        Assert.That(pick.Invoke(null, new object[] { summary }), Is.EqualTo("victory"));
+    }
+
     [UnityTest, Timeout(120000)] public IEnumerator AuthoredResidentsSpeakNearPlayerAndRespectProgressAndPanels()
     {
+        BunkerDebugTools.SetGameView1600();
         PlayerPrefs.BeginSandbox(true);
         PlayerPrefs.SetInt(BunkerIntroController.ViewedPreferenceKey, 1);
         yield return new EnterPlayMode();
@@ -88,11 +110,34 @@ public sealed class BunkerBarkSmokeTests
         body.constraints = RigidbodyConstraints2D.FreezeAll;
         var panels = BunkerContext.Instance.Panels;
         LocalizationService.Instance.SetLanguage(GameLanguage.Russian);
+        // Feed only the scene's copy. The route tests verify its source for all three outcomes.
+        var result = new RunSummary(RunEndReason.Victory, 5, 80, 240, 100) {
+            Parts = new[] { TelekineticPart.Pistol }, Grades = new[] { 3 }
+        };
+        typeof(BunkerContext).GetField("ReturnSummary", System.Reflection.BindingFlags.NonPublic |
+            System.Reflection.BindingFlags.Instance).SetValue(BunkerContext.Instance, result);
         panels.OpenSettings();
         barks.Player.position = iskra.transform.position + Vector3.right; body.position = barks.Player.position; Physics2D.SyncTransforms();
         yield return null; yield return null;
         Assert.That(iskra.HasSeenIntro, Is.False, "A blocked bubble cannot consume the conversation.");
         panels.CloseAll(false);
+        var expected = LocalizationService.Instance.Get("npc.iskra.pistol");
+        yield return CoreTestSupport.Await(() => barks.CurrentText == expected);
+        var reaction = CompactHudTestData.Get<TMP_Text>(Read<BunkerBarkView>(barks, "view"), "label");
+        yield return CoreTestSupport.Await(() => reaction.maxVisibleCharacters >= reaction.textInfo.characterCount);
+        Assert.That(reaction.isTextTruncated, Is.False);
+        Assert.That(iskra.HasSeenIntro || iskra.HasSeenProgress, Is.False);
+        Directory.CreateDirectory(Output);
+        ScreenCapture.CaptureScreenshot(Output + "/resident-return.png");
+        yield return new WaitForSecondsRealtime(.15f);
+        barks.Player.position = iskra.transform.position + Vector3.right * 5;
+        body.position = barks.Player.position;
+        Physics2D.SyncTransforms();
+        yield return null;
+        yield return CoreTestSupport.Await(() => !barks.IsSpeaking);
+        barks.Player.position = iskra.transform.position + Vector3.right;
+        body.position = barks.Player.position;
+        Physics2D.SyncTransforms();
         yield return CoreTestSupport.Await(()=>iskra.HasSeenIntro);
         Assert.That(barks.IsSpeaking, Is.True);
         Assert.That(barks.CurrentText, Is.EqualTo(LocalizationService.Instance.Get("npc.iskra.intro")));
@@ -107,6 +152,12 @@ public sealed class BunkerBarkSmokeTests
         yield return CoreTestSupport.Await(()=>!barks.IsSpeaking);
         PlayerPrefs.SetInt(TrialProgression.BestKey,30); // the independently verified real trial result
         LocalizationService.Instance.SetLanguage(GameLanguage.English);
+        foreach (var key in new[] { "home", "retry", "late", "pistol", "shotgun", "sniper", "victory" })
+        {
+            string localized = LocalizationService.Instance.Get("npc.iskra." + key);
+            Assert.That(localized, Is.Not.Empty.And.Not.StartWith("npc."));
+            Assert.That(localized.Any(ch => ch >= 'А' && ch <= 'я'), Is.False);
+        }
         barks.Player.position = iskra.transform.position + Vector3.right; body.position = barks.Player.position; Physics2D.SyncTransforms();
         yield return CoreTestSupport.Await(()=>iskra.HasSeenProgress);
         Assert.That(barks.CurrentText, Is.EqualTo(LocalizationService.Instance.Get("npc.iskra.progress")));

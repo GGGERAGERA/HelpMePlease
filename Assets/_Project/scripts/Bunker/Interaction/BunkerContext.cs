@@ -11,6 +11,9 @@ public sealed class BunkerContext : MonoBehaviour
     [field: SerializeField] public BunkerStationProgressionService StationProgression { get; private set; }
     [SerializeField] private BunkerPlayerLoadoutController playerLoadout;
 
+    // Scene-local, shared with residents only after the results UI has received its copy.
+    internal RunSummary ReturnSummary;
+
     private void Awake()
     {
         if (Instance != null && Instance != this)

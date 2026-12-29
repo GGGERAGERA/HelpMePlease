@@ -1236,6 +1236,8 @@ public sealed class Subject42GoldenPathTests
         yield return CoreTestSupport.Await(() => Field<RunSummary>(presenter, "displayedSummary") != null);
         var summary = Field<RunSummary>(presenter, "displayedSummary");
         Assert.That(summary.EndReason, Is.EqualTo(reason));
+        Assert.That(Field<RunSummary>(BunkerContext.Instance, "ReturnSummary"), Is.SameAs(summary),
+            "Residents should see the result already consumed by the summary UI.");
         Assert.That(summary.CompletedLevels, Is.EqualTo(completed));
         Assert.That(summary.SectorNumber, Is.EqualTo(victory ? RunRoute.FinalSector : 2));
         Assert.That(summary.GridSize, Is.EqualTo(9));

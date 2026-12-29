@@ -133,6 +133,27 @@ MonoBehaviour:
   - key: npc.iskra.idle
     ru: "Если искрит, не паникуй. Это по плану."
     en: "If it sparks, don't panic. That's the plan."
+  - key: npc.iskra.retry
+    ru: "Давай в тир. Перетащи пистолет на такой же."
+    en: "Try the range. Drag one pistol onto its twin."
+  - key: npc.iskra.late
+    ru: "Пятый сектор? На второй ракете Стража меняй направление."
+    en: "Sector five? Change course on the Guardian's second rocket."
+  - key: npc.iskra.home
+    ru: "Слышишь тишину? В тире это легко исправить."
+    en: "Hear that silence? We can fix that at the range."
+  - key: npc.iskra.pistol
+    ru: "Пистолет III? А мне говорили, Стражу будет щекотно."
+    en: "Pistol III? They said it would just tickle the Guardian."
+  - key: npc.iskra.shotgun
+    ru: "Дробовик III? В тире хоть лампы мне оставь."
+    en: "Shotgun III? Spare the lights at the range, will you?"
+  - key: npc.iskra.sniper
+    ru: "Снайперка III? За мишенью я больше не стою."
+    en: "Sniper III? I'm done standing behind the target."
+  - key: npc.iskra.victory
+    ru: "Страж пал? А мои манекены всё ещё стоят."
+    en: "Guardian down? My dummies are still standing."
   - key: npc.klyuch.intro
     ru: "Не все двери открываются ключом."
     en: "Not every door opens with a key."

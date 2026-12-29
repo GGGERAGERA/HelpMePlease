@@ -67,6 +67,7 @@ public sealed class BunkerRunSummaryPresenter : MonoBehaviour
         notification.sizeDelta = new Vector2(520f, escapeUpdated && summary != null ? 140f : 100f);
         TextMeshProUGUI title = displayedTitle;
         displayedSummary = summary;
+        if (BunkerContext.Instance != null) BunkerContext.Instance.ReturnSummary = summary;
         displayedEscapeUpdate = escapeUpdated;
         displayedProtocolCompletion = protocolCompleted;
         string reason = summary?.EndReason switch
