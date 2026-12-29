@@ -938,6 +938,8 @@ public sealed class Subject42GoldenPathTests
         GameplayRandom.Begin(49);
         Object.FindFirstObjectByType<StartScreenController>().Begin();
         yield return AwaitBunker();
+        Assert.That(Object.FindFirstObjectByType<BunkerTrialRoom>().enabled, Is.False,
+            "The range must stay closed before the first surface attempt.");
         int gold = CurrencyManager.Instance.TotalGold;
         int cores = CurrencyManager.Instance.TotalCores;
         yield return Launch();
@@ -1179,6 +1181,11 @@ public sealed class Subject42GoldenPathTests
 
         yield return AwaitBunker();
         Assert.That(run.IsRunEnded, Is.True);
+        var access = Object.FindObjectsByType<BunkerRoomAccess>(FindObjectsSortMode.None)
+            .Single(room => room.RoomId == BunkerRoomId.Trial);
+        Assert.That(access.Unlocked && Field<BunkerGateVisual>(access, "gate").IsUnlocked, Is.True);
+        Assert.That(Object.FindFirstObjectByType<BunkerTrialRoom>().isActiveAndEnabled, Is.True);
+        Debug.Log($"[Range42] Unlocked after {reason}.");
         Assert.That(station == null && power == null, Is.True, "Previous combat objects survived unloading MVP.");
         var agents = (System.Collections.Generic.List<EnemyMovement>)typeof(CrowdSteeringRuntime)
             .GetField("agents", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
