@@ -189,12 +189,12 @@ public sealed class Subject42GoldenPathTests
 
             if (sector > 1)
             {
-                // Normal enemy refill, without the starting pistol killing our subject off-screen.
+                // Let the existing pursuers form a group without the pistol removing the front ally.
                 player.Station.enabled = false;
                 yield return CoreTestSupport.Await(() => world.Carrier != null);
                 var carrier = world.Carrier;
-                var kind = sector == 2 ? AnomalyCarrier.Field.Stasis :
-                    sector == 3 ? AnomalyCarrier.Field.Berserk : AnomalyCarrier.Field.Jammer;
+                var kind = sector == 2 || sector == 4 && node.Row % 2 == 0
+                    ? AnomalyCarrier.Field.Haste : AnomalyCarrier.Field.Guard;
                 Assert.That(carrier.Kind, Is.EqualTo(kind));
                 yield return CoreTestSupport.Await(() => carrier.Active);
                 Assert.That(Object.FindObjectsByType<AnomalyCarrier>(FindObjectsSortMode.None).Length, Is.EqualTo(1));

@@ -89,13 +89,6 @@ public sealed class TurretEnemyBehaviour : MonoBehaviour,
         ).normalized;
         RotateHead(direction);
 
-        if (AnomalyCarrier.BlocksShot(GetFirePosition()))
-        {
-            // Cancel the warning and require a fresh telegraph after leaving the field.
-            if (aiming) { aiming = false; timer = 0f; SetAimLineVisible(false); }
-            return;
-        }
-
         if (aiming)
             UpdateAimLine();
 

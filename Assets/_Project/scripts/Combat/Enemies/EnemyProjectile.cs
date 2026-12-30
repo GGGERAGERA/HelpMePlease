@@ -20,8 +20,8 @@ public class EnemyProjectile : MonoBehaviour, IAnomalySpeedProjectile,
         get
         {
             var zones = LevelAnomalyController.Instance;
-            return zones != null && zones.UsesSegmentedOrbitAnomalies
-                ? Velocity * zones.ProjectileScaleAt(transform.position) : Velocity;
+            return zones != null && zones.UsesSegmentedOrbitAnomalies && zones.FindOrbitZone(transform.position) is StasisZone field
+                ? Velocity * field.ProjectileScale : Velocity;
         }
     }
 #endif

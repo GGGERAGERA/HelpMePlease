@@ -117,19 +117,13 @@ public sealed class LevelAnomalyController : MonoBehaviour
 
     public LocalAnomalyData ActiveAnomaly => activeAnomaly;
     public AnomalyCarrier Carrier { get; private set; }
-    private bool carrierAssigned;
+    public bool CarrierAssigned { get; private set; }
 
-    internal void TryAssignCarrier(GameObject enemy, int sector, LocalAnomalyData[] definitions)
+    internal void TryAssignCarrier(GameObject enemy, int sector, int row, Vector2 player)
     {
-        if (carrierAssigned || !isActiveAndEnabled) return;
-        Carrier = AnomalyCarrier.TryCreate(enemy, sector, definitions);
-        carrierAssigned = Carrier != null;
-    }
-
-    internal float ProjectileScaleAt(Vector2 point)
-    {
-        if (FindOrbitZone(point) is StasisZone stasis) return stasis.ProjectileScale;
-        return Carrier != null ? Carrier.ProjectileScale(point) : 1f;
+        if (CarrierAssigned || !isActiveAndEnabled) return;
+        Carrier = AnomalyCarrier.TryCreate(enemy, sector, row, player);
+        CarrierAssigned = Carrier != null;
     }
     public bool UsesSegmentedOrbitAnomalies { get; private set; }
     internal void UseSegmentedOrbitAnomalies() => UsesSegmentedOrbitAnomalies = true;
@@ -376,7 +370,6 @@ public sealed class LevelAnomalyController : MonoBehaviour
     {
         if (freeTravel <= 0 || !isActiveAndEnabled) return freeTravel;
         stasisCuts.Clear();
-        if (Carrier != null) Carrier.AddStasisCuts(stasisCuts, from, direction, freeTravel);
         foreach (var zone in spawnedZones)
         {
             if (zone is not StasisZone stasis || stasis == null || !stasis.isActiveAndEnabled ||
@@ -395,7 +388,8 @@ public sealed class LevelAnomalyController : MonoBehaviour
         foreach (float end in stasisCuts)
         {
             if (end <= covered) continue;
-            float scale = ProjectileScaleAt(from + direction * ((covered + end) * .5f));
+            var zone = FindOrbitZone(from + direction * ((covered + end) * .5f));
+            float scale = zone is StasisZone stasis ? stasis.ProjectileScale : 1f;
             float cost = (end - covered) / scale;
             if (cost >= freeTravel) return covered + freeTravel * scale;
             covered = end;
@@ -458,7 +452,7 @@ public sealed class LevelAnomalyController : MonoBehaviour
     public void BeginSiteLayout()
     {
         Clear();
-        carrierAssigned = false;
+        CarrierAssigned = false;
         IsIntroComplete = true;
     }
 

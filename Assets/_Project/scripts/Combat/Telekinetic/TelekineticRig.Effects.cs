@@ -423,8 +423,6 @@ namespace Subject42.Combat.Telekinetic
             {
                 var echo=echoes[i]; if (echo.Due>CombatSeconds) continue;
                 echoes.RemoveAt(i);
-                // A delayed volley uses its recorded world point, even when the weapon has moved.
-                if (echo.Attack.Item.Kind != TelekineticPart.Saw && AnomalyCarrier.BlocksShot(echo.Point)) continue;
                 if (EmitCaptured(echo.Attack,1,ref echo.Point,echo.Direction)) { EchoShots++; echo.Attack.Item.Shots++; ShotsFired++; }
             }
             expiredSlows.Clear();

@@ -113,6 +113,9 @@ public class EnemyHealth : MonoBehaviour
         if (isDead) return;
         if (currentHealth <= 0) return;
 
+        // Use the effective hit for health, damage feedback and run statistics alike.
+        if (damage > 0 && AnomalyCarrier.IsGuarded(this))
+            damage *= AnomalyCarrier.IncomingDamage;
         if (damage > 0 && RunStateManager.Instance != null)
             RunStateManager.Instance.RecordEnemyDamage(Mathf.Min(currentHealth, damage));
         currentHealth -= damage;

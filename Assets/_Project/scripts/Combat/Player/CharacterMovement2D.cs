@@ -113,15 +113,14 @@ public class CharacterMovement2D : MonoBehaviour, IAnomalyExternalVelocity
     public bool IsDashReady => !isDashing && dashCooldownRemaining <= 0f;
     public KeyCode DashKey => dashKey;
 
-    private float FieldSpeed => anomalySpeedMultiplier * AnomalyCarrier.PlayerSpeed(transform.position);
-    public float WalkingSpeed => speed * FieldSpeed * worldRuleSpeedMultiplier * BulletTimeControlMultiplier;
+    public float WalkingSpeed => speed * anomalySpeedMultiplier * worldRuleSpeedMultiplier * BulletTimeControlMultiplier;
     public float WalkingAcceleration => acceleration * BulletTimeControlMultiplier * BulletTimeControlMultiplier;
 
     public Vector2 ForecastWalkingDisplacement(Vector2 intent, float seconds)
     {
         Vector2 velocity = currentVelocity;
         Vector2 displacement = Vector2.zero;
-        Vector2 target = Vector2.ClampMagnitude(intent, 1f) * speed * FieldSpeed * worldRuleSpeedMultiplier;
+        Vector2 target = Vector2.ClampMagnitude(intent, 1f) * speed * anomalySpeedMultiplier * worldRuleSpeedMultiplier;
         int steps = Mathf.Max(1, Mathf.CeilToInt(seconds / Time.fixedDeltaTime));
         float step = seconds / steps;
         float rate = intent.sqrMagnitude > .01f ? acceleration : deceleration;
@@ -190,7 +189,7 @@ public class CharacterMovement2D : MonoBehaviour, IAnomalyExternalVelocity
         if (animator != null)
             animator.SetFloat("Speed", rb != null
                 ? Mathf.Clamp01(measuredMovementSpeed / Mathf.Max(.01f,
-                    speed * FieldSpeed * worldRuleSpeedMultiplier * BulletTimeControlMultiplier))
+                    speed * anomalySpeedMultiplier * worldRuleSpeedMultiplier * BulletTimeControlMultiplier))
                 : moveInput.magnitude);
     }
 
@@ -340,7 +339,7 @@ public class CharacterMovement2D : MonoBehaviour, IAnomalyExternalVelocity
         Vector2 targetVelocity =
             moveInput *
             speed *
-            FieldSpeed *
+            anomalySpeedMultiplier *
             worldRuleSpeedMultiplier;
 
         float rate = moveInput.sqrMagnitude > 0.01f

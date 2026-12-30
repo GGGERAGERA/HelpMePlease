@@ -353,7 +353,7 @@ public class EnemyShooterMovement : EnemyMovement
 
     private bool ShootInDirection(Vector2 direction)
     {
-        if (projectilePrefab == null || AnomalyCarrier.BlocksShot(firePoint.position))
+        if (projectilePrefab == null)
             return false;
 
         PooledGameObject pooled = projectilePool?.Get(

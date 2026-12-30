@@ -25,7 +25,7 @@ public sealed partial class TelekineticVisualCorrectionTests
     {
         WorldRuleController.Instance?.Clear();
         var world = LevelAnomalyController.Instance;
-        var origin = PrepareField(player);
+        Vector2 origin = PrepareField(player);
         var movement = player.SpawnedPlayer.GetComponent<CharacterMovement2D>();
         float walking = movement.WalkingSpeed;
         var station = player.Station;
@@ -34,10 +34,9 @@ public sealed partial class TelekineticVisualCorrectionTests
         setup.Equip((Part.Pistol, 1, 0, 0), (Part.Pistol, -1, 0, 0));
         var right = rig.Build.At(Vector2Int.right);
         var left = rig.Build.At(Vector2Int.left);
-        var definitions = ProductionExplorationSectorController.ActiveInstance.Config.NormalAnomalies;
-        void TryAssign(EnemyHealth enemy, int sector) =>
+        void TryAssign(EnemyHealth enemy, int sector, int row = 0) =>
             typeof(LevelAnomalyController).GetMethod("TryAssignCarrier", Hidden)
-                .Invoke(world, new object[] { enemy.gameObject, sector, definitions });
+                .Invoke(world, new object[] { enemy.gameObject, sector, row, origin });
         float Speed(EnemyHealth enemy) => (float)typeof(AnomalyCarrier).GetMethod("EnemySpeed",
             System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)
                 .Invoke(null, new object[] { enemy.transform });
@@ -47,118 +46,85 @@ public sealed partial class TelekineticVisualCorrectionTests
             enemy.GetComponent<Rigidbody2D>().position = position;
             Physics2D.SyncTransforms();
         }
-        var follower = WeaponTarget();
-        Move(follower, origin + new Vector2(2, 1.4f));
-        for (int sector = 2; sector <= 4; sector++)
+        void Hit(EnemyHealth enemy, float expected)
+        {
+            float before = enemy.CurrentHealth;
+            enemy.TakeDamage(20, enemy.transform.position);
+            Assert.That(before - enemy.CurrentHealth, Is.EqualTo(expected).Within(.001f));
+        }
+
+        var ally = WeaponTarget();
+        ally.SetRuntimeMaxHealth(1000);
+        Vector2 front = origin + new Vector2(2.6f, .9f);
+        Vector2 center = origin + Vector2.right * 4.8f;
+        foreach (var (sector, row) in new[] { (2, 0), (3, 0), (4, 0), (4, 1) })
         {
             world.BeginSiteLayout();
             ((ProductionOrbitalCombatAdapter)station.Combat).DebugClearProjectiles();
             var host = WeaponTarget();
-            host.SetRuntimeMaxHealth(500);
-            // Keep the next field's warmup running: a nearby XP drop would pause for a card.
+            host.SetRuntimeMaxHealth(100);
             typeof(EnemyHealth).GetField("lootPrefab", Hidden).SetValue(host, null);
-            var center = origin + Vector2.right * AnomalyCarrier.Radius;
             Move(host, center);
+            Move(ally, center + Vector2.right);
+            TryAssign(host, sector, row);
+            Assert.That(world.Carrier, Is.Null, "The candidate needs a guard in front.");
+            Move(ally, front);
             TryAssign(host, 1);
             TryAssign(host, 5);
             Assert.That(world.Carrier, Is.Null);
-            TryAssign(host, sector);
+            TryAssign(host, sector, row);
             var field = world.Carrier;
             Assert.That(field, Is.Not.Null);
-            Assert.That(field.Active, Is.False);
-            TryAssign(follower, sector);
-            Assert.That(world.Carrier, Is.SameAs(field));
+            bool guard = sector == 3 || row == 1;
+            Assert.That(field.Kind, Is.EqualTo(guard ? AnomalyCarrier.Field.Guard : AnomalyCarrier.Field.Haste));
+            Assert.That(field.Affects(ally), Is.False);
             yield return CoreTestSupport.Await(() => field.Active);
+            Assert.That(field.Affects(host), Is.False);
+            Assert.That(field.Affects(ally), Is.True);
             Assert.That(Speed(host), Is.EqualTo(1f));
-            left.ShotRemaining = right.ShotRemaining = 1;
+            Assert.That(Speed(ally), Is.EqualTo(guard ? 1f : 1.35f));
+            if (sector != 4)
+            {
+                yield return Frames(3);
+                var shot = $"{Output}/aura-{field.Kind}-{System.Guid.NewGuid():N}.png";
+                ScreenCapture.CaptureScreenshot(shot);
+                yield return CoreTestSupport.Await(() => System.IO.File.Exists(shot) && new System.IO.FileInfo(shot).Length > 1000);
+                Debug.Log("[Carrier42] " + shot);
+            }
+
+            Hit(host, 20);
+            Hit(ally, guard ? 13 : 20);
+            float hp = ally.CurrentHealth;
+            Move(ally, center + Vector2.up * (AnomalyCarrier.Radius + .01f));
+            Assert.That(field.Affects(ally), Is.False);
+            Assert.That(Speed(ally), Is.EqualTo(1f));
+            Assert.That(ally.CurrentHealth, Is.EqualTo(hp));
+            Hit(ally, 20);
+            Move(ally, front);
+            Assert.That(ally.CurrentHealth, Is.EqualTo(hp - 20));
+            Assert.That(ally.MaxHealth, Is.EqualTo(1000));
+            Hit(ally, guard ? 13 : 20);
+
+            // Move the emitter over the right gun and the hero. Neither receives the aura.
+            Move(host, origin + Vector2.right * 2);
+            int ahead = right.Shots, behind = left.Shots;
+            left.ShotRemaining = right.ShotRemaining = 0;
             rig.Tick(.01f, false, false, true);
-            yield return Frames(4);
-            var shot = $"{Output}/carrier-{field.Kind}-{System.Guid.NewGuid():N}.png";
-            ScreenCapture.CaptureScreenshot(shot);
-            yield return CoreTestSupport.Await(() => System.IO.File.Exists(shot) && new System.IO.FileInfo(shot).Length > 1000);
-            Debug.Log("[Carrier42] " + shot);
-            if (sector == 2)
-            {
-                Move(host, origin + Vector2.right * 1.5f);
-                Assert.That(Speed(follower), Is.EqualTo(.65f).Within(.001f));
-                float expectedWalk = Mathf.Lerp(1, .65f, RunStateManager.Instance.AnomalyModifiers.StasisPlayerEffectMultiplier);
-                Assert.That(movement.WalkingSpeed / walking, Is.EqualTo(expectedWalk).Within(.001f));
-                float Travel(float distance) => (float)typeof(LevelAnomalyController).GetMethod("ProjectileTravel", Hidden)
-                    .Invoke(world, new object[] { field.Center - Vector2.right * (AnomalyCarrier.Radius + 1), Vector2.right, distance });
-                Assert.That(Travel(2), Is.EqualTo(1.45f).Within(.001f));
-                Assert.That(Travel(2 + 2 * AnomalyCarrier.Radius / .45f), Is.EqualTo(2 + 2 * AnomalyCarrier.Radius).Within(.001f));
-                var fixedZone = Field(LocalAnomalyType.Stasis, origin, 5);
-                yield return Frames(5);
-                Assert.That(movement.WalkingSpeed / walking, Is.EqualTo(expectedWalk).Within(.001f));
-                Assert.That(Speed(follower), Is.EqualTo(1f), "Fixed field owns the speed at a seam.");
-                world.CollapseSiteZone(fixedZone);
-                Move(host, origin + Vector2.right * 6);
-                yield return Frames(5);
-                Assert.That(movement.WalkingSpeed, Is.EqualTo(walking).Within(.001f));
-                Assert.That(Speed(follower), Is.EqualTo(1f));
-            }
-            else if (sector == 3)
-            {
-                Assert.That(Speed(follower), Is.EqualTo(1.5f).Within(.001f));
-                Assert.That(rig.RateFactor(right), Is.EqualTo(1.5f));
-                Assert.That(rig.RateFactor(left), Is.EqualTo(1f));
-                int shots = right.Shots;
-                rig.Tick(.7f, false, false, true);
-                Assert.That(right.Shots, Is.EqualTo(shots + 1));
-                var fixedZone = Field(LocalAnomalyType.Berserk, center, 5);
-                rig.Tick(.01f, false, false, true);
-                Assert.That(rig.RateFactor(right), Is.EqualTo(1.5f), "No double bonus.");
-                world.CollapseSiteZone(fixedZone);
-                Move(host, origin - Vector2.right * AnomalyCarrier.Radius);
-                rig.Tick(.01f, false, false, true);
-                Assert.That(rig.RateFactor(right), Is.EqualTo(1f));
-                Assert.That(rig.RateFactor(left), Is.EqualTo(1.5f));
-            }
-            else
-            {
-                int ahead = right.Shots, behind = left.Shots;
-                left.ShotRemaining = right.ShotRemaining = 0;
-                rig.Tick(.01f, false, false, true);
-                Assert.That(right.Shots, Is.EqualTo(ahead));
-                Assert.That(left.Shots, Is.EqualTo(behind + 1));
-                var turretPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(
-                    "Assets/_Project/prefabs/Enemies/p_EnemyTurret2.prefab");
-                var turret = Object.Instantiate(turretPrefab, center + Vector2.up, Quaternion.identity);
-                var line = turret.GetComponent<LineRenderer>();
-                var shooter = WeaponTarget("p_Enemy_Shooter");
-                Move(shooter, center + Vector2.down);
-                var gun = shooter.GetComponent<EnemyShooterMovement>();
-                bool Shoot() => (bool)typeof(EnemyShooterMovement).GetMethod("ShootInDirection", Hidden)
-                    .Invoke(gun, new object[] { Vector2.down });
-                Assert.That(Shoot(), Is.False);
-                EnemyDebugAiFreeze.SetFrozen(false);
-                yield return Frames(3);
-                Assert.That(line.enabled, Is.False, "Suppressed turret must cancel aim.");
-                Move(host, origin + Vector2.right * 7);
-                yield return Frames(3);
-                Assert.That(line.enabled, Is.True, "Turret must telegraph again before firing.");
-                var prior = Object.FindObjectsByType<EnemyProjectile>(FindObjectsSortMode.None);
-                Assert.That(Shoot(), Is.True);
-                var inFlight = Object.FindObjectsByType<EnemyProjectile>(FindObjectsSortMode.None).Except(prior).Single();
-                rig.Tick(.01f, false, false, true);
-                Assert.That(right.Shots, Is.EqualTo(ahead + 1), "Only one shot after release.");
-                Move(host, center);
-                var launch = inFlight.transform.position;
-                Assert.That(AnomalyCarrier.BlocksShot(launch), Is.True);
-                yield return Frames(3);
-                Assert.That(inFlight.transform.position.y, Is.LessThan(launch.y), "The jammer must not stop bullets in flight.");
-                Object.Destroy(turret);
-                Object.Destroy(shooter.gameObject);
-                EnemyDebugAiFreeze.SetFrozen(true);
-            }
-            Debug.Log($"[Carrier42] {field.Kind} contact, movement and overlap OK");
+            Assert.That(movement.WalkingSpeed, Is.EqualTo(walking).Within(.001f));
+            Assert.That(rig.RateFactor(right), Is.EqualTo(1f));
+            Assert.That(right.Shots, Is.EqualTo(ahead + 1));
+            Assert.That(left.Shots, Is.EqualTo(behind + 1));
             Move(host, center);
+            Assert.That(field.Affects(ally), Is.True);
             host.TakeDamage(100000, center);
             Assert.That(field.Active, Is.False);
-            Assert.That(AnomalyCarrier.BlocksShot(center), Is.False);
-            Assert.That(Speed(follower), Is.EqualTo(1f));
-            TryAssign(follower, sector);
-            Assert.That(follower.GetComponent<AnomalyCarrier>(), Is.Null, "No respawn after death.");
+            Assert.That(field.Affects(ally), Is.False);
+            Assert.That(Speed(ally), Is.EqualTo(1f));
+            Hit(ally, 20);
+            TryAssign(ally, sector, row);
+            Assert.That(world.CarrierAssigned, Is.True);
+            Assert.That(ally.GetComponent<AnomalyCarrier>(), Is.Null);
+            Debug.Log($"[Carrier42] {field.Kind} row {row} hit, exit, death and player OK");
             yield return null;
         }
     }

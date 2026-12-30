@@ -95,6 +95,7 @@ public partial class EnemySpawner : MonoBehaviour
     private float spawnTimer;
     private float difficultyTimer;
     private float runTime;
+    private float nextCarrierCheck;
     private int legacyDifficultySteps;
     private bool spawningEnabled = true;
     private bool initialized;
@@ -148,6 +149,11 @@ public partial class EnemySpawner : MonoBehaviour
             return;
 
         runTime += Time.deltaTime;
+        if (runTime >= nextCarrierCheck)
+        {
+            nextCarrierCheck = runTime + .25f;
+            TryPromoteCarrier();
+        }
         if (!TutorialController.IsActive) UpdateAssaultEvents();
         if (!runThreatControlsPhase)
             UpdateActivePhase();
@@ -195,6 +201,7 @@ public partial class EnemySpawner : MonoBehaviour
         runThreatMaxAliveCap = 0;
         runThreatBatchSize = 1;
         runTime = 0f;
+        nextCarrierCheck = 6f;
         spawnTimer = 0f;
         ResetAssaultEvents();
         legacyDifficultySteps = 0;
@@ -350,6 +357,7 @@ public partial class EnemySpawner : MonoBehaviour
         spawnTimer = 0f;
         difficultyTimer = 0f;
         runTime = 0f;
+        nextCarrierCheck = 6f;
         activePhase = null;
         activePhaseIndex = -1;
         legacyDifficultySteps = 0;
@@ -787,6 +795,58 @@ public partial class EnemySpawner : MonoBehaviour
         }
     }
 
+    private bool AwaitingCarrier(out LevelAnomalyController world, out RunStateManager run)
+    {
+        world = LevelAnomalyController.Instance;
+        run = RunStateManager.Instance;
+        return runTime >= 6f && world != null && !world.CarrierAssigned && !TutorialController.IsActive &&
+            RunFlowController.Instance != null && RunFlowController.Instance.Phase == RunPhase.NormalSector &&
+            run != null && !run.IsFiringRange && run.CurrentLevel is >= 2 and <= 4 &&
+            ProductionExplorationSectorController.ActiveInstance != null && run.CurrentSector?.RouteNode != null;
+    }
+
+    // Only the position of a scheduled refill can change. Keep the original point if
+    // there is no clear formation slot inside the authored spawn annulus.
+    private bool TryPlaceBehindAlly(GameObject prefab, ref Vector3 position)
+    {
+        if (!AwaitingCarrier(out _, out _) || !AnomalyCarrier.CanCarry(prefab)) return false;
+        Vector2 origin = player.position;
+        foreach (var existing in activeEnemies)
+        {
+            if (existing.movement == null || !existing.movement.isActiveAndEnabled ||
+                !existing.instance.TryGetComponent<EnemyHealth>(out var ally) || ally.IsDead || ally.IsBoss) continue;
+            Vector2 front = (Vector2)existing.instance.transform.position - origin;
+            float distance = front.magnitude;
+            if (distance < .01f) continue;
+            float behind = Mathf.Max(minSpawnDistance, distance + 1.65f);
+            if (behind > Mathf.Min(13f, maxSpawnDistance) || behind - distance > 2.85f) continue;
+            Vector2 point = origin + front * (behind / distance);
+            if (!gameplayArea.IsInsideSpawnArea(point) || !IsAdditionalWaveSpawnPositionClear(point, .55f)) continue;
+            position = new Vector3(point.x, point.y, position.z);
+            return true;
+        }
+        return false;
+    }
+
+    private void TryPromoteCarrier()
+    {
+        if (!AwaitingCarrier(out var world, out var run)) return;
+        Vector2 origin = player.position;
+        int sector = run.CurrentLevel, row = run.CurrentSector.RouteNode.Row;
+        TryFrom(activeEnemies);
+        if (!world.CarrierAssigned) TryFrom(assaultEnemies);
+
+        void TryFrom(List<SpawnedEnemy> wave)
+        {
+            foreach (var enemy in wave)
+            {
+                if (enemy.movement is not EnemyChaseMovement || enemy.instance == null) continue;
+                world.TryAssignCarrier(enemy.instance, sector, row, origin);
+                if (world.CarrierAssigned) return;
+            }
+        }
+    }
+
     private void SpawnEnemy(GameObject selectedPrefab)
     {
         if (gameplayArea == null)
@@ -807,15 +867,9 @@ public partial class EnemySpawner : MonoBehaviour
             return;
         }
 
-        var enemy = SpawnEnemyAt(selectedPrefab, spawnPosition);
-        // Only a regular refill can carry a field. No additional spawns or random draws.
-        if (runTime < 6f || TutorialController.IsActive ||
-            RunFlowController.Instance == null || RunFlowController.Instance.Phase != RunPhase.NormalSector) return;
-        var run = RunStateManager.Instance;
-        if (run == null || run.IsFiringRange || run.CurrentLevel is < 2 or > 4) return;
-        var sector = ProductionExplorationSectorController.ActiveInstance;
-        if (sector != null && sector.Config != null && LevelAnomalyController.Instance != null)
-            LevelAnomalyController.Instance.TryAssignCarrier(enemy, run.CurrentLevel, sector.Config.NormalAnomalies);
+        bool paired = TryPlaceBehindAlly(selectedPrefab, ref spawnPosition);
+        SpawnEnemyAt(selectedPrefab, spawnPosition);
+        if (paired) TryPromoteCarrier();
     }
 
     private GameObject SpawnEnemyAt(
