@@ -1274,6 +1274,25 @@ public sealed class Subject42GoldenPathTests
                 tip.ForceMeshUpdate();
                 Assert.That(tip.text, Is.EqualTo(localization.Get("retry.merge")));
                 Assert.That(tip.isTextOverflowing, Is.False);
+                var frame = deathWindow.Find("Body/StatsFrame").GetComponent<Image>();
+                Assert.That(frame.enabled && !frame.raycastTarget && frame.sprite != null, Is.True);
+                Canvas.ForceUpdateCanvases();
+                var panel = frame.rectTransform;
+                foreach (var entry in new[] { "time", "kills", "level", "gold", "rings", "modules", "core", "coreRewards" })
+                {
+                    var item = Field<Component>(death, entry);
+                    var bounds = RectTransformUtility.CalculateRelativeRectTransformBounds(panel, item.transform);
+                    Assert.That(panel.rect.Contains(bounds.min) && panel.rect.Contains(bounds.max), Is.True, entry);
+                }
+                var receipt = coreReceipt.text;
+                var longest = new[] { "task.hunter.title", "task.survivor.title", "task.traveller.title" }
+                    .Select(key => localization.Get(key)).OrderByDescending(name => coreReceipt.GetPreferredValues(name).x).First();
+                coreReceipt.text = SurfaceMapBriefing.Format("expedition.summary", longest, 12, 12, 12, 36);
+                coreReceipt.ForceMeshUpdate();
+                Assert.That(coreReceipt.isTextOverflowing, Is.False, longest);
+                Assert.That(coreReceipt.textInfo.lineCount, Is.EqualTo(4));
+                coreReceipt.text = receipt;
+                coreReceipt.ForceMeshUpdate();
                 yield return Capture(language == GameLanguage.English ? "death" : "death-Russian");
             }
             localization.SetLanguage(originalLanguage);
