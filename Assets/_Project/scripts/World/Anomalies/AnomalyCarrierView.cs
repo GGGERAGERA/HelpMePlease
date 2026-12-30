@@ -2,11 +2,12 @@ using System.Collections.Generic;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
-// World-space pixel boundary and a single identifying rune. No canvas or physics footprint.
+// One filled, world-space aura. Only its opacity changes, never the gameplay radius.
 internal sealed class AnomalyCarrierView
 {
-    private const int RingSide = 217, Center = RingSide / 2, Edge = Center - 3;
-    private readonly SpriteRenderer ring, badge;
+    private const int Side = 217, Center = Side / 2;
+    private const float Edge = Center - 2.5f; // Radius ends between texels, even on the axes.
+    private readonly SpriteRenderer aura, badge;
     private readonly Texture2D texture;
     private readonly Color tint;
     private readonly Transform root;
@@ -21,10 +22,10 @@ internal sealed class AnomalyCarrierView
         material = AnomalyPowerVisuals.CreateMaterial("Carrier signal");
         root = new GameObject("Mobile field " + kind).transform;
         texture = Paint(kind);
-        ring = Add("Boundary", new Rect(0, 0, RingSide, RingSide), Edge / AnomalyCarrier.Radius, "Midground", 12);
-        badge = Add("Emitter", new Rect(0, RingSide, 15, 15), 26, "Foreground", 25);
+        aura = Add("Aura", new Rect(0, 0, Side, Side), Edge / AnomalyCarrier.Radius, "Midground", 12);
+        badge = Add("Emitter", new Rect(0, Side, 15, 15), 26, "Foreground", 25);
         badge.transform.localPosition = Vector3.up * 1.3f;
-        recipient = Sprite.Create(texture, new Rect(16, RingSide, 11, 11), Vector2.one * .5f,
+        recipient = Sprite.Create(texture, new Rect(16, Side, 11, 11), Vector2.one * .5f,
             42f, 0, SpriteMeshType.FullRect);
         Draw(position, 0);
     }
@@ -42,20 +43,21 @@ internal sealed class AnomalyCarrierView
 
     private Texture2D Paint(AnomalyCarrier.Field kind)
     {
-        const int height = RingSide + 15;
-        var pixels = new Color32[RingSide * height];
+        const int height = Side + 15;
+        var pixels = new Color32[Side * height];
         Color32 ink = new(7, 16, 25, 235);
-        // Pixel-snapped dashes with a dark rim, leaving the entire centre transparent.
-        for (int pass = 0; pass <= 1; pass++)
-        for (int dash = 0; dash < 40; dash++)
-        for (int step = 0; step <= 16; step++)
+        // A single radial gradient, increasingly saturated near the gameplay boundary.
+        // Generate once in the badge atlas so the emblems keep their pixel sampling.
+        for (int y = -Center; y <= Center; y++)
+        for (int x = -Center; x <= Center; x++)
         {
-            float angle = (dash + (step - 8) * .035f) * (Mathf.PI * 2f / 40);
-            int x = Center + Mathf.RoundToInt(Mathf.Cos(angle) * Edge);
-            int y = Center + Mathf.RoundToInt(Mathf.Sin(angle) * Edge);
-            for (int i = -1 + pass; i <= 2 - pass; i++)
-            for (int j = -1 + pass; j <= 2 - pass; j++)
-                pixels[(y + j) * RingSide + x + i] = pass == 0 ? ink : Color.white;
+            float r2 = (x * x + y * y) / (Edge * Edge);
+            if (r2 > 1f) continue;
+            float r4 = r2 * r2;
+            float r8 = r4 * r4;
+            float opacity = .075f + .12f * r2 + .21f * r8 + .34f * r8 * r8;
+            pixels[(Center + y) * Side + Center + x] = new Color32(255, 255, 255,
+                (byte)Mathf.RoundToInt(opacity * 255f));
         }
 
         // A framed emblem for the source, a smaller unframed copy for each affected ally.
@@ -73,16 +75,16 @@ internal sealed class AnomalyCarrierView
             int a = Mathf.Abs(x), b = Mathf.Abs(y);
             if (a + b > 10) continue;
             bool outline = a == 6 || b == 6 || a + b == 9;
-            pixels[(RingSide + 7 + y) * RingSide + 7 + x] = Glyph(x,y) ? Color.white :
+            pixels[(Side + 7 + y) * Side + 7 + x] = Glyph(x,y) ? Color.white :
                 outline && a <= 6 && b <= 6 ? tint : (Color)ink;
             if (a > 4 || b > 4) continue;
             if (Glyph(x,y))
-                pixels[(RingSide + 5 + y) * RingSide + 21 + x] = tint;
+                pixels[(Side + 5 + y) * Side + 21 + x] = tint;
             else if (Glyph(x+1,y) || Glyph(x-1,y) || Glyph(x,y+1) || Glyph(x,y-1))
-                pixels[(RingSide + 5 + y) * RingSide + 21 + x] = ink;
+                pixels[(Side + 5 + y) * Side + 21 + x] = ink;
         }
 
-        var atlas = new Texture2D(RingSide, height, TextureFormat.RGBA32, false)
+        var atlas = new Texture2D(Side, height, TextureFormat.RGBA32, false)
             { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
         atlas.SetPixels32(pixels);
         atlas.Apply(false, true);
@@ -93,8 +95,9 @@ internal sealed class AnomalyCarrierView
     {
         root.position = position;
         var color = tint;
-        color.a = Mathf.Lerp(.25f, .84f, warmup);
-        ring.color = color;
+        float pulse = .87f + .08f * Mathf.Sin(Time.time * Mathf.PI);
+        color.a = Mathf.Lerp(.25f, pulse, warmup);
+        aura.color = color;
     }
 
     internal void ShowRecipients(AnomalyCarrier field)
@@ -128,7 +131,7 @@ internal sealed class AnomalyCarrierView
     internal void Dispose()
     {
         if (root != null) root.gameObject.SetActive(false);
-        if (ring != null) Object.Destroy(ring.sprite);
+        if (aura != null) Object.Destroy(aura.sprite);
         if (badge != null) Object.Destroy(badge.sprite);
         if (recipient != null) Object.Destroy(recipient);
         if (material != null) Object.Destroy(material);
