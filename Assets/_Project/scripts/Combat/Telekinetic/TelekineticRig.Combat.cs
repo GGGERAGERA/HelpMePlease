@@ -204,7 +204,8 @@ namespace Subject42.Combat.Telekinetic
                     // Only the artwork recoils. Aim and muzzle coordinates stay on the grid.
                     art.localPosition = Vector3.MoveTowards(art.localPosition, Vector3.zero, dt * 1.5f);
                     if (item.ShotRemaining > 0) item.ShotRemaining -= dt * RateFactor(item);
-                    if (item.ShotRemaining > 0) continue;
+                    // A blocked weapon stays ready. Avoid allocating attack snapshots each frame.
+                    if (item.ShotRemaining > 0 || AnomalyCarrier.BlocksShot(point)) continue;
                 }
                 var attack = CaptureAttack(item);
                 if (directed && !saw) attack.ShotDeflectionDegrees = InterferenceDeflection(item);

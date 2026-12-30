@@ -467,9 +467,9 @@ public class EnemyChaseMovement : EnemyMovement
                 isRunning = ramPhase == RamPhase.Charging;
             }
         }
-        selectedSpeed *= speedMultiplier *
-            anomalySpeedMultiplier *
+        float speedScale = speedMultiplier * anomalySpeedMultiplier * AnomalyCarrier.EnemySpeed(transform) *
             worldRuleSpeedMultiplier * threatSpeedMultiplier;
+        selectedSpeed *= speedScale;
         if (exactRamDuration && ramControlsMovement && ramPhase == RamPhase.Charging)
         {
             selectedSpeed *= Mathf.Clamp01(ramRemaining / Time.fixedDeltaTime);
@@ -482,8 +482,7 @@ public class EnemyChaseMovement : EnemyMovement
             if (ramTelegraph.enabled)
             {
                 ramTelegraph.SetPosition(0, transform.position);
-                float chargeDistance = aggroSpeed * ramSpeedMultiplier * ramChargeSeconds * speedMultiplier *
-                    anomalySpeedMultiplier * worldRuleSpeedMultiplier * threatSpeedMultiplier;
+                float chargeDistance = aggroSpeed * ramSpeedMultiplier * ramChargeSeconds * speedScale;
                 ramTelegraph.SetPosition(1, transform.position + (Vector3)(ramDirection * chargeDistance));
                 float charge = Mathf.Clamp01(1f - ramRemaining / ramPrepareSeconds);
                 ramTelegraph.startWidth = Mathf.Lerp(.075f, .15f, charge);

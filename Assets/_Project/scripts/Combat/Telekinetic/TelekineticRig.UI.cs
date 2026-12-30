@@ -1073,7 +1073,16 @@ namespace Subject42.Combat.Telekinetic
             DrawAttackTimers(camera);
             foreach (var item in Build.Items)
             {
-                if (item.IsWeapon && FieldRate(item) > 1)
+                if (item.IsWeapon && item.Kind != TelekineticPart.Saw &&
+                    views.TryGetValue(item.Id, out var weaponView) && weaponView != null &&
+                    AnomalyCarrier.BlocksShot(weaponView.transform.position))
+                {
+                    var p = HudPoint(camera, weaponView.transform.position) + Vector2.up * 38;
+                    Color jammed = new Color32(223, 134, 255, 255);
+                    Link(p - Vector2.one * 6, p + Vector2.one * 6, jammed, 3);
+                    Link(p + new Vector2(-6, 6), p + new Vector2(6, -6), jammed, 3);
+                }
+                else if (item.IsWeapon && FieldRate(item) > 1)
                 {
                     var point = HudPoint(camera, views[item.Id].transform.position) + Vector2.up * 32;
                     for (int i = 0; i < 2; i++, point.y += 7)

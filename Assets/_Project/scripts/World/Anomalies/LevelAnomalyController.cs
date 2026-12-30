@@ -116,6 +116,21 @@ public sealed class LevelAnomalyController : MonoBehaviour
     private static readonly int FocusClearRatioId = Shader.PropertyToID("_ClearRatio");
 
     public LocalAnomalyData ActiveAnomaly => activeAnomaly;
+    public AnomalyCarrier Carrier { get; private set; }
+    private bool carrierAssigned;
+
+    internal void TryAssignCarrier(GameObject enemy, int sector, LocalAnomalyData[] definitions)
+    {
+        if (carrierAssigned || !isActiveAndEnabled) return;
+        Carrier = AnomalyCarrier.TryCreate(enemy, sector, definitions);
+        carrierAssigned = Carrier != null;
+    }
+
+    internal float ProjectileScaleAt(Vector2 point)
+    {
+        if (FindOrbitZone(point) is StasisZone stasis) return stasis.ProjectileScale;
+        return Carrier != null ? Carrier.ProjectileScale(point) : 1f;
+    }
     public bool UsesSegmentedOrbitAnomalies { get; private set; }
     internal void UseSegmentedOrbitAnomalies() => UsesSegmentedOrbitAnomalies = true;
     public LocalAnomalyZone FindOrbitZone(Vector2 position, LocalAnomalyZone previous = null) =>
@@ -361,6 +376,7 @@ public sealed class LevelAnomalyController : MonoBehaviour
     {
         if (freeTravel <= 0 || !isActiveAndEnabled) return freeTravel;
         stasisCuts.Clear();
+        if (Carrier != null) Carrier.AddStasisCuts(stasisCuts, from, direction, freeTravel);
         foreach (var zone in spawnedZones)
         {
             if (zone is not StasisZone stasis || stasis == null || !stasis.isActiveAndEnabled ||
@@ -379,8 +395,7 @@ public sealed class LevelAnomalyController : MonoBehaviour
         foreach (float end in stasisCuts)
         {
             if (end <= covered) continue;
-            var zone = FindOrbitZone(from + direction * ((covered + end) * .5f));
-            float scale = zone is StasisZone stasis ? stasis.ProjectileScale : 1f;
+            float scale = ProjectileScaleAt(from + direction * ((covered + end) * .5f));
             float cost = (end - covered) / scale;
             if (cost >= freeTravel) return covered + freeTravel * scale;
             covered = end;
@@ -443,6 +458,7 @@ public sealed class LevelAnomalyController : MonoBehaviour
     public void BeginSiteLayout()
     {
         Clear();
+        carrierAssigned = false;
         IsIntroComplete = true;
     }
 
@@ -501,6 +517,8 @@ public sealed class LevelAnomalyController : MonoBehaviour
 
     public void Clear()
     {
+        if (Carrier != null) Carrier.Retire();
+        Carrier = null;
         CleanupLocalAnomalyZones();
         activeAnomaly = null;
         displayedLocalAnomaly = null;

@@ -123,7 +123,8 @@ public sealed class CarrierHuntEvent : WorldEvent
         if (health == null || health.IsDead || health.IsBoss ||
             !health.isActiveAndEnabled ||
             !health.gameObject.activeInHierarchy ||
-            health.GetComponent<CarrierEscapeBehaviour>() != null)
+            health.GetComponent<CarrierEscapeBehaviour>() != null ||
+            health.GetComponent<AnomalyCarrier>() != null)
         {
             return false;
         }

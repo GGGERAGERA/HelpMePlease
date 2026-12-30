@@ -75,7 +75,7 @@ public sealed class EyesEnemyBehaviour : EnemyMovement
             player.position, Time.fixedDeltaTime);
         Vector2 movement =
             direction * moveSpeed * speedMultiplier *
-            anomalySpeedMultiplier * worldRuleSpeedMultiplier +
+            anomalySpeedMultiplier * AnomalyCarrier.EnemySpeed(transform) * worldRuleSpeedMultiplier +
             worldRuleExternalVelocity + AnomalyExternalVelocity;
 
         body.MovePosition(body.position + movement * Time.fixedDeltaTime);

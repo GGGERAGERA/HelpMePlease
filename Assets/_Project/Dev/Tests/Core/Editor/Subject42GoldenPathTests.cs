@@ -162,6 +162,53 @@ public sealed class Subject42GoldenPathTests
         Assert.That(Field<TMPro.TMP_Text>(hud, "objectiveText").text, Does.Contain("вложено 0/5"));
     }
 
+    [UnityTest, Timeout(150000)]
+    public IEnumerator CarrierSequenceFromBunker()
+    {
+        PrepareStartScreen();
+        yield return new EnterPlayMode();
+        yield return ExerciseCarrierSequence();
+    }
+
+    private static IEnumerator ExerciseCarrierSequence()
+    {
+        GameplayRandom.Begin(49);
+        Object.FindFirstObjectByType<StartScreenController>().Begin();
+        yield return AwaitBunker();
+        yield return Launch();
+        var run = RunStateManager.Instance;
+        for (int sector = 1; sector <= 5; sector++)
+        {
+            var node = run.CurrentSector.RouteNode;
+            var world = LevelAnomalyController.Instance;
+            var player = Object.FindFirstObjectByType<CharacterSpawner>();
+            player.SpawnedPlayer.GetComponent<PlayerHealth>().DebugInvulnerable = true;
+            Assert.That(node.SectorNumber, Is.EqualTo(sector));
+            Assert.That(Object.FindObjectsByType<AnomalyCarrier>(FindObjectsSortMode.None), Is.Empty);
+            if (sector == 5) break;
+
+            if (sector > 1)
+            {
+                // Normal enemy refill, without the starting pistol killing our subject off-screen.
+                player.Station.enabled = false;
+                yield return CoreTestSupport.Await(() => world.Carrier != null);
+                var carrier = world.Carrier;
+                var kind = sector == 2 ? AnomalyCarrier.Field.Stasis :
+                    sector == 3 ? AnomalyCarrier.Field.Berserk : AnomalyCarrier.Field.Jammer;
+                Assert.That(carrier.Kind, Is.EqualTo(kind));
+                yield return CoreTestSupport.Await(() => carrier.Active);
+                Assert.That(Object.FindObjectsByType<AnomalyCarrier>(FindObjectsSortMode.None).Length, Is.EqualTo(1));
+                Debug.Log($"[Carrier42] sector {sector} {kind} {carrier.name} @ {RunFlowController.Instance.SectorElapsedTime:F1}s");
+                player.Station.enabled = true;
+            }
+            yield return CoreTestSupport.LeaveSectorViaExit();
+            yield return CoreTestSupport.Await(() => UpgradeManager.Instance.IsRewardQueueIdle);
+            var map = Object.FindFirstObjectByType<LevelChoiceManager>();
+            yield return CoreTestSupport.Await(() => map.IsChoosing);
+            yield return EnterSector(node.Next.OrderBy(n => n.DurationSeconds).First());
+        }
+    }
+
     [UnityTest, Timeout(120000)]
     public IEnumerator ResourceNodeContactAndClickPayOnce()
     {

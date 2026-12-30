@@ -807,7 +807,15 @@ public partial class EnemySpawner : MonoBehaviour
             return;
         }
 
-        SpawnEnemyAt(selectedPrefab, spawnPosition);
+        var enemy = SpawnEnemyAt(selectedPrefab, spawnPosition);
+        // Only a regular refill can carry a field. No additional spawns or random draws.
+        if (runTime < 6f || TutorialController.IsActive ||
+            RunFlowController.Instance == null || RunFlowController.Instance.Phase != RunPhase.NormalSector) return;
+        var run = RunStateManager.Instance;
+        if (run == null || run.IsFiringRange || run.CurrentLevel is < 2 or > 4) return;
+        var sector = ProductionExplorationSectorController.ActiveInstance;
+        if (sector != null && sector.Config != null && LevelAnomalyController.Instance != null)
+            LevelAnomalyController.Instance.TryAssignCarrier(enemy, run.CurrentLevel, sector.Config.NormalAnomalies);
     }
 
     private GameObject SpawnEnemyAt(

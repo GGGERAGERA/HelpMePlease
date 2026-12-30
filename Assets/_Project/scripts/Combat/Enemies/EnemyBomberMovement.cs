@@ -204,7 +204,7 @@ public class EnemyBomberMovement : EnemyMovement
             direction *
             moveSpeed *
             speedMultiplier *
-            anomalySpeedMultiplier *
+            anomalySpeedMultiplier * AnomalyCarrier.EnemySpeed(transform) *
             worldRuleSpeedMultiplier +
             knockbackVelocity +
             worldRuleExternalVelocity +

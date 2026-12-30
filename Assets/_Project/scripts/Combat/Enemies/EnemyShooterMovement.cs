@@ -335,7 +335,7 @@ public class EnemyShooterMovement : EnemyMovement
             (moveDirection *
              moveSpeed *
              speedMultiplier *
-             anomalySpeedMultiplier *
+             anomalySpeedMultiplier * AnomalyCarrier.EnemySpeed(transform) *
              worldRuleSpeedMultiplier +
              worldRuleExternalVelocity +
              AnomalyExternalVelocity) *
@@ -353,7 +353,7 @@ public class EnemyShooterMovement : EnemyMovement
 
     private bool ShootInDirection(Vector2 direction)
     {
-        if (projectilePrefab == null)
+        if (projectilePrefab == null || AnomalyCarrier.BlocksShot(firePoint.position))
             return false;
 
         PooledGameObject pooled = projectilePool?.Get(

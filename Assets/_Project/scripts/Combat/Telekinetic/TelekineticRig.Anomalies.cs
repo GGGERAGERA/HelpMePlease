@@ -22,9 +22,14 @@ namespace Subject42.Combat.Telekinetic
             }
         }
 
-        private float FieldRate(TelekineticItem weapon) =>
-            weapon.Kind != TelekineticPart.Saw && itemZones.TryGetValue(weapon.Id, out var field)
-            && field is BerserkZone fury && fury != null ? fury.FireRateMultiplier : 1f;
+        private float FieldRate(TelekineticItem weapon)
+        {
+            if (weapon.Kind == TelekineticPart.Saw) return 1f;
+            if (itemZones.TryGetValue(weapon.Id, out var field) && field is BerserkZone fury && fury != null)
+                return fury.FireRateMultiplier;
+            return views.TryGetValue(weapon.Id, out var view) && view != null
+                ? AnomalyCarrier.FireRate(view.transform.position) : 1f;
+        }
 
         // Interference changes only the shot at emission, based on the barrel's
         // physical footprint centre. The shared combat clock stops during pauses.
