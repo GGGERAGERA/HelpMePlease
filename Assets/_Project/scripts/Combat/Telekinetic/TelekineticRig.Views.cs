@@ -81,7 +81,6 @@ namespace Subject42.Combat.Telekinetic { public sealed partial class Telekinetic
             previousDiskPose = null;
             boardCacheValid = false;
             RebuildConnections();
-            PruneDisconnectedLinks();
             ConfigureRigSorting();
             int visualLayer=Construction.GetComponent<SortingGroup>().sortingLayerID;
             var ids=new HashSet<int>(Build.Items.Select(c=>c.Id));

@@ -73,7 +73,6 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 791cb6f9c4ba89e4a825da4afad0e723, type: 3}
   - {fileID: 21300000, guid: cab89f7ffac2bf74a91b0a60f35511bc, type: 3}
   - {fileID: 21300000, guid: 1883cd02d1fa5ebeac2979b63d87de3b, type: 3}
-  - {fileID: 21300000, guid: 4bb72c864c594f79a166e62ccf2bc85f, type: 3}
   ShotClip: {fileID: 8300000, guid: 907d3442b4fc4244ea4e9c020e3966d6, type: 3}
   SawClip: {fileID: 8300000, guid: a93ea7b78df801c4aa5a9aa966352e9a, type: 3}
   StructureView: {fileID: 5773851977180331271}

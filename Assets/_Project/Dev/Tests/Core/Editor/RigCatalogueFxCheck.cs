@@ -87,17 +87,7 @@ internal static class RigCatalogueFxCheck
         Assert.That(EnemyHealth.ActiveInstances, Is.Empty);
         yield return capture("f1-enemies");
         SectionHeader("Все враги").onClick.Invoke();
-        // LINK becomes eligible when we have two weapons, including reserve.
-        if (rig.Build.Items.Concat(rig.Build.Reserve).Count(item => item.IsWeapon) < 2)
-        {
-            Assert.That(rewards.DebugRewardCatalogue.Any(card => card.RewardKind == OrbitalRewardKind.RigLink), Is.False);
-            Add(OrbitalRewardKind.Pistol);
-            yield return CoreTestSupport.Await(() => station.InputOwner.IsConstructing);
-            station.Interaction.CloseConstructor();
-            yield return CoreTestSupport.Await(() => rewards.IsRewardQueueIdle);
-            Open();
-            yield return CoreTestSupport.Await(() => Subject42DebugMenu.IsDebugMenuOpen);
-        }
+        Assert.That(rewards.DebugRewardCatalogue.Any(card => (int)card.RewardKind == 37), Is.False);
         var all = Enum.GetValues(typeof(TelekineticPart)).Cast<TelekineticPart>()
             .Where(part => part is not (TelekineticPart.Frame or TelekineticPart.Crit or TelekineticPart.Double
                 or TelekineticPart.Energy or TelekineticPart.Shred)).ToArray();
@@ -202,7 +192,7 @@ internal static class RigCatalogueFxCheck
         {
             [TelekineticPart.Pistol]=1,[TelekineticPart.Sniper]=2,[TelekineticPart.FR]=1,
             [TelekineticPart.Slow]=1,[TelekineticPart.Knock]=1,
-            [TelekineticPart.Shotgun]=2,[TelekineticPart.DMG]=2,[TelekineticPart.Link]=2,[TelekineticPart.Pierce]=2,[TelekineticPart.Splash]=2,
+            [TelekineticPart.Shotgun]=2,[TelekineticPart.DMG]=2,[TelekineticPart.Pierce]=2,[TelekineticPart.Splash]=2,
             [TelekineticPart.RIC]=3,[TelekineticPart.Saw]=4,[TelekineticPart.Chain]=4,[TelekineticPart.Echo]=4
         };
         foreach(var item in rig.Build.Items)
@@ -217,12 +207,8 @@ internal static class RigCatalogueFxCheck
         Assert.That(rig.AutoRotate,Is.EqualTo(!auto));
         keys.Invoke(rig,new object[]{new Event {type=EventType.KeyDown,keyCode=KeyCode.F},Vector2Int.zero,false});
         var selected = typeof(TelekineticRig).GetField("selected", methods);
-        var link = rig.Build.Items.Single(item => item.Kind == TelekineticPart.Link);
-        selected.SetValue(rig, link);
-        keys.Invoke(rig,new object[]{new Event {type=EventType.KeyDown,keyCode=KeyCode.M},Vector2Int.zero,false});
-        Assert.That((bool)typeof(TelekineticRig).GetField("merging",methods).GetValue(rig),Is.True);
-        rig.CancelSelection();
-        selected.SetValue(rig, link);
+        var echo = rig.Build.Items.Single(item => item.Kind == TelekineticPart.Echo);
+        selected.SetValue(rig, echo);
         yield return capture("all-items");
         foreach(var item in rig.Build.Items.Where(c=>c.IsWeapon)) item.ShotRemaining=10;
         station.Interaction.CloseConstructor();

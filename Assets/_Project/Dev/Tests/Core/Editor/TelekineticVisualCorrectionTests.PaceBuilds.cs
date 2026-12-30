@@ -20,9 +20,6 @@ public sealed partial class TelekineticVisualCorrectionTests
     [UnityTest, Timeout(180000)] public IEnumerator RicochetBuild() => Example(320,
         (Part.Shotgun,1,0), (Part.Pistol,-1,0), (Part.RIC,-2,-1), (Part.FR,0,-2));
 
-    [UnityTest, Timeout(180000)] public IEnumerator CrossfireBuild() => Example(569,
-        (Part.Sniper,1,0), (Part.DMG,2,0), (Part.Link,1,-1));
-
     [UnityTest, Timeout(180000)] public IEnumerator TimeTrapBuild() => Example(459,
         (Part.Slow,0,-2), (Part.Pierce,-1,-1), (Part.Echo,1,-1));
 
@@ -72,7 +69,7 @@ public sealed partial class TelekineticVisualCorrectionTests
         {
             var (part, x, y) = plan[mounted];
             Assert.That(rig.Build.Reserve.Single().Kind, Is.EqualTo(part));
-            Assert.That(rig.Place(part, new Vector2Int(x,y), part == Part.Link ? 1 : 0), Is.True,
+            Assert.That(rig.Place(part, new Vector2Int(x,y)), Is.True,
                 $"Could not install {part} at ({x},{y}) in {string.Join(",",rig.Build.Items.Select(w=>w.Kind.ToString()+w.Position))}");
             mounted++;
             if (PiecesReady && plan.Length == 2)
@@ -87,7 +84,7 @@ public sealed partial class TelekineticVisualCorrectionTests
             Assert.That(build.ValidateInventory());
             Assert.That(build.Items.Count, Is.GreaterThanOrEqualTo(1+plan.Length));
             foreach (var module in build.Items.Where(w=>w.IsModule))
-                Assert.That(rig.LinkedWeapons(module), Is.GreaterThanOrEqualTo(module.Kind==Part.Link?2:1), module.Kind.ToString());
+                Assert.That(rig.LinkedWeapons(module), Is.GreaterThanOrEqualTo(1), module.Kind.ToString());
             Log($"confirmed t={elapsed:F1} xp={xp} hp={hp.CurrentHealth} " +
                 string.Join(",",build.Items.Select(w=>$"{w.Kind}@{w.Position}")));
         }

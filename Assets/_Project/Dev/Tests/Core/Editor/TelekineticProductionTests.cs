@@ -58,7 +58,6 @@ public sealed class TelekineticWeaponTooltipTests
     [TestCase(TelekineticPart.Slow)]
     [TestCase(TelekineticPart.Splash)]
     [TestCase(TelekineticPart.Echo)]
-    [TestCase(TelekineticPart.Link)]
     public void DirectedModuleQuality(TelekineticPart kind)
     {
         var owner = new GameObject("Module quality");
@@ -283,44 +282,21 @@ public sealed class TelekineticWeaponTooltipTests
         Assert.That(tooltip, Does.Contain(unit).And.Contain(burst).And.Contain(knockback));
     }
 
-    [TestCase(TelekineticPart.Pistol)]
-    [TestCase(TelekineticPart.Shotgun)]
-    [TestCase(TelekineticPart.Sniper)]
-    [TestCase(TelekineticPart.Saw)]
-    public void LinkCountsDistinctWeaponsAndScalesAfterMerging(TelekineticPart kind)
+    [Test]
+    public void RetiredPartCannotBeGrantedPlacedOrRestoredAsADifferentModule()
     {
-        var owner = new GameObject("LINK levels");
-        try
-        {
-            var rig = CreateRig(owner);
-            var build = rig.Build;
-            var link = build.Grant(TelekineticPart.Link);
-            var weapon = build.Grant(kind);
-            var second = build.Grant(TelekineticPart.Pistol);
-            Assert.That(build.Install(link, Vector2Int.right, 1), Is.True);
-            Assert.That(build.Install(weapon, new Vector2Int(1, 1), kind == TelekineticPart.Saw ? 0 : 1), Is.True);
-            string Tooltip(TelekineticItem item) => (string)typeof(TelekineticRig).GetMethod("CompactEffect", InstanceFields)
-                .Invoke(rig, new object[] { item });
-            Assert.That(rig.LinkedWeapons(link), Is.EqualTo(1));
-            Assert.That(Tooltip(link), Does.Contain("1/2"));
-            Assert.That(Tooltip(weapon), Does.Not.Contain("LINK"));
-            Assert.That(build.Install(second, new Vector2Int(1, -1)), Is.True);
-            for (int level = 1; level <= 3; level++)
-            {
-                if (level > 1)
-                {
-                    var duplicate = build.Grant(TelekineticPart.Link);
-                    duplicate.Level = level - 1;
-                    Assert.That(build.Merge(link, duplicate), Is.True);
-                }
-                Assert.That(rig.LinkedWeapons(link), Is.EqualTo(2));
-                float expected = rig.BaseDamage(weapon) * (level + 1) / 4;
-                Assert.That(Tooltip(weapon), Does.Contain($"LINK: до +{expected:0.##},"));
-            }
-            Assert.That(build.Stow(second), Is.True);
-            Assert.That(Tooltip(weapon), Does.Not.Contain("LINK"));
-        }
-        finally { Object.DestroyImmediate(owner); }
+        const TelekineticPart retired = (TelekineticPart)18;
+        var build = new TelekineticBuild();
+        Assert.That((int)TelekineticPart.Sniper, Is.EqualTo(17));
+        Assert.That(build.CanFitFootprint(retired), Is.False);
+        Assert.That(build.Place(retired, Vector2Int.right), Is.False);
+        Assert.Throws<System.ArgumentOutOfRangeException>(() => build.Grant(retired));
+        var item = build.Grant(TelekineticPart.Echo);
+        var saved = JsonUtility.ToJson(build);
+        Assert.That(JsonUtility.FromJson<TelekineticBuild>(saved).ValidateInventory(), Is.True);
+        item.Kind = retired;
+        var stale = JsonUtility.FromJson<TelekineticBuild>(JsonUtility.ToJson(build));
+        Assert.That(stale.ValidateInventory(), Is.False);
     }
 
     [Test]

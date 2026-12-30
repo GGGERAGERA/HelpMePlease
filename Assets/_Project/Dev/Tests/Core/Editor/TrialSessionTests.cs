@@ -2,6 +2,7 @@
 using NUnit.Framework;
 using UnityEngine;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine.TestTools;
 using System.Collections;
 using System.Linq;
@@ -102,6 +103,9 @@ public sealed class TrialSessionTests
     [UnityTest, Timeout(120000)] public IEnumerator PhysicalRoomUsesSharedCombatInSameBunker()
     {
         BunkerDebugTools.SetGameView1600();
+        SessionState.SetString(StartSceneKey, AssetDatabase.GetAssetPath(EditorSceneManager.playModeStartScene));
+        EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(
+            "Assets/_Project/Scenes/MainBuild/StartScreen.unity");
         PlayerPrefs.BeginSandbox(true);
         PlayerPrefs.SetInt(MetaProgressionManager.FirstSurfaceReturnKey, 1);
         PlayerPrefs.SetInt(BunkerIntroController.ViewedPreferenceKey, 1);
@@ -210,6 +214,8 @@ public sealed class TrialSessionTests
         Assert.That(build.Reserve.Count(i => i.Kind == TelekineticPart.Pistol), Is.EqualTo(3));
         Assert.That(build.Reserve.Any(i => i.Kind == TelekineticPart.DMG), Is.True);
         Assert.That(build.Reserve.Any(i => i.Kind == TelekineticPart.Sniper), Is.False);
+        Assert.That(build.Reserve.Any(i => (int)i.Kind == 18), Is.False);
+        Assert.That(build.Reserve.Where(i => i.IsModule).All(i => build.CanFitFootprint(i.Kind)), Is.True);
         Assert.That(Vector2.Distance(station.Owner.Transform.position, room.EntryCenter), Is.LessThan(.5f));
         station.TestRigAimWorld = room.EntryCenter + Vector2.up * 3;
         yield return CoreTestSupport.Await(() => room.DamageDealt > 0);
@@ -261,6 +267,7 @@ public sealed class TrialSessionTests
 
         // A later visit reads the sandbox's updated unlocks and starts with a fresh inventory.
         PlayerPrefs.SetInt("BunkerStationLevel_Weapon", 3);
+        PlayerPrefs.SetString(PermanentGridProgression.SaveKey, new string('1', PermanentGridProgression.DefaultMask.Length));
         actor.transform.position = threshold;
         body.position = threshold;
         Physics2D.SyncTransforms();
@@ -269,7 +276,8 @@ public sealed class TrialSessionTests
         Assert.That(next.Items.Single().Level, Is.EqualTo(1));
         Assert.That(next.Reserve.Count(i => i.Kind == TelekineticPart.Sniper), Is.EqualTo(4));
         Assert.That(next.Reserve.Count(i => i.Kind == TelekineticPart.Shotgun), Is.EqualTo(4));
-        Assert.That(next.Reserve.Any(i => i.Kind == TelekineticPart.Link), Is.True);
+        Assert.That(next.Reserve.Any(i => (int)i.Kind == 18), Is.False);
+        Assert.That(next.Reserve.Where(i => i.IsModule).Select(i => i.Kind).Distinct().Count(), Is.EqualTo(9));
         Assert.That(next.ValidateInventory(), Is.True);
         room.LeaveRange();
         yield return CoreTestSupport.Await(() => actor.activeInHierarchy && !RunStateManager.Instance.IsFiringRange);
@@ -288,10 +296,16 @@ public sealed class TrialSessionTests
         yield return new ExitPlayMode();
     }
 
+    private const string StartSceneKey = "TrialSessionTests.StartScene";
+
     [UnityTearDown] public IEnumerator CleanupSandbox()
     {
         if (Application.isPlaying) { Time.timeScale = 1f; GameplayRandom.End(); yield return new ExitPlayMode(); }
         if (PlayerPrefs.IsSandboxActive) PlayerPrefs.EndSandbox();
+        string previous = SessionState.GetString(StartSceneKey, "inactive");
+        if (previous == "inactive") yield break;
+        EditorSceneManager.playModeStartScene = string.IsNullOrEmpty(previous) ? null : AssetDatabase.LoadAssetAtPath<SceneAsset>(previous);
+        SessionState.EraseString(StartSceneKey);
     }
 
     private static IEnumerator ExerciseTrialBoundary()

@@ -18,18 +18,15 @@ namespace Subject42.Combat.Telekinetic
         private sealed class ImpactCharge
         {
             internal float SplashDamage,ChainDamage,SplashRadius,ChainRadius,Slow=1,SlowSeconds;
-            internal bool SplashSpent, ChainSpent, IsRepeat;
-            internal TelekineticItem Source;
-            internal List<(TelekineticItem Module, float Fraction)> Links;
+            internal bool SplashSpent, ChainSpent;
             // Shotgun pellets share first-hit effects. ECHO gets a fresh volley.
             internal HashSet<EnemyHealth> HitTargets;
-            internal ImpactCharge Copy(float damageFraction = 1f, bool repeat = false) => new()
+            internal ImpactCharge Copy(float damageFraction = 1f) => new()
             {
                 SplashDamage = SplashDamage * damageFraction, ChainDamage = ChainDamage * damageFraction,
                 SplashRadius = SplashRadius, ChainRadius = ChainRadius, Slow = Slow, SlowSeconds = SlowSeconds,
-                Source = Source, Links = Links, IsRepeat = IsRepeat || repeat
             };
-            internal bool HasImpact => SplashDamage > 0 || ChainDamage > 0 || Slow < 1 || Links != null;
+            internal bool HasImpact => SplashDamage > 0 || ChainDamage > 0 || Slow < 1;
         }
         private sealed class CapturedAttack
         {
@@ -46,7 +43,7 @@ namespace Subject42.Combat.Telekinetic
             {
                 Item = Item, Profile = Profile, Quality = Quality, Damage = Damage * fraction, AttacksPerSecond = AttacksPerSecond,
                 Ricochets = Ricochets, Volleys = 1, KnockOrigin = KnockOrigin,
-                ShotDeflectionDegrees = ShotDeflectionDegrees, Impact = Impact.Copy(fraction, repeat: true)
+                ShotDeflectionDegrees = ShotDeflectionDegrees, Impact = Impact.Copy(fraction)
             };
         }
         private sealed class DelayedEcho
@@ -135,7 +132,7 @@ namespace Subject42.Combat.Telekinetic
         private void ProjectileContact(long id, EnemyHealth target, float damage, bool killed, bool shield)
         {
             if (shield || damage <= 0 || !projectileCharges.TryGetValue(id, out var charge)) return;
-            ApplyImpact(charge, target, target.transform.position, killed, damage);
+            ApplyImpact(charge, target, target.transform.position, killed);
         }
         private CapturedAttack CaptureAttack(TelekineticItem item) => DescribeAttack(item, ActiveModifiers(item));
 
@@ -161,7 +158,7 @@ namespace Subject42.Combat.Telekinetic
                 Quality = UsesWeaponQuality(item) ? item.Level : 1,
                 Item=item,Profile=profile,Damage=damage,AttacksPerSecond=modifiers.RateMultiplier*FieldRate(item)/BaseAttackInterval(item),
                 Ricochets=modifiers.Ricochets,Volleys=1+modifiers.ExtraAttacks,EchoFractions=modifiers.EchoFractions,
-                Impact=new ImpactCharge { Source=item, Links=modifiers.Links, SplashDamage=damage*modifiers.SplashFraction,
+                Impact=new ImpactCharge { SplashDamage=damage*modifiers.SplashFraction,
                     ChainDamage=damage*modifiers.ChainFraction,
                     SplashRadius=Modules.SplashRadius,ChainRadius=Modules.ChainRadius,
                     Slow=Mathf.Max(MinSlowFactor,1-modifiers.SlowReduction),SlowSeconds=Modules.SlowSeconds }
@@ -270,7 +267,7 @@ namespace Subject42.Combat.Telekinetic
                 if (target.CurrentHealth >= before) continue;
                 damaged = true;
                 FlashBladeEdge(center, normal, profile);
-                ApplyImpact(impact, target, target.transform.position, target.IsDead, attack.Damage);
+                ApplyImpact(impact, target, target.transform.position, target.IsDead);
                 if (profile.Knockback > 0 && !target.IsDead && target.TryGetComponent<EnemyMovement>(out var movement))
                     movement.ApplyKnockback(((Vector2)contact.Body.bounds.center - attack.KnockOrigin).normalized, profile.Knockback);
             }
@@ -307,14 +304,11 @@ namespace Subject42.Combat.Telekinetic
             else if (ShotClip != null) audioSource.PlayOneShot(ShotClip, .08f);
             return true;
         }
-        private void ApplyImpact(ImpactCharge charge, EnemyHealth target, Vector2 point, bool killed, float damage)
+        private void ApplyImpact(ImpactCharge charge, EnemyHealth target, Vector2 point, bool killed)
         {
             if (Suppressed) return;
-            if (!killed && (charge.Slow < 1 || charge.Links != null) && (charge.HitTargets ??= new()).Add(target))
-            {
-                if (charge.Links != null) ResolveLinks(charge, target, damage);
-                if (charge.Slow < 1 && !target.IsDead) ApplySlow(target, charge.Slow, charge.SlowSeconds);
-            }
+            if (!killed && charge.Slow < 1 && !target.IsDead && (charge.HitTargets ??= new()).Add(target))
+                ApplySlow(target, charge.Slow, charge.SlowSeconds);
             if (charge.SplashDamage>0 && !charge.SplashSpent)
             {
                 charge.SplashSpent = true;
@@ -330,76 +324,8 @@ namespace Subject42.Combat.Telekinetic
             }
         }
 
-        private readonly struct LinkMark
-        {
-            public readonly TelekineticItem Module, First;
-            public readonly EnemyHealth Target;
-            public readonly float Bonus, Until;
-            public LinkMark(TelekineticItem module, TelekineticItem first, EnemyHealth target, float bonus, float until)
-            {
-                Module = module;
-                First = first;
-                Target = target;
-                Bonus = bonus;
-                Until = until;
-            }
-        }
-        private readonly List<LinkMark> linkMarks = new();
-        public int ActiveLinkMarks => linkMarks.Count;
-
-        // Membership is captured on firing and checked again on contact. A projectile in flight
-        // cannot acquire a new LINK through a later placement or use a disconnected one.
-        private bool StillLinked(TelekineticItem module, TelekineticItem weapon) =>
-            Build.IsInstalled(module) && Build.IsInstalled(weapon) &&
-            TelekineticBuild.Adjacent(module, weapon) && LinkedWeapons(module) >= 2;
-
-        private void PruneDisconnectedLinks()
-        {
-            for (int i = linkMarks.Count - 1; i >= 0; i--)
-            {
-                var mark = linkMarks[i];
-                if (!StillLinked(mark.Module, mark.First)) linkMarks.RemoveAt(i);
-            }
-        }
-
-        private void ResolveLinks(ImpactCharge charge, EnemyHealth target, float directDamage)
-        {
-            float bonus = 0;
-            foreach (var (module, fraction) in charge.Links)
-            {
-                if (!StillLinked(module, charge.Source)) continue;
-                bool found = false;
-                for (int i = linkMarks.Count - 1; i >= 0; i--)
-                {
-                    var mark = linkMarks[i];
-                    if (mark.Target != target || mark.Module != module) continue;
-                    found = true;
-                    if (mark.First != charge.Source)
-                    {
-                        bonus = Mathf.Max(bonus, mark.Bonus);
-                        linkMarks.RemoveAt(i);
-                    }
-                    break;
-                }
-                if (!found && !charge.IsRepeat)
-                    linkMarks.Add(new LinkMark(module, charge.Source, target, directDamage * fraction,
-                        CombatSeconds + TelekineticModuleTuning.LinkSeconds));
-            }
-            if (bonus <= 0) return;
-
-            // The triggering hit has already passed the shield. The bonus has no projectile,
-            // no secondary charge and cannot count as a direct CHAIN kill.
-            Vector2 point = (Vector2)target.transform.position + Vector2.up * .7f;
-            combat.ApplyBodyDamage(target, bonus, point);
-            var tint = PartColor(TelekineticPart.Link);
-            station.FlashLink(point - Vector2.right * .48f, point + Vector2.right * .48f, tint, .18f, widthScale: 2);
-            station.FlashLink(point - Vector2.up * .28f, point + Vector2.up * .28f, Color.white, .12f);
-        }
-
         private void ForgetTarget(EnemyHealth target)
         {
-            for (int i = linkMarks.Count - 1; i >= 0; i--)
-                if (linkMarks[i].Target == target) linkMarks.RemoveAt(i);
             for (int i = diskCooldowns.Count - 1; i >= 0; i--)
                 if (diskCooldowns[i].Target == target) diskCooldowns.RemoveAt(i);
             ClearSlow(target);
@@ -493,11 +419,6 @@ namespace Subject42.Combat.Telekinetic
             state.Effects.EnterZone(this, state.Multiplier, new Color(.65f, .85f, 1));
         private void TickEffectTimers()
         {
-            for (int i = linkMarks.Count - 1; i >= 0; i--)
-            {
-                var mark = linkMarks[i];
-                if (mark.Until <= CombatSeconds || mark.Target == null || mark.Target.IsDead) linkMarks.RemoveAt(i);
-            }
             for (int i=echoes.Count-1;i>=0;i--)
             {
                 var echo=echoes[i]; if (echo.Due>CombatSeconds) continue;
@@ -559,7 +480,7 @@ namespace Subject42.Combat.Telekinetic
         }
         private void ClearEffectState()
         {
-            echoes.Clear(); linkMarks.Clear(); projectileCharges.Clear(); emittingImpact=null;
+            echoes.Clear(); projectileCharges.Clear(); emittingImpact=null;
             foreach (var state in slowed.Values)
                 if (state.Effects != null) state.Effects.ExitZone(this);
             slowed.Clear();

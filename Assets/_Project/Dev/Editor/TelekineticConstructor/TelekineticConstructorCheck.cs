@@ -185,7 +185,7 @@ public static class TelekineticConstructorCheck
     {
         Directory.CreateDirectory(Output+"/Effects");
         Require(Enum.GetValues(typeof(TelekineticPart)).Cast<TelekineticPart>()
-            .Where(kind => kind is not (TelekineticPart.Sniper or TelekineticPart.Link))
+            .Where(kind => kind != TelekineticPart.Sniper)
             .All(kind=>lab.Icon(kind)!=null),"all lab weapons and modules have real icon sprites");
         float originalHealth=lab.EnemyMaxHealth;
         foreach (var kind in new[]{TelekineticPart.Pierce,TelekineticPart.Splash,TelekineticPart.Chain,TelekineticPart.Crit,

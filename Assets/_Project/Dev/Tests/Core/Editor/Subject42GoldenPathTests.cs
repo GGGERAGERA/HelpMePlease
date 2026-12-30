@@ -1406,7 +1406,6 @@ public sealed class Subject42GoldenPathTests
         var gun = rig.Build.Items.Single();
         Assert.That(gun.Kind, Is.EqualTo(TelekineticPart.Pistol));
         Assert.That(gun.Level, Is.EqualTo(1));
-        Assert.That(rig.ActiveLinkMarks, Is.Zero);
         Assert.That(rig.ActiveSlows, Is.Zero);
         Assert.That(rig.EchoShots, Is.Zero);
         Assert.That(Time.timeScale, Is.Positive);

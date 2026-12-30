@@ -73,7 +73,7 @@ namespace Subject42.Combat.Telekinetic
             TelekineticPart.Pierce=>new(1,.65f,.3f),TelekineticPart.Splash=>new(1,.43f,.15f),TelekineticPart.Chain=>new(.64f,.55f,1),
             TelekineticPart.Crit=>new(1,.35f,.7f),TelekineticPart.Slow=>new(.5f,.85f,1),TelekineticPart.Shred=>new(.68f,.9f,.4f),
             TelekineticPart.Knock=>new(1,.8f,.45f),TelekineticPart.Echo=>new(.60f,.76f,1),
-            TelekineticPart.Link=>new(1,.78f,.24f),_=>new(.4f,.9f,1)
+            _=>new(.4f,.9f,1)
         };
 
         private static string Text(string key) => LocalizationService.Instance.Get(key);
@@ -332,14 +332,11 @@ namespace Subject42.Combat.Telekinetic
 
         private bool HasRecipient(TelekineticItem module)
         {
-            TelekineticItem first = null;
             for (int i = 0; i < module.CellCount; i++)
                 foreach (var side in TelekineticBuild.Sides)
                 {
-                    if (!occupiedCells.TryGetValue(module.Cell(i) + side, out var item) ||
-                        item == null || item == first || !FeedsWeapon(module, item)) continue;
-                    if (module.Kind != TelekineticPart.Link || first != null) return true;
-                    first = item;
+                    if (occupiedCells.TryGetValue(module.Cell(i) + side, out var item) &&
+                        item != null && FeedsWeapon(module, item)) return true;
                 }
             return false;
         }
@@ -516,7 +513,6 @@ namespace Subject42.Combat.Telekinetic
             {
                 int count = CountWeapons(projected, preview);
                 previewTitle += "   ·   " + (Suppressed ? Text("constructor.moduleSuppressed") :
-                    projected.Kind == TelekineticPart.Link && count < 2 ? string.Format(Text("constructor.moduleNeedsTwo"), count) :
                     string.Format(Text("constructor.moduleRecipients"), count));
             }
             if (!preview.Items.Any(weapon => weapon.IsWeapon))
@@ -571,7 +567,6 @@ namespace Subject42.Combat.Telekinetic
             Compare("Повторы", before.Echoes, after.Echoes);
             Compare("Урон Эхо", before.Damage * (before.EchoFractions?.Sum() ?? 0),
                 after.Damage * (after.EchoFractions?.Sum() ?? 0));
-            Compare("Бонус LINK", LinkBonus(before), LinkBonus(after));
             if (before.Profile.BypassShields != after.Profile.BypassShields)
                 changes.Add(after.Profile.BypassShields ? "Обход щита включён" : "Обход щита выключен");
             return string.Join("   ·   ", changes);
@@ -714,7 +709,6 @@ namespace Subject42.Combat.Telekinetic
                 TelekineticPart.Slow => Mathf.Min(m.SlowReduction, 1 - MinSlowFactor),
                 TelekineticPart.Knock => Mathf.Clamp01(m.Knockback / MaxKnockback),
                 TelekineticPart.Echo => m.EchoFractions[0],
-                TelekineticPart.Link => m.Links[0].Fraction,
                 _ => 0
             };
             return fraction.ToString("0.#%");
@@ -751,9 +745,7 @@ namespace Subject42.Combat.Telekinetic
                     GUI.Label(new Rect(500, 449, 600, 32),
                         string.Format(Text("constructor.upgrade." + target.Kind), ModuleUpgradeValue(target), ModuleUpgradeValue(upgraded)), actionStyle);
                     int count = mergeProposal.IsInstalled(upgraded) ? CountWeapons(upgraded, mergeProposal) : 0;
-                    string hint = upgraded.Kind == TelekineticPart.Link && count < 2
-                        ? "constructor.moduleNeedsTwo" : "constructor.moduleRecipients";
-                    GUI.Label(new Rect(500, 490, 600, 40), string.Format(Text(hint), count), smallStyle);
+                    GUI.Label(new Rect(500, 490, 600, 40), string.Format(Text("constructor.moduleRecipients"), count), smallStyle);
                 }
                 else
                 {
@@ -826,9 +818,6 @@ namespace Subject42.Combat.Telekinetic
             return showFirstLevel || item.Level > 1 ? $"{name} {TelekineticBuild.Roman(item.Level)}" : name;
         }
 
-        private static float LinkBonus(CapturedAttack attack) =>
-            attack.Impact.Links == null ? 0 : attack.Impact.Links.Max(link => link.Fraction) * attack.Damage;
-
         private string CompactEffect(TelekineticItem item) => DescribeItem(item, Build, out _, true);
 
         internal string DescribeItem(TelekineticItem item, TelekineticBuild layout, out string bonus, bool listLinks = false)
@@ -863,7 +852,6 @@ namespace Subject42.Combat.Telekinetic
                 TelekineticPart.Shred => Text("constructor.effect.Shred"),
                 TelekineticPart.Knock => string.Format(Text("constructor.effect.Knock"), Mathf.Clamp01(modifier.Knockback / MaxKnockback), MaxKnockback),
                 TelekineticPart.Echo => string.Format(Text("constructor.effect.Echo"), Modules.EchoDelay, modifier.EchoFractions?[0] ?? 0),
-                TelekineticPart.Link => string.Format(Text("constructor.effect.Link"), TelekineticModuleTuning.LinkSeconds, modifier.Links?[0].Fraction ?? 0),
                 _ => Text("constructor.effect.Frame")
             };
             if (!layout.IsInstalled(item)) return effect;
@@ -871,8 +859,6 @@ namespace Subject42.Combat.Telekinetic
             if (ModuleFactor(item) == 0) return LocalizationService.Instance.Get("world.anomaly.glitch.block");
             if (!item.IsModule) return effect;
             int recipients = CountWeapons(item, layout);
-            if (item.Kind == TelekineticPart.Link && recipients < 2)
-                return string.Format(Text("constructor.moduleNeedsTwo"), recipients) + "\n" + effect;
             if (!listLinks && recipients > 0) return effect;
             return recipients > 0 ? effect + "\n" + string.Format(Text("constructor.moduleRecipients"), recipients) : Text("constructor.moduleNoRecipient") + "\n" + effect;
         }
@@ -910,8 +896,6 @@ namespace Subject42.Combat.Telekinetic
                 lines.Add(string.Format(Text("constructor.echoCount"), attack.Echoes, Modules.EchoDelay));
                 lines.Add(string.Format(Text("constructor.echoDamage"), string.Join(" + ", attack.EchoFractions.Select(f => $"{f * attack.Damage:0.##}")), damageUnit));
             }
-            if (attack.Impact.Links != null)
-                lines.Add(string.Format(Text("constructor.linkDamage"), LinkBonus(attack)));
             if (Suppressed)
             {
                 lines.Add(Text("constructor.modulesSuppressed"));
@@ -1022,7 +1006,6 @@ namespace Subject42.Combat.Telekinetic
             Fill(new Rect(box.x, box.yMax - 3, box.width * Mathf.Clamp01(remaining / duration), 3), color);
         }
 
-        private readonly Dictionary<EnemyHealth, int> markRows = new();
 
         private void DrawAttackTimers(Camera camera)
         {
@@ -1050,21 +1033,11 @@ namespace Subject42.Combat.Telekinetic
                 DrawCountdown(point + Vector2.up * (size * .5f + 12), TelekineticPart.Echo,
                     echo.Due - CombatSeconds, Modules.EchoDelay);
             }
-            markRows.Clear();
-            foreach (var mark in linkMarks)
-            {
-                if (mark.Target == null || mark.Target.IsDead) continue;
-                markRows.TryGetValue(mark.Target, out int row);
-                markRows[mark.Target] = row + 1;
-                // Floating damage occupies the space over the enemy's head.
-                DrawCountdown(HudPoint(camera, mark.Target.transform.position) + Vector2.up * (row * 25 + 18),
-                    TelekineticPart.Link, mark.Until - CombatSeconds, TelekineticModuleTuning.LinkSeconds);
-            }
             foreach (var target in slowed.Keys)
             {
                 if (target == null || target.IsDead) continue;
                 Vector2 center = HudPoint(camera, target.transform.position) +
-                    new Vector2(markRows.ContainsKey(target) ? -38 : 0, 18);
+                    Vector2.up * 18;
                 DrawIcon(new Rect(center - Vector2.one * 11, Vector2.one * 22), TelekineticPart.Slow);
             }
         }

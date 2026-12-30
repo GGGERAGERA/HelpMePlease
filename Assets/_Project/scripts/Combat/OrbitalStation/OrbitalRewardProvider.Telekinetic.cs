@@ -26,7 +26,6 @@ namespace Subject42.Combat.OrbitalStation
             OrbitalRewardKind.RigChain=>TelekineticPart.Chain, OrbitalRewardKind.RigCrit=>TelekineticPart.Crit,
             OrbitalRewardKind.RigSlow=>TelekineticPart.Slow, OrbitalRewardKind.RigShred=>TelekineticPart.Shred,
             OrbitalRewardKind.RigKnock=>TelekineticPart.Knock, OrbitalRewardKind.RigEcho=>TelekineticPart.Echo,
-            OrbitalRewardKind.RigLink=>TelekineticPart.Link,
             _=>null
         };
 
@@ -47,12 +46,8 @@ namespace Subject42.Combat.OrbitalStation
             if (build.HasPermanentField && !build.CanFitFootprint(part)) return false;
             if (TelekineticRig.WeaponKind(part)) return true;
 
-            // Placement is free during the reward pause. Count owned weapons, including
-            // duplicate types in reserve, independently of the current grid geometry.
-            int needed = part == TelekineticPart.Link ? 2 : 1;
-            foreach (var item in build.Items.Concat(build.Reserve))
-                if (TelekineticRig.Affects(part, item) && --needed == 0) return true;
-            return false;
+            // The player can install a compatible weapon from reserve during the reward pause.
+            return build.Items.Concat(build.Reserve).Any(item => TelekineticRig.Affects(part, item));
         }
 
         private static bool HasSaw(TelekineticBuild build) =>
@@ -149,7 +144,6 @@ namespace Subject42.Combat.OrbitalStation
                 TelekineticPart.Crit => string.Format(text, tuning.CritMultiplier),
                 TelekineticPart.Slow => string.Format(text, tuning.SlowSeconds, (1f - tuning.SlowMultiplier) * 100f),
                 TelekineticPart.Echo => string.Format(text, tuning.EchoDelay, TelekineticModuleTuning.EchoFraction(1) * 100f),
-                TelekineticPart.Link => string.Format(text, TelekineticModuleTuning.LinkSeconds, TelekineticModuleTuning.LinkFraction(1) * 100f),
                 _ => text
             };
         }

@@ -410,7 +410,7 @@ namespace Subject42.Combat.OrbitalStation
 
         public bool ApplyDamage(EnemyHealth enemy, float damage, Vector2 hitPoint) => ResolveDamage(enemy, damage, hitPoint, false);
 
-        // The direct hit (including its LINK bonus) already passed the physical shield check.
+        // The direct hit already passed the physical shield check.
         // A second ray to the enemy pivot could intersect a different surface.
         internal bool ApplyBodyDamage(EnemyHealth enemy, float damage, Vector2 point) =>
             ResolveDamage(enemy, damage, point, true);

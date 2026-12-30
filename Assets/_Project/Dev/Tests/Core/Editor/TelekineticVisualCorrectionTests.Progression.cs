@@ -389,7 +389,7 @@ public sealed partial class TelekineticVisualCorrectionTests
             (string)describe.Invoke(rig, new object[] { part, rig.Build, null, false });
         language.SetLanguage(GameLanguage.English);
         foreach (var kind in new[] { Part.Frame, Part.DMG, Part.FR, Part.Double, Part.RIC, Part.Energy,
-                     Part.Pierce, Part.Splash, Part.Chain, Part.Crit, Part.Slow, Part.Shred, Part.Knock, Part.Echo, Part.Link })
+                     Part.Pierce, Part.Splash, Part.Chain, Part.Crit, Part.Slow, Part.Shred, Part.Knock, Part.Echo })
         {
             var part = rig.Build.Grant(kind);
             var description = Describe(part);

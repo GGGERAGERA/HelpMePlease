@@ -135,7 +135,7 @@ public static class TelekineticProductionAuthoring
             rig.ItemIcons=new Sprite[Enum.GetValues(typeof(TelekineticPart)).Length]; rig.ShotClip=lab.ShotClip; rig.SawClip=lab.SawClip;
             const string icons="Assets/_Project/art/UI/TelekineticIcons";
             Directory.CreateDirectory(icons); AssetDatabase.Refresh();
-            for (int i=0;i<lab.ItemIcons.Length;i++)
+            for (int i=0;i<lab.ItemIcons.Length && i<rig.ItemIcons.Length;i++)
             {
                 var icon=lab.ItemIcons[i]; if (icon==null) continue;
                 string source=AssetDatabase.GetAssetPath(icon);
@@ -147,7 +147,6 @@ public static class TelekineticProductionAuthoring
                 }
                 else rig.ItemIcons[i]=icon;
             }
-            rig.ItemIcons[(int)TelekineticPart.Link] = AssetDatabase.LoadAssetAtPath<Sprite>(icons + "/LINK.png");
             rig.Modules=JsonUtility.FromJson<TelekineticModuleTuning>(JsonUtility.ToJson(lab.Modules));
             // Rebuilding visuals must not restore the old lab's seven-pellet weapon profiles.
             var production = config.TelekineticRigPrefab;

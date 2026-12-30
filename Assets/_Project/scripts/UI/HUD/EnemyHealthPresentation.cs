@@ -111,7 +111,7 @@ public sealed class EnemyHealthPresentation : MonoBehaviour
         if (damagePopupPrefab == null)
             return;
 
-        // Keep close hits (pellets, LINK) readable without delaying damage or combining values.
+        // Keep close hits (e.g. pellets) readable without delaying damage or combining values.
         if (popupIndex == 0 || Time.time >= popupGroupUntil)
         {
             popupGroupUntil = Time.time + .35f;

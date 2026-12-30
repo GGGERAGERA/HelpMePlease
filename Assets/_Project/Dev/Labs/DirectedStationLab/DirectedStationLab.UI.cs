@@ -7,7 +7,7 @@ namespace Subject42.DebugLabs.Telekinetic
     {
         private static readonly string[] PresetNames =
         {
-            "1  Ствол", "2  Линия", "3  Веер", "4  Рикошет", "5  Отбой", "6  Эхо", "7  У ядра", "8  Дуга", "9  LINK"
+            "1  Ствол", "2  Линия", "3  Веер", "4  Рикошет", "5  Отбой", "6  Эхо", "7  У ядра", "8  Дуга"
         };
         private const string DensityControl = "DirectedStationEnemyCount";
         private static readonly Color PanelColor = new(.03f, .06f, .09f, .94f);

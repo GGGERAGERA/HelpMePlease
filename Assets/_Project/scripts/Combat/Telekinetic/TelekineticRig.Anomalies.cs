@@ -135,7 +135,6 @@ namespace Subject42.Combat.Telekinetic
         {
             var kind = module.Kind;
             if (kind is TelekineticPart.Crit or TelekineticPart.Double or TelekineticPart.Shred) return false;
-            if (kind == TelekineticPart.Link) return LinkedWeapons(module) >= 2;
             if (kind is not (TelekineticPart.Knock or TelekineticPart.Slow)) return LinkedWeapons(module) > 0;
             // A capped stat must actually change on at least one recipient.
             foreach (var gun in Build.Items)

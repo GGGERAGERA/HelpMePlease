@@ -478,30 +478,30 @@ public sealed class RigModuleRewardTests
         }
         try
         {
-            Assert.That(OrbitalRewardProvider.GetRigPart(OrbitalRewardKind.RigLink), Is.EqualTo(TelekineticPart.Link));
+            Assert.That(OrbitalRewardProvider.GetRigPart((OrbitalRewardKind)37), Is.Null);
             Assert.That(OrbitalRewardProvider.GetRigPart(OrbitalRewardKind.LinkPair), Is.Null);
             Assert.That(Offered(OrbitalRewardKind.Pistol), Is.True);
             Assert.That(Offered(OrbitalRewardKind.RigEcho), Is.False);
             build.Grant(TelekineticPart.FR);
             var weapon = build.Grant(first);
             Assert.That(build.Install(weapon, Vector2Int.right), Is.True);
-            Assert.That(Offered(OrbitalRewardKind.RigLink), Is.False, "A spare module isn't a second weapon");
+            Assert.That(Offered((OrbitalRewardKind)37), Is.False);
             Assert.That(Offered(OrbitalRewardKind.RigEcho), Is.True);
             Assert.That(Offered(OrbitalRewardKind.RigPierce), Is.EqualTo(first != TelekineticPart.Saw));
 
             build.Grant(second);
-            Assert.That(Offered(OrbitalRewardKind.RigLink), Is.True, "A spare weapon can be placed during the pause");
+            Assert.That(Offered((OrbitalRewardKind)37), Is.False, "A second gun must not unlock a retired reward.");
             Assert.That(build.Stow(weapon), Is.True);
-            Assert.That(Offered(OrbitalRewardKind.RigLink), Is.True, "Both weapons may be in reserve");
+            Assert.That(Offered((OrbitalRewardKind)37), Is.False);
+            Assert.That(Offered(OrbitalRewardKind.RigEcho), Is.True, "Both weapons may be in reserve");
             bool onlySaws = first == TelekineticPart.Saw && second == TelekineticPart.Saw;
             Assert.That(Offered(OrbitalRewardKind.RigPierce), Is.EqualTo(!onlySaws));
             Assert.That(Offered(OrbitalRewardKind.RicochetLink), Is.EqualTo(!onlySaws));
-            Assert.That(Offered(OrbitalRewardKind.ContactSize),
-                Is.EqualTo(first == TelekineticPart.Saw || second == TelekineticPart.Saw));
+            Assert.That(Offered(OrbitalRewardKind.ContactSize), Is.False);
             Assert.That(Offered(OrbitalRewardKind.RigCrit), Is.False);
             Assert.That(Offered(OrbitalRewardKind.LinkPair), Is.False);
             state.Telekinetic = null;
-            Assert.That(Offered(OrbitalRewardKind.RigLink), Is.False);
+            Assert.That(Offered((OrbitalRewardKind)37), Is.False);
         }
         finally { Object.DestroyImmediate(card); }
     }

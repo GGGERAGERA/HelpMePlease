@@ -35,7 +35,7 @@ namespace Subject42.Combat.OrbitalStation
         RicochetLink = 25,
         RigExpansion = 26, RigEnergy = 27, RigPierce = 29, RigSplash = 30,
         RigChain = 31, RigCrit = 32, RigSlow = 33, RigShred = 34, RigKnock = 35, RigEcho = 36,
-        RigLink = 37
+        // Reward ID 37 is retired.
     }
 
     internal enum RigRewardCardType { None, Weapon, Module, Upgrade, Construction }

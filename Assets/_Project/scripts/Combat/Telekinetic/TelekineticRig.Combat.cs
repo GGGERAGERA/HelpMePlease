@@ -43,7 +43,7 @@ namespace Subject42.Combat.Telekinetic
             _ => throw new System.ArgumentOutOfRangeException(nameof(kind))
         };
         public float DamageFactor(TelekineticItem item) => ActiveModifiers(item).DamageMultiplier;
-        // A cooldown only needs FR. Don't allocate snapshots for ECHO or LINK each frame.
+        // A cooldown only needs FR. Don't allocate snapshots for ECHO each frame.
         public float RateFactor(TelekineticItem item)
         {
             var rate = new WeaponModifiers();
@@ -85,7 +85,7 @@ namespace Subject42.Combat.Telekinetic
             module.IsModule && Affects(module.Kind, weapon);
 
         private static bool EnergyAffects(TelekineticItem module) => module.IsModule &&
-            module.Kind is not (TelekineticPart.Double or TelekineticPart.Shred or TelekineticPart.Echo or TelekineticPart.Link);
+            module.Kind is not (TelekineticPart.Double or TelekineticPart.Shred or TelekineticPart.Echo);
 
         private float ModuleEnergyBonus(TelekineticItem module, TelekineticBuild layout)
         {
@@ -105,7 +105,7 @@ namespace Subject42.Combat.Telekinetic
         {
             if (!layout.IsInstalled(weapon)) yield break;
             foreach (var module in layout.Neighbours(weapon))
-                if (FeedsWeapon(module, weapon) && (module.Kind != TelekineticPart.Link || CountWeapons(module, layout) >= 2))
+                if (FeedsWeapon(module, weapon))
                     yield return module;
         }
 
@@ -114,7 +114,6 @@ namespace Subject42.Combat.Telekinetic
             public float DamageBonus, RateBonus, CritBonus, PierceStrength, SplashFraction, ChainFraction, SlowReduction, Knockback;
             public int ExtraAttacks, Ricochets;
             public List<float> EchoFractions;
-            public List<(TelekineticItem Module, float Fraction)> Links;
             public bool BypassShields;
             public float DamageMultiplier => 1 + DamageBonus;
             public float RateMultiplier => 1 + RateBonus;
@@ -174,9 +173,6 @@ namespace Subject42.Combat.Telekinetic
                 case TelekineticPart.Knock: result.Knockback += Modules.KnockBonus * strength; break;
                 case TelekineticPart.Echo:
                     (result.EchoFractions ??= new()).Add(TelekineticModuleTuning.EchoFraction(module.Level) * factor);
-                    break;
-                case TelekineticPart.Link:
-                    (result.Links ??= new()).Add((module, TelekineticModuleTuning.LinkFraction(module.Level) * factor));
                     break;
             }
         }

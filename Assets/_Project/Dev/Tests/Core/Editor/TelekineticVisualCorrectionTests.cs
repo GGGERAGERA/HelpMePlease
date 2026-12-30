@@ -154,27 +154,12 @@ public sealed partial class TelekineticVisualCorrectionTests
         var lab = Object.FindFirstObjectByType<DirectedStationLab>();
         var station = Object.FindFirstObjectByType<OrbitalStationRuntime>();
         Assert.That(AudioService.Instance, Is.Not.Null);
-        foreach (int index in new[] { 3, 4, 5, 6, 7, 8, 0 })
+        foreach (int index in new[] { 3, 4, 5, 6, 7, 0 })
         {
             typeof(DirectedStationLab).GetMethod("SelectPreset", Hidden).Invoke(lab, new object[] { index });
             var rig = station.Rig;
             var build = rig.Build;
             Assert.That(build.ValidateInventory(), Is.True);
-            if (index == 8)
-            {
-                Assert.That(rig.LinkedWeapons(build.Items.Single(m => m.Kind == TelekineticPart.Link)), Is.EqualTo(2));
-                var target = (EnemyHealth)typeof(DirectedStationLab).GetMethod("SpawnEnemy", Hidden).Invoke(lab,
-                    new object[] { new Vector2(6.5f, -.4f) });
-                var tick = typeof(DirectedStationLab).GetMethod("TickRig", Hidden);
-                tick.Invoke(lab, new object[] { .17f, Vector2.right * 10 });
-                Assert.That(target.CurrentHealth, Is.EqualTo(24));
-                Assert.That(rig.ActiveLinkMarks, Is.EqualTo(1));
-                tick.Invoke(lab, new object[] { .23f, Vector2.right * 10 });
-                Assert.That(target.CurrentHealth, Is.EqualTo(12), "Two GUNs and LINK I");
-                Assert.That(rig.ActiveLinkMarks, Is.Zero);
-                yield return Capture("directed-9");
-                continue;
-            }
             var gun = build.Items.Single(item => item.IsWeapon);
             Assert.That(build.Neighbours(gun).Count(), Is.EqualTo(index == 0 ? 0 : 2));
             Assert.That(rig.EchoShots, Is.Zero);
@@ -622,7 +607,7 @@ public sealed partial class TelekineticVisualCorrectionTests
         int fps = Environment.GetCommandLineArgs().Contains("-module30fps") ? 30 : 60;
         Time.captureFramerate = fps;
         var rows = new List<string> { "part,level,count,secondaryHP,frames,shots,hits,kills,damage,advance" };
-        foreach (var kind in new[] { Part.Pistol, Part.DMG, Part.FR, Part.Slow, Part.Knock, Part.Link, Part.Pierce,
+        foreach (var kind in new[] { Part.Pistol, Part.DMG, Part.FR, Part.Slow, Part.Knock, Part.Pierce,
                      Part.RIC, Part.Splash, Part.Echo, Part.Chain })
         foreach (int hp in kind == Part.Chain ? new[] { 7, 9 } : new[] { 500 })
         for (int level = 1; level <= (kind == Part.Pistol ? 1 : 3); level++)
@@ -642,11 +627,10 @@ public sealed partial class TelekineticVisualCorrectionTests
                 item.ShotRemaining = 60;
             }
             Place(Part.Pistol, 1, 0, 0, 1);
-            if (kind == Part.Link) Place(Part.Pistol, 2, 0, 0, 1);
             if (count > 0) Place(kind, 1, 1, kind is Part.Chain or Part.Echo or Part.RIC ? 0 : 1, level);
             if (count > 1) Place(kind, 1, -1, 1, level);
             foreach (var mod in build.Items.Where(i => i.IsModule))
-                Assert.That(rig.LinkedWeapons(mod), Is.EqualTo(kind == Part.Link ? 2 : 1), label);
+                Assert.That(rig.LinkedWeapons(mod), Is.EqualTo(1), label);
             station.Interaction.CloseConstructor();
             station.TestRigAimWorld = start + Vector2.right * 7;
             ((ProductionOrbitalCombatAdapter)station.Combat).DebugClearProjectiles();
@@ -828,6 +812,7 @@ public sealed partial class TelekineticVisualCorrectionTests
     public IEnumerator ModuleSynergiesInMvp()
     {
         OpenStartScreen();
+        PlayerPrefs.SetString(PermanentGridProgression.SaveKey, new string('1', PermanentGridProgression.DefaultMask.Length));
         yield return new EnterPlayMode();
         yield return RunWeaponScenario(CheckModules);
     }
@@ -837,28 +822,13 @@ public sealed partial class TelekineticVisualCorrectionTests
         var station = player.Station;
         var rig = station.Rig;
         var manager = UpgradeManager.Instance;
-        bool LinkOffered() => manager.GetEligibleNormalRewards().OfType<OrbitalRewardData>()
-            .Any(card => card.RewardKind == OrbitalRewardKind.RigLink);
-        Assert.That(LinkOffered(), Is.False);
-        yield return Grant(station, OrbitalRewardKind.Pistol);
-        Assert.That(LinkOffered(), Is.True);
-        Assert.That(manager.DebugOfferCatalogueReward(OrbitalRewardKind.RigLink), Is.True);
-        yield return new WaitForSecondsRealtime(.45f);
-        yield return Capture("modules-link-card");
-        Assert.That(manager.DebugSelectCurrentChoice(0), Is.True);
-        yield return CoreTestSupport.Await(() => station.InputOwner.IsConstructing);
-        Assert.That(rig.Build.Reserve.Count(item => item.Kind == Part.Link), Is.EqualTo(1));
-        station.Interaction.CloseConstructor();
-        yield return CoreTestSupport.Await(() => manager.IsRewardQueueIdle && Time.timeScale > 0);
-        while (rig.Build.AvailableRadius < TelekineticBuild.Radius)
-            yield return Grant(station, OrbitalRewardKind.RigExpansion);
+        Assert.That(manager.GetEligibleNormalRewards().OfType<OrbitalRewardData>()
+            .Any(card => (int)card.RewardKind == 37), Is.False);
 
         station.enabled = false;
         var targets = Enumerable.Range(0, 5).Select(_ => WeaponTarget()).ToArray();
-        var bearer = WeaponTarget("ShieldBearer");
         yield return null;
         var setup = new ModuleScenario(station, targets);
-        yield return setup.CheckLinks(bearer);
         yield return setup.CheckProjectiles(player);
         yield return setup.CheckContact();
         yield return setup.CheckArea();
@@ -914,96 +884,6 @@ public sealed partial class TelekineticVisualCorrectionTests
             item.ShotRemaining = 0;
             Step(dt);
             item.ShotRemaining = 60;
-        }
-
-        public IEnumerator CheckLinks(EnemyHealth bearer)
-        {
-            Place(bearer, -6, 6);
-            var target = row[0];
-            Equip((Part.Link, 1, 0, 1), (Part.Sniper, 1, 1, 1), (Part.Pistol, 1, -1, 0));
-            var sniper = Item(Part.Sniper);
-            var gun = Item(Part.Pistol);
-            Place(target, 4.4f);
-            Fire(sniper);
-            Assert.That(rig.ActiveLinkMarks, Is.EqualTo(1));
-            rig.Tick(5, false, false, false);
-            yield return Capture("modules-mark");
-            Step(.8f);
-            yield return Capture("modules-mark-later");
-            Fire(gun);
-            Assert.That(target.CurrentHealth, Is.EqualTo(44), "32 + 8 + 16");
-            Assert.That(rig.ActiveLinkMarks, Is.Zero);
-            yield return Capture("modules-bonus");
-            Place(target, 4.4f);
-            Fire(gun);
-            Fire(sniper);
-            Assert.That(target.CurrentHealth, Is.EqualTo(56), "8 + 32 + 4");
-            Place(target, 4.4f);
-            Fire(gun);
-            Step(1);
-            Fire(gun);
-            Step(.8f);
-            Assert.That(rig.ActiveLinkMarks, Is.Zero, "A second hit cannot refresh its own mark");
-            Place(target, 4.4f, 4);
-            Place(bearer, 4.4f);
-            bearer.GetComponent<EnemyDirectionalShield>().Bind(station.Owner.Transform);
-            Physics2D.SyncTransforms();
-            Fire(gun);
-            Assert.That(bearer.CurrentHealth, Is.EqualTo(100));
-            Assert.That(rig.ActiveLinkMarks, Is.Zero);
-            Fire(sniper);
-            Assert.That(bearer.CurrentHealth, Is.EqualTo(68));
-            Fire(gun);
-            Assert.That(rig.ActiveLinkMarks, Is.EqualTo(1), "A blocked bullet cannot close a mark");
-            Object.Destroy(bearer.gameObject);
-            yield return null;
-            Assert.That(rig.ActiveLinkMarks, Is.Zero);
-
-            Equip((Part.Link, 1, 0, 1), (Part.Sniper, 1, 1, 1), (Part.Pistol, 1, -1, 0), (Part.DMG, 1, 2, 1));
-            Place(target, 4.4f);
-            Fire(Item(Part.Sniper));
-            Fire(Item(Part.Pistol));
-            Assert.That(target.CurrentHealth, Is.EqualTo(20), "48 + 8 + 24");
-
-            Equip((Part.Pistol, 1, 0, 0), (Part.Pistol, 2, 0, 0), (Part.Link, 1, 1, 1), (Part.Link, 1, -1, 1));
-            var outer = rig.Build.Items.Last(item => item.Kind == Part.Pistol);
-            Item(Part.Link).Level = 3;
-            Place(target, 4.4f);
-            Fire(outer);
-            Assert.That(rig.ActiveLinkMarks, Is.EqualTo(2));
-            Fire(Item(Part.Pistol));
-            Assert.That(target.CurrentHealth, Is.EqualTo(76), "Only the strongest of two matching links");
-            Assert.That(rig.ActiveLinkMarks, Is.Zero);
-            Fire(outer);
-            target.gameObject.SetActive(false);
-            Assert.That(rig.ActiveLinkMarks, Is.Zero);
-            target.gameObject.SetActive(true);
-            target.NotifySpawnConfigured();
-            Place(target, 4.4f);
-            Fire(outer);
-            Assert.That(rig.ActiveLinkMarks, Is.EqualTo(2));
-            Assert.That(station.Interaction.OpenConstructor(), Is.True);
-            Assert.That(rig.Remove(outer), Is.True);
-            Assert.That(rig.ActiveLinkMarks, Is.Zero);
-            station.Interaction.CloseConstructor();
-
-            Equip((Part.Link, 1, 0, 1), (Part.Shotgun, 1, -1, 1), (Part.Saw, 1, 1, 0), (Part.Echo, 1, -3, 0));
-            Place(target, 2.9f);
-            Fire(Item(Part.Shotgun));
-            Assert.That(target.CurrentHealth, Is.EqualTo(79));
-            Assert.That(rig.ActiveLinkMarks, Is.EqualTo(1));
-            Step(2.01f);
-            Assert.That(target.CurrentHealth, Is.EqualTo(68.5f));
-            Assert.That(rig.ActiveLinkMarks, Is.Zero, "Echo cannot create a mark");
-            Fire(Item(Part.Shotgun));
-            station.State.TelekineticAngle = -Item(Part.Saw).Heading;
-            Step(.04f);
-            Assert.That(target.CurrentHealth, Is.EqualTo(31f), "Disk closes one pellet's mark");
-            Place(target, 0, 10);
-            Step(2.1f);
-            station.enabled = true;
-            yield return Frames(48);
-            station.enabled = false;
         }
 
         public IEnumerator CheckProjectiles(CharacterSpawner player)
@@ -1144,7 +1024,7 @@ public sealed partial class TelekineticVisualCorrectionTests
             Assert.That(row[0].IsDead, Is.True);
             Assert.That(row[1].CurrentHealth, Is.EqualTo(5.85f).Within(.001f));
             Assert.That(rig.SplashBursts - bursts, Is.EqualTo(2));
-            yield return Frames(35);
+            yield return CombatFrames(35);
             Assert.That(rig.ChainJumps - jumps, Is.EqualTo(3));
             Assert.That(row[4].CurrentHealth, Is.EqualTo(6));
 
@@ -1155,24 +1035,43 @@ public sealed partial class TelekineticVisualCorrectionTests
             Place(row[1], 2.65f, 1, 4);
             Step(2.01f);
             Assert.That(rig.SplashBursts - bursts, Is.EqualTo(3), "Echo gets its own splash");
-            yield return Frames(15);
+            yield return CombatFrames(15);
             Assert.That(rig.ChainJumps - jumps, Is.EqualTo(4), "Echo gets its own chain");
+        }
+
+        // A kill can open a level-up mid-arc. Let the player choice finish before
+        // counting more combat frames. Reserve parts do not change the test loadout.
+        private static IEnumerator CombatFrames(int count)
+        {
+            var manager = UpgradeManager.Instance;
+            float deadline = Time.realtimeSinceStartup + 15f;
+            while (count > 0 || !manager.IsRewardQueueIdle)
+            {
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadline), "Combat paused too long.");
+                if (manager.IsChoosingUpgrade)
+                {
+                    var choices = manager.DebugCurrentChoices.ToArray();
+                    int part = Array.FindIndex(choices, item => item is OrbitalRewardData card &&
+                        OrbitalRewardProvider.GetRigPart(card.RewardKind).HasValue);
+                    manager.DebugSelectCurrentChoice(part >= 0 ? part : 0);
+                }
+                else if (Time.timeScale > 0f) count--;
+                yield return null;
+            }
         }
 
         public IEnumerator CheckAutomaticFire()
         {
             // Resume the station's regular Update, with both guns on a single firing line.
-            Equip((Part.Pistol, 1, 0, 0), (Part.Link, 2, 0, 1), (Part.Pistol, 4, 0, 0));
+            Equip((Part.Pistol, 1, 0, 0), (Part.Frame, 2, 0, 0), (Part.Frame, 3, 0, 0), (Part.Pistol, 4, 0, 0));
             var target = row[4];
             Place(target, 6);
             foreach (var item in rig.Build.Items) item.ShotRemaining = 0;
             station.enabled = true;
             yield return Frames(9);
-            Assert.That(rig.ActiveLinkMarks, Is.EqualTo(1));
             Assert.That(target.CurrentHealth, Is.EqualTo(92));
             yield return Frames(15);
-            Assert.That(rig.ActiveLinkMarks, Is.Zero);
-            Assert.That(target.CurrentHealth, Is.EqualTo(80));
+            Assert.That(target.CurrentHealth, Is.EqualTo(84), "Two pistol hits must deal exactly their own damage.");
             yield return Capture("modules-auto", 1600, 900, 1);
         }
     }

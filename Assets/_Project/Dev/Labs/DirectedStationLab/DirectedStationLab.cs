@@ -43,6 +43,12 @@ namespace Subject42.DebugLabs.Telekinetic
 
             PlayerPrefs.BeginSandbox(fresh: true);
             ownsProfile = true;
+#if UNITY_EDITOR
+            // Standalone lab skips the production bootstrap, but uses the same item tooltips.
+            if (LocalizationService.Instance == null)
+                Instantiate(UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(
+                    "Assets/_Project/prefabs/Bootstrap/LocalizationService.prefab"));
+#endif
             OrbitalPresentationConfig.Configure(presentation);
             run = RunStateManager.EnsureExists();
             var state = run.DebugResetOrbitalRunState();
@@ -86,7 +92,7 @@ namespace Subject42.DebugLabs.Telekinetic
             var items = station.Rig.Build.Items;
             loadoutHint = items.Count is > 0 and <= 3
                 ? string.Join("  +  ", items.Select(item => TelekineticBuild.Label(item.Kind)))
-                : "1–3   Геометрия     4–6   Связки     7–8   Пила     9   LINK";
+                : "1–3   Геометрия     4–6   Связки     7–8   Пила";
             foreach (var item in items)
             {
                 if (!item.IsWeapon) continue;
@@ -272,12 +278,6 @@ namespace Subject42.DebugLabs.Telekinetic
                     Add(Part.DMG, 1, 0, 1);
                     Add(Part.Saw, 3, 0);
                     Add(Part.FR, 3, -1);
-                    break;
-                case 8:
-                    // Both barrels fire along the same ray. The outer shot marks first.
-                    Add(Part.Pistol, 1, 0);
-                    Add(Part.Link, 2, 0, 1);
-                    Add(Part.Pistol, 4, 0);
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(index));

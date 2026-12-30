@@ -82,9 +82,6 @@ MonoBehaviour:
   - key: reward.rig.card.Echo
     ru: "Через {0:0.##} с повторяет атаку из прежней точки с {1:0}% урона"
     en: "Repeats from the same spot after {0:0.##} s for {1:0}% damage"
-  - key: reward.rig.card.Link
-    ru: "Попади в цель двумя стволами за {0:0.##} с. +{1:0}% первого удара"
-    en: "Hit one enemy with two weapons in {0:0.##} s. +{1:0}% of the first hit"
   - key: reward.rig.card.health
     ru: "+{0:0} к макс. здоровью"
     en: "+{0:0} max health"
@@ -1163,11 +1160,11 @@ MonoBehaviour:
     ru: "ПОДАВЛЕНИЕ"
     en: "SUPPRESSION"
   - key: world.anomaly.explosivezone.description
-    ru: "Модули и бонусы связей временно отключены. Красный крест отмечает подавленный модуль; обычная стрельба продолжается."
-    en: "Modules and link bonuses are temporarily disabled. A red cross marks each suppressed module; ordinary fire continues."
+    ru: "Модули временно отключены. Красный крест отмечает подавленный модуль; обычная стрельба продолжается."
+    en: "Modules are temporarily disabled. A red cross marks each suppressed module; ordinary fire continues."
   - key: world.anomaly.explosivezone.pinnedDescription
-    ru: "Красные кресты: модули и бонусы связей отключены."
-    en: "Red crosses: modules and link bonuses are disabled."
+    ru: "Красные кресты: модули отключены."
+    en: "Red crosses: modules are disabled."
   - key: world.anomaly.glitch.displayName
     ru: "ГЛИТЧ"
     en: "GLITCH"
@@ -2350,9 +2347,6 @@ MonoBehaviour:
   - key: constructor.upgrade.Echo
     ru: "Урон эха: {0} → {1}"
     en: "Echo damage: {0} → {1}"
-  - key: constructor.upgrade.Link
-    ru: "Бонус связки: {0} → {1}"
-    en: "Link bonus: {0} → {1}"
   - key: constructor.mergeTitle
     ru: "УЛУЧШЕНИЕ ОРУЖИЯ"
     en: "UPGRADE WEAPON"
@@ -2467,18 +2461,12 @@ MonoBehaviour:
   - key: constructor.effect.Echo
     ru: "Через {0:0.##} с повторяет атаку из прежней точки с {1:P0} урона."
     en: "Repeats the attack from its original position after {0:0.##} s for {1:P0} damage."
-  - key: constructor.effect.Link
-    ru: "Два разных ствола рядом. Попади обоими в одну цель за {0:0.#} с для бонуса {1:P0} от первого удара."
-    en: "Needs two adjacent weapons. Hit the same target with both within {0:0.#} s for a bonus of {1:P0} of the first hit."
   - key: constructor.effect.Frame
     ru: "Соединяет части конструкции"
     en: "Connects construction parts"
   - key: constructor.moduleSuppressed
     ru: "Отключён аномалией"
     en: "Disabled by an anomaly"
-  - key: constructor.moduleNeedsTwo
-    ru: "Неактивен: стволов рядом {0}/2."
-    en: "Inactive: adjacent weapons {0}/2."
   - key: constructor.moduleRecipients
     ru: "Связано стволов: {0}"
     en: "Connected weapons: {0}"
@@ -2512,9 +2500,6 @@ MonoBehaviour:
   - key: constructor.echoDamage
     ru: "Урон Эхо: {0}{1}"
     en: "Echo damage: {0}{1}"
-  - key: constructor.linkDamage
-    ru: "LINK: до +{0:0.##}, если этот ствол попал первым"
-    en: "LINK: up to +{0:0.##} if this weapon hits first"
   - key: constructor.modulesSuppressed
     ru: "Модули подавлены"
     en: "Modules suppressed"
@@ -3045,9 +3030,6 @@ MonoBehaviour:
   - key: bunker.module_name.echo
     ru: "ЭХО"
     en: "ECHO"
-  - key: bunker.module_name.link
-    ru: "СВЯЗЬ"
-    en: "LINK"
   - key: bunker.module_shotgun_desc
     ru: "\u0428\u0438\u0440\u043e\u043a\u0438\u0439 \u0437\u0430\u043b\u043f \u0434\u043b\u044f \u0431\u043b\u0438\u0436\u043d\u0435\u0433\u043e \u0431\u043e\u044f."
     en: "A wide burst for close-range combat."

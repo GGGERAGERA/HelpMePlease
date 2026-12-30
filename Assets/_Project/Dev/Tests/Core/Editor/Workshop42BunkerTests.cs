@@ -355,7 +355,7 @@ public sealed class Workshop42BunkerTests
         yield return Capture("RigAimed");
         Click(Reference<Button>(panel, "close"));
         Assert.That(rig.Editing, Is.False);
-        foreach (var part in new[] { TelekineticPart.Link, TelekineticPart.Knock, TelekineticPart.Echo,
+        foreach (var part in new[] { TelekineticPart.Knock, TelekineticPart.Echo,
                      TelekineticPart.Slow, TelekineticPart.Splash, TelekineticPart.Chain })
             build.Grant(part);
         for (int side = 7; side <= 9; side += 2)
@@ -457,8 +457,8 @@ public sealed class Workshop42BunkerTests
                 language.SetLanguage(locale);
                 var active = provider.GetActiveCatalogue(RunStateManager.Instance.OrbitalStationState);
                 Assert.That(active, Is.Not.Empty);
-                // Inspect conditional labels even if the starter lacks a saw or a second weapon.
-                var conditional = new[] { OrbitalRewardKind.ContactDamage, OrbitalRewardKind.ContactSize, OrbitalRewardKind.RigLink };
+                // Inspect conditional labels even if the starter lacks a saw.
+                var conditional = new[] { OrbitalRewardKind.ContactDamage, OrbitalRewardKind.ContactSize };
                 var rewards = conditional.Select(kind => provider.GetDefinition(kind)).Union(active).ToArray();
                 for (int i = 0; i < rewards.Length; i += panel.CardViews.Count)
                 {

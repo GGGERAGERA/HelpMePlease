@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Subject42.Combat.Telekinetic
 {
-    public enum TelekineticPart { Frame, Pistol, Shotgun, Saw, DMG, FR, Double, RIC, Energy, Pierce, Splash, Chain, Crit, Slow, Shred, Knock, Echo, Sniper, Link }
+    public enum TelekineticPart { Frame, Pistol, Shotgun, Saw, DMG, FR, Double, RIC, Energy, Pierce, Splash, Chain, Crit, Slow, Shred, Knock, Echo, Sniper } // Retired part ID 18 must stay unused.
 
     public readonly struct TelekineticCharge
     {
@@ -43,11 +43,11 @@ namespace Subject42.Combat.Telekinetic
         internal TelekineticItem CopyForPlacement() => (TelekineticItem)MemberwiseClone();
         public bool IsWeapon => Kind >= TelekineticPart.Pistol && Kind <= TelekineticPart.Saw || Kind==TelekineticPart.Sniper;
         public bool IsModule => Kind is >= TelekineticPart.DMG and <= TelekineticPart.RIC
-            or >= TelekineticPart.Pierce and <= TelekineticPart.Echo or TelekineticPart.Link;
+            or >= TelekineticPart.Pierce and <= TelekineticPart.Echo;
         public bool SupportsQuality => Kind is TelekineticPart.Pistol or TelekineticPart.Shotgun or TelekineticPart.Sniper
             or TelekineticPart.DMG or TelekineticPart.FR or TelekineticPart.Pierce or TelekineticPart.RIC
             or TelekineticPart.Splash or TelekineticPart.Chain or TelekineticPart.Slow or TelekineticPart.Knock
-            or TelekineticPart.Echo or TelekineticPart.Link;
+            or TelekineticPart.Echo;
         public bool CanMerge => IsModule || Kind == TelekineticPart.Energy;
         private static readonly Vector2Int[] Single={new(0,0)}, Bar={new(0,0),new(0,1)},
             Square={new(0,0),new(1,0),new(0,1),new(1,1)}, Elbow={new(0,0),new(0,1),new(1,0)};
@@ -55,7 +55,7 @@ namespace Subject42.Combat.Telekinetic
         public static IReadOnlyList<Vector2Int> Shape(TelekineticPart kind) => kind switch
         {
             TelekineticPart.Shotgun or TelekineticPart.Sniper or TelekineticPart.DMG or TelekineticPart.Energy or
-                TelekineticPart.Pierce or TelekineticPart.Splash or TelekineticPart.Shred or TelekineticPart.Link => Bar,
+                TelekineticPart.Pierce or TelekineticPart.Splash or TelekineticPart.Shred => Bar,
             TelekineticPart.Saw or TelekineticPart.Double or TelekineticPart.Chain or TelekineticPart.Echo => Square,
             TelekineticPart.RIC => Elbow, _ => Single
         };
@@ -124,6 +124,7 @@ namespace Subject42.Combat.Telekinetic
         // Is there any legal footprint on the permanent mask, ignoring the rearrangeable loadout?
         public bool CanFitFootprint(TelekineticPart kind)
         {
+            if (!Enum.IsDefined(typeof(TelekineticPart), kind)) return false;
             var shape = TelekineticItem.Shape(kind);
             for (int y = -Radius; y <= Radius; y++)
                 for (int x = -Radius; x <= Radius; x++)
@@ -360,8 +361,6 @@ namespace Subject42.Combat.Telekinetic
         [Min(.1f)] public float SlowSeconds=2;
         [Min(0)] public float KnockBonus=2.5f;
         [Min(.05f)] public float EchoDelay=2f;
-        public const float LinkSeconds = 2f;
-        public static float LinkFraction(int level) => .5f + .25f * (level - 1);
         public static float EchoFraction(int level) => .5f + .25f * (level - 1);
         public float Strength(TelekineticItem c) => 1+(c.Level-1)*LevelEffectBonus;
         public float Cooldown(TelekineticItem c,TelekineticBuild build)
