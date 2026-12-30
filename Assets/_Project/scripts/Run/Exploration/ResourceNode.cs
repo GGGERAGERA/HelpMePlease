@@ -54,13 +54,24 @@ public sealed class ResourceNode : MonoBehaviour
         playerHealth != null && !playerHealth.IsDead &&
         !SceneTransitionOverlay.IsTransitioning &&
         (station == null || (station.InputOwner != null &&
-            station.InputOwner.CanUseDebugPlacement && !station.IsDebugPlacementActive)) &&
+            station.InputOwner.CanTransition && !station.InputOwner.IsGameplayInputBlocked &&
+            !station.IsDebugPlacementActive)) &&
         Vector2.Distance(player.position, transform.position) <= Reach;
+
+    private bool PointerAvailable => station == null || station.InputOwner.CanUseDebugPlacement;
 
     private void LateUpdate()
     {
-        var camera = Camera.main;
-        bool over = camera != null && CanCollect &&
+        if (collected) return;
+        // The character origin is at the feet. A gun passing over the prop does not count.
+        bool canCollect = CanCollect;
+        if (canCollect && hitArea.OverlapPoint(player.position))
+        {
+            Collect();
+            return;
+        }
+        var camera = canCollect && PointerAvailable ? Camera.main : null;
+        bool over = camera != null &&
             !(EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) &&
             hitArea.OverlapPoint(camera.ScreenToWorldPoint(Input.mousePosition));
         if (over)
@@ -75,9 +86,17 @@ public sealed class ResourceNode : MonoBehaviour
     // Shared pointer hit-test used by the runtime click and the short Play Mode smoke.
     public bool TryCollectAt(Vector2 pointerWorld)
     {
-        if (!CanCollect || !hitArea.OverlapPoint(pointerWorld)) return false;
+        if (!CanCollect || !PointerAvailable || !hitArea.OverlapPoint(pointerWorld)) return false;
+        Collect();
+        return true;
+    }
+
+    private void Collect()
+    {
         collected = true;
         hitArea.enabled = false;
+        if (hovered) station?.Interaction?.ClearHint();
+        hovered = false;
         openedVisual.SetActive(false);
         closedVisual.SetActive(true);
         int before = CurrencyManager.Instance.TotalGold;
@@ -85,7 +104,6 @@ public sealed class ResourceNode : MonoBehaviour
             CurrencyManager.Instance.AddGold(gold);
         PlayCollectionFeedback(CurrencyManager.Instance.TotalGold - before);
         AudioService.Instance?.PlayAt(AudioCueId.UIConfirm, transform.position);
-        return true;
     }
 
     private void PlayCollectionFeedback(int amount)

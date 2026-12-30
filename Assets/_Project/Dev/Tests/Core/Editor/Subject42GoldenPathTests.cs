@@ -162,6 +162,85 @@ public sealed class Subject42GoldenPathTests
         Assert.That(Field<TMPro.TMP_Text>(hud, "objectiveText").text, Does.Contain("вложено 0/5"));
     }
 
+    [UnityTest, Timeout(120000)]
+    public IEnumerator ResourceNodeContactAndClickPayOnce()
+    {
+        PrepareStartScreen();
+        yield return new EnterPlayMode();
+        yield return ExerciseResourceNodes();
+    }
+
+    private static IEnumerator ExerciseResourceNodes()
+    {
+        Object.FindFirstObjectByType<StartScreenController>().Begin();
+        yield return AwaitBunker();
+        yield return Launch();
+        var hero = Object.FindFirstObjectByType<CharacterSpawner>().SpawnedPlayer.transform;
+        var station = Object.FindFirstObjectByType<CharacterSpawner>().Station;
+        var wallet = CurrencyManager.Instance;
+        var config = Object.FindFirstObjectByType<ProductionExplorationSectorController>().Config;
+        yield return CoreTestSupport.Await(() => station.InputOwner.CanUseDebugPlacement);
+        Assert.That(config.ClickPropPrefabs.Length, Is.GreaterThanOrEqualTo(2));
+        foreach (var prefab in config.ClickPropPrefabs)
+        {
+            int before = wallet.TotalGold;
+            var node = Object.Instantiate(prefab, hero.position + Vector3.right * 1.65f, Quaternion.identity);
+            node.Initialize(hero, config);
+            var area = node.GetComponent<BoxCollider2D>();
+            yield return new WaitForFixedUpdate();
+            yield return null;
+            Assert.That(wallet.TotalGold, Is.EqualTo(before), "Click range alone must not auto-collect.");
+            float scale = Time.timeScale;
+            try
+            {
+                Time.timeScale = 0f;
+                node.transform.position = hero.position;
+                Physics2D.SyncTransforms();
+                Assert.That(node.TryCollectAt(area.bounds.center), Is.False);
+                yield return null;
+                Assert.That(wallet.TotalGold, Is.EqualTo(before));
+            }
+            finally { Time.timeScale = scale; }
+
+            yield return new WaitForFixedUpdate();
+            yield return null;
+            Assert.That(area.enabled, Is.False, $"{prefab.name} feet={hero.position}, area={area.bounds}, can={station.InputOwner.CanTransition}");
+            int afterContact = wallet.TotalGold;
+            Assert.That(afterContact - before, Is.InRange(5, 15));
+            Assert.That(node.TryCollectAt(hero.position), Is.False);
+            yield return new WaitForFixedUpdate();
+            Assert.That(wallet.TotalGold, Is.EqualTo(afterContact));
+
+            var next = Object.Instantiate(prefab, hero.position, Quaternion.identity);
+            next.Initialize(hero, config);
+            Physics2D.SyncTransforms();
+            var point = next.GetComponent<BoxCollider2D>().bounds.center;
+            Assert.That(next.TryCollectAt(point), Is.True);
+            Assert.That(next.TryCollectAt(point), Is.False);
+            int afterClick = wallet.TotalGold;
+            Assert.That(afterClick - afterContact, Is.InRange(5, 15));
+            yield return new WaitForFixedUpdate();
+            yield return null;
+            Assert.That(wallet.TotalGold, Is.EqualTo(afterClick));
+            var mover = hero.GetComponent<CharacterMovement2D>();
+            var prior = mover.DirectionalInputFilter;
+            var walking = Object.Instantiate(prefab, hero.position + Vector3.right * 1.65f, Quaternion.identity);
+            walking.Initialize(hero, config);
+            var walkingArea = walking.GetComponent<BoxCollider2D>();
+            var start = hero.position;
+            try
+            {
+                mover.DirectionalInputFilter = _ => Vector2.right;
+                yield return CoreTestSupport.Await(() => !walkingArea.enabled);
+            }
+            finally { mover.DirectionalInputFilter = prior; }
+            Assert.That(hero.position.x, Is.GreaterThan(start.x));
+            Assert.That(wallet.TotalGold - afterClick, Is.InRange(5, 15));
+            Debug.Log($"[Node42] walk={wallet.TotalGold-afterClick} distance={hero.position.x-start.x:0.00}m");
+            Debug.Log($"[Node42] {prefab.name} body={afterContact-before}, pointer={afterClick-afterContact}");
+        }
+    }
+
     [UnityTest, Timeout(150000)]
     public IEnumerator EasyOpeningFromBunker()
     {

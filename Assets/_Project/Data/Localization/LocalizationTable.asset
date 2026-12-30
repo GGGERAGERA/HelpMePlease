@@ -1721,8 +1721,8 @@ MonoBehaviour:
     ru: "РЕСУРСНЫЙ УЗЕЛ"
     en: "RESOURCE NODE"
   - key: resource.collect
-    ru: "ЛКМ · собрать золото"
-    en: "LMB · collect gold"
+    ru: "Пройди по узлу или нажми ЛКМ"
+    en: "Walk over or click (LMB)"
   - key: reward.panel.level
     ru: "УРОВЕНЬ {0}"
     en: "LEVEL {0}"
